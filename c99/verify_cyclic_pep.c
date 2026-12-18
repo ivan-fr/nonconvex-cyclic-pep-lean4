@@ -2024,6 +2024,222 @@ static void verify_cubic_separation(void) {
 }
 
 /* =========================================================================
+ * 7b. Exact Algebraic Phase-Transition Crossing Certificate Verification
+ * ========================================================================= */
+
+static Poly poly_deriv_fn(const Poly *p) {
+    if (p->len <= 1) {
+        Poly z; poly_init(&z, 1); return z;
+    }
+    Poly r; poly_init(&r, p->len - 1);
+    BigRat kq; bq_init(&kq);
+    for (size_t k = 1; k < p->len; k++) {
+        bq_set_i64(&kq, (int64_t)k, 1);
+        bq_mul(&r.c[k - 1], &kq, &p->c[k]);
+    }
+    bq_free(&kq);
+    poly_trim(&r);
+    return r;
+}
+
+static Poly poly_comp_fn(const Poly *p, const Poly *q_poly) {
+    Poly acc; poly_init(&acc, 1);
+    for (size_t idx = p->len; idx > 0; idx--) {
+        Poly prod = poly_mul(&acc, q_poly);
+        poly_free(&acc);
+        Poly cst; poly_init(&cst, 1); bq_copy(&cst.c[0], &p->c[idx - 1]);
+        acc = poly_add(&prod, &cst);
+        poly_free(&prod);
+        poly_free(&cst);
+    }
+    return acc;
+}
+
+static void genus0_q_eval(BigRat *out, const BigRat *h1) {
+    BigRat two, h2, num, hm2, den;
+    bq_init(&two); bq_init(&h2); bq_init(&num); bq_init(&hm2); bq_init(&den);
+    bq_set_i64(&two, 2, 1);
+    bq_mul(&h2, h1, h1);
+    bq_sub(&num, &h2, &two);
+    bq_sub(&hm2, h1, &two);
+    bq_mul(&den, h1, &hm2);
+    bq_div(out, &num, &den);
+    bq_free(&two); bq_free(&h2); bq_free(&num); bq_free(&hm2); bq_free(&den);
+}
+
+static Poly *pa_from_i64s(PolyArena *pa, const int64_t *vals, size_t n) {
+    Poly p; poly_init(&p, n);
+    for (size_t i = 0; i < n; i++) bq_set_i64(&p.c[i], vals[i], 1);
+    poly_trim(&p);
+    return pa_push(pa, p);
+}
+
+static void verify_phase_transition(const JVal *phase, int *out_deg, int *out_nbs) {
+    BigRat q_L, q_R, exp_qL, exp_qR, h_lo, h_hi, lo_m, hi_m;
+    BigRat q_m_lo, q_m_hi, q_i_lo, q_i_hi, rec_q_lo, rec_q_hi;
+    bq_init(&q_L); bq_init(&q_R); bq_init(&exp_qL); bq_init(&exp_qR);
+    bq_init(&h_lo); bq_init(&h_hi); bq_init(&lo_m); bq_init(&hi_m);
+    bq_init(&q_m_lo); bq_init(&q_m_hi); bq_init(&q_i_lo); bq_init(&q_i_hi);
+    bq_init(&rec_q_lo); bq_init(&rec_q_hi);
+
+    j_to_bq(&q_L, j_req(phase, "q_L"));
+    j_to_bq(&q_R, j_req(phase, "q_R"));
+    bq_set_i64(&exp_qL, -50701, 1000000);
+    bq_set_i64(&exp_qR, -507, 10000);
+    if (!bq_eq(&q_L, &exp_qL) || !bq_eq(&q_R, &exp_qR)) die("phase q bracket mismatch");
+
+    int64_t A = j_req(phase, "h1_mono_A")->ival;
+    int64_t B = j_req(phase, "h1_mono_B")->ival;
+    int64_t L = j_req(phase, "h1_mono_L")->ival;
+    if (A != 1000 || B != 1001 || L != 700) die("phase outer monotonicity bracket mismatch");
+    bq_set_i64(&lo_m, A, L);
+    bq_set_i64(&hi_m, B, L);
+    j_to_bq(&h_lo, j_req(phase, "h1_inner_lo"));
+    j_to_bq(&h_hi, j_req(phase, "h1_inner_hi"));
+    if (bq_cmp(&lo_m, &h_lo) >= 0 || bq_cmp(&h_lo, &h_hi) >= 0 || bq_cmp(&h_hi, &hi_m) >= 0) {
+        die("phase inner h1 bracket not strictly inside outer monotonicity interval");
+    }
+
+    genus0_q_eval(&q_m_lo, &lo_m);
+    genus0_q_eval(&q_m_hi, &hi_m);
+    genus0_q_eval(&q_i_lo, &h_lo);
+    genus0_q_eval(&q_i_hi, &h_hi);
+    if (bq_cmp(&q_m_hi, &q_L) >= 0 || bq_cmp(&q_L, &q_i_hi) >= 0 ||
+        bq_cmp(&q_i_hi, &q_i_lo) >= 0 || bq_cmp(&q_i_lo, &q_R) >= 0 ||
+        bq_cmp(&q_R, &q_m_lo) >= 0) {
+        die("phase genus-0 q enclosure ordering violated");
+    }
+
+    JVal *ep = j_req(phase, "endpoint_evals");
+    j_to_bq(&rec_q_lo, j_req(ep, "q_at_h1_inner_lo"));
+    j_to_bq(&rec_q_hi, j_req(ep, "q_at_h1_inner_hi"));
+    if (!bq_eq(&rec_q_lo, &q_i_lo) || !bq_eq(&rec_q_hi, &q_i_hi)) die("phase endpoint q eval mismatch");
+
+    static const int64_t fp2_c3_v[8]  = {864, -3456, 5040, -2560, -1072, 1888, -832, 128};
+    static const int64_t fp2_c2_v[10] = {1296, -5328, 9264, -8688, 4204, -76, -1308, 852, -243, 27};
+    static const int64_t fp2_c1_v[8]  = {1152, -4224, 7008, -6976, 4528, -1888, 456, -48};
+    static const int64_t fp2_c0_v[8]  = {256, -1280, 2688, -3072, 2064, -816, 176, -16};
+    static const int64_t fgd_c3_v[9]  = {16, 48, -8, -104, 0, 88, -16, -24, 8};
+    static const int64_t fgd_c2_v[9]  = {-16, -160, 256, -64, -28, 16, -56, 52, -13};
+    static const int64_t fgd_c1_v[9]  = {0, 128, -64, -192, 224, -160, 144, -80, 16};
+    static const int64_t fgd_c0_v[7]  = {0, 0, -256, 768, -832, 384, -64};
+
+    PolyArena pa; pa_init(&pa);
+    JVal *jfp2 = j_req(phase, "F_p2_coeffs_in_c");
+    JVal *jfgd = j_req(phase, "F_gd_h1_coeffs_in_c");
+    Poly *a3 = pa_from_jarr(&pa, j_req(jfp2, "c3"));
+    Poly *a2 = pa_from_jarr(&pa, j_req(jfp2, "c2"));
+    Poly *a1 = pa_from_jarr(&pa, j_req(jfp2, "c1"));
+    Poly *a0 = pa_from_jarr(&pa, j_req(jfp2, "c0"));
+    Poly *b3 = pa_from_jarr(&pa, j_req(jfgd, "c3"));
+    Poly *b2 = pa_from_jarr(&pa, j_req(jfgd, "c2"));
+    Poly *b1 = pa_from_jarr(&pa, j_req(jfgd, "c1"));
+    Poly *b0 = pa_from_jarr(&pa, j_req(jfgd, "c0"));
+
+    if (!poly_eq(a3, pa_from_i64s(&pa, fp2_c3_v, 8)) || !poly_eq(a2, pa_from_i64s(&pa, fp2_c2_v, 10)) ||
+        !poly_eq(a1, pa_from_i64s(&pa, fp2_c1_v, 8)) || !poly_eq(a0, pa_from_i64s(&pa, fp2_c0_v, 8))) {
+        die("phase F_p2 minimal cubic mismatch");
+    }
+    if (!poly_eq(b3, pa_from_i64s(&pa, fgd_c3_v, 9)) || !poly_eq(b2, pa_from_i64s(&pa, fgd_c2_v, 9)) ||
+        !poly_eq(b1, pa_from_i64s(&pa, fgd_c1_v, 9)) || !poly_eq(b0, pa_from_i64s(&pa, fgd_c0_v, 7))) {
+        die("phase F_gd_h1 minimal cubic mismatch");
+    }
+
+    Poly *P_cross = pa_from_jarr(&pa, j_req(phase, "P_cross_coeffs"));
+    Poly *dP_cross = pa_from_jarr(&pa, j_req(phase, "dP_cross_coeffs"));
+    if (P_cross->len != 42 || dP_cross->len != 41) die("phase P_cross / dP_cross degree mismatch");
+
+    /* 1. Reconstruct 3x3 Bezout resultant and verify exact factorization */
+    Poly *m00 = pa_sub(&pa, pa_mul(&pa, a3, b2), pa_mul(&pa, a2, b3));
+    Poly *m01 = pa_sub(&pa, pa_mul(&pa, a3, b1), pa_mul(&pa, a1, b3));
+    Poly *m02 = pa_sub(&pa, pa_mul(&pa, a3, b0), pa_mul(&pa, a0, b3));
+    Poly *m11 = pa_add(&pa, m02, pa_sub(&pa, pa_mul(&pa, a2, b1), pa_mul(&pa, a1, b2)));
+    Poly *m12 = pa_sub(&pa, pa_mul(&pa, a2, b0), pa_mul(&pa, a0, b2));
+    Poly *m22 = pa_sub(&pa, pa_mul(&pa, a1, b0), pa_mul(&pa, a0, b1));
+    Poly *bez = pa_det3(&pa, m00, m01, m02, m11, m12, m22);
+
+    static const int64_t hm1_v[2] = {-1, 1};
+    static const int64_t hm2_v[2] = {-2, 1};
+    static const int64_t h2m2_v[3] = {-2, 0, 1};
+    Poly *hm1 = pa_from_i64s(&pa, hm1_v, 2);
+    Poly *hm2 = pa_from_i64s(&pa, hm2_v, 2);
+    Poly *h2m2 = pa_from_i64s(&pa, h2m2_v, 3);
+    Poly *fac = pa_const(&pa, -2048, 1);
+    fac = pa_mul(&pa, fac, hm1); fac = pa_mul(&pa, fac, hm1);
+    fac = pa_mul(&pa, fac, hm2); fac = pa_mul(&pa, fac, hm2);
+    fac = pa_mul(&pa, fac, hm2); fac = pa_mul(&pa, fac, hm2);
+    fac = pa_mul(&pa, fac, h2m2);
+    if (!poly_eq(bez, pa_mul(&pa, fac, P_cross))) die("phase Bezout 3x3 factorization mismatch");
+
+    /* 2. Exact formal derivative */
+    Poly *dP_calc = pa_push(&pa, poly_deriv_fn(P_cross));
+    if (!poly_eq(dP_cross, dP_calc)) die("phase dP_cross != deriv(P_cross)");
+
+    /* 3. Opposite endpoint signs */
+    BigRat val_lo, val_hi;
+    bq_init(&val_lo); bq_init(&val_hi);
+    poly_eval(&val_lo, P_cross, &h_lo);
+    poly_eval(&val_hi, P_cross, &h_hi);
+    if (val_lo.num.sign >= 0 || val_hi.num.sign <= 0) die("phase P_cross endpoint sign change failed");
+    if (j_req(ep, "P_cross_at_h1_inner_lo_sign")->ival != -1 ||
+        j_req(ep, "P_cross_at_h1_inner_hi_sign")->ival != 1) {
+        die("phase endpoint sign metadata mismatch");
+    }
+    bq_free(&val_lo); bq_free(&val_hi);
+
+    /* 4. 1-leaf Bernstein positivity of dP_cross on [1000/700, 1001/700] */
+    JVal *lf = j_req(phase, "dP_bernstein_leaf");
+    if (j_req(lf, "A")->ival != A || j_req(lf, "B")->ival != B || j_req(lf, "L")->ival != L) {
+        die("phase dP_bernstein_leaf interval mismatch");
+    }
+    BigRat S_b; bq_init(&S_b);
+    j_to_bq(&S_b, j_req(lf, "S"));
+    if (S_b.num.sign <= 0) die("phase dP_bernstein_leaf S <= 0");
+    Poly scaled_dP; poly_init(&scaled_dP, dP_cross->len);
+    for (size_t i = 0; i < dP_cross->len; i++) bq_mul(&scaled_dP.c[i], &S_b, &dP_cross->c[i]);
+    JVal *jbs = j_req(lf, "bs");
+    verify_bernstein_leaf(&scaled_dP, &lo_m, &hi_m, jbs);
+    int n_bs = (int)jbs->len;
+    poly_free(&scaled_dP);
+    bq_free(&S_b);
+
+    /* 5. Shifted Q_shift strict monotonicity certificate */
+    BigRat S_mono; bq_init(&S_mono);
+    j_to_bq(&S_mono, j_req(phase, "Q_shift_S"));
+    if (S_mono.num.sign <= 0) die("phase Q_shift_S <= 0");
+    Poly *Q_shift = pa_from_jarr(&pa, j_req(phase, "Q_shift_coeffs"));
+    static const int64_t lin_v[2] = {-1000, 700};
+    Poly *lin_p = pa_from_i64s(&pa, lin_v, 2);
+    Poly *Q_comp = pa_push(&pa, poly_comp_fn(Q_shift, lin_p));
+    Poly S_P; poly_init(&S_P, P_cross->len);
+    for (size_t i = 0; i < P_cross->len; i++) bq_mul(&S_P.c[i], &S_mono, &P_cross->c[i]);
+    poly_trim(&S_P);
+    if (!poly_eq(Q_comp, &S_P)) die("phase Q_shift(700*h1 - 1000) != S_mono * P_cross(h1)");
+    poly_free(&S_P);
+    bq_free(&S_mono);
+
+    if (Q_shift->len < 2) die("phase Q_shift degree too small");
+    BigRat tail, ak, kq, term;
+    bq_init(&tail); bq_init(&ak); bq_init(&kq); bq_init(&term);
+    for (size_t k = 2; k < Q_shift->len; k++) {
+        bq_abs(&ak, &Q_shift->c[k]);
+        bq_set_i64(&kq, (int64_t)k, 1);
+        bq_mul(&term, &kq, &ak);
+        bq_add(&tail, &tail, &term);
+    }
+    if (bq_cmp(&Q_shift->c[1], &tail) <= 0) die("phase Q_shift strict monotonicity failed");
+    bq_free(&tail); bq_free(&ak); bq_free(&kq); bq_free(&term);
+
+    *out_deg = (int)(P_cross->len - 1);
+    *out_nbs = n_bs;
+    pa_free(&pa);
+    bq_free(&q_L); bq_free(&q_R); bq_free(&exp_qL); bq_free(&exp_qR);
+    bq_free(&h_lo); bq_free(&h_hi); bq_free(&lo_m); bq_free(&hi_m);
+    bq_free(&q_m_lo); bq_free(&q_m_hi); bq_free(&q_i_lo); bq_free(&q_i_hi);
+    bq_free(&rec_q_lo); bq_free(&rec_q_hi);
+}
+
+/* =========================================================================
  * 8. Main Driver
  * ========================================================================= */
 
@@ -2070,6 +2286,14 @@ int main(int argc, char **argv) {
         j_free(cont);
         return 0;
     }
+    if (argc >= 3 && strcmp(argv[1], "--single-phase") == 0) {
+        JVal *phase = j_load_file(argv[2]);
+        int deg = 0, nbs = 0;
+        verify_phase_transition(phase, &deg, &nbs);
+        printf("OK single phase-transition: deg=%d, %d Bernstein > 0\n", deg, nbs);
+        j_free(phase);
+        return 0;
+    }
 
     const char *data_dir = (argc >= 2) ? argv[1] : "data";
     char path[2048];
@@ -2097,8 +2321,15 @@ int main(int argc, char **argv) {
 
     verify_cubic_separation();
 
+    snprintf(path, sizeof(path), "%s/phase_transition_certificate.json", data_dir);
+    JVal *phase = j_load_file(path);
+    int deg_p = 0, n_bs = 0;
+    verify_phase_transition(phase, &deg_p, &n_bs);
+    j_free(phase);
+
     printf("PASS [Strict C99 Zero-Float Chain 2]: Discrete (%d GD + %d HB = 22/22, %d/14 direct-init) | "
-           "Continuum (%d/97 polys, %d/100 Bernstein leaves, 0-gap) | Cubic sep OK\n",
-           n_gd, n_hb, n_direct, n_polys, n_leaves);
+           "Continuum (%d/97 polys, %d/100 Bernstein leaves, 0-gap) | "
+           "Phase-transition (deg %d, %d Bernstein > 0) | Cubic sep OK\n",
+           n_gd, n_hb, n_direct, n_polys, n_leaves, deg_p, n_bs);
     return 0;
 }

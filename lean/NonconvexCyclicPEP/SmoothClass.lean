@@ -494,24 +494,85 @@ theorem gd_all_h_dom_t {s c1 t0 a0 u v : K}
 
 end ConstantGD
 
-/-! ## Section 3: Abstract All-`M` Periodic Block Telescoping & Crossover Theorems -/
+/-! ## Section 3: Exact Finite-Horizon Minimum `finMin` & Abstract Bounded-Horizon Telescoping -/
+
+section FinMin
+
+variable {K : Type u} [OrderedField K]
+
+/-- Pure-kernel finite-horizon minimum `min_{0 ≤ k ≤ N} u(k)` over any `[OrderedField K]`. -/
+noncomputable def finMin (u : Nat → K) : Nat → K
+  | 0 => u 0
+  | n + 1 =>
+    let _ := Classical.propDecidable (finMin u n ≤ u (n + 1))
+    if finMin u n ≤ u (n + 1) then finMin u n else u (n + 1)
+
+/-- `finMin u N` is a lower bound on EVERY element `u k` with `k ≤ N`. -/
+theorem finMin_le (u : Nat → K) (N : Nat) : ∀ k : Nat, k ≤ N → finMin u N ≤ u k := by
+  induction N with
+  | zero =>
+    intro k hk
+    have hk0 : k = 0 := by omega
+    subst hk0
+    exact OrderedField.le_refl (u 0)
+  | succ n ih =>
+    intro k hk
+    unfold finMin
+    by_cases hle : finMin u n ≤ u (n + 1)
+    · simp only [hle, ↓reduceIte]
+      by_cases hkn : k ≤ n
+      · exact ih k hkn
+      · have hkeq : k = n + 1 := by omega
+        subst hkeq; exact hle
+    · simp only [hle, ↓reduceIte]
+      have hgt : u (n + 1) ≤ finMin u n := by
+        rcases OrderedField.le_total (finMin u n) (u (n + 1)) with h1 | h2
+        · exact absurd h1 hle
+        · exact h2
+      by_cases hkn : k ≤ n
+      · exact OrderedField.le_trans hgt (ih k hkn)
+      · have hkeq : k = n + 1 := by omega
+        subst hkeq; exact OrderedField.le_refl (u (n + 1))
+
+/-- `finMin u N` is attained at some finite index `k ≤ N`. -/
+theorem exists_finMin (u : Nat → K) (N : Nat) : ∃ k : Nat, k ≤ N ∧ finMin u N = u k := by
+  induction N with
+  | zero => exact ⟨0, Nat.le_refl 0, rfl⟩
+  | succ n ih =>
+    unfold finMin
+    by_cases hle : finMin u n ≤ u (n + 1)
+    · simp only [hle, ↓reduceIte]
+      obtain ⟨k, hkn, hk_eq⟩ := ih
+      exact ⟨k, Nat.le_succ_of_le hkn, hk_eq⟩
+    · simp only [hle, ↓reduceIte]
+      exact ⟨n + 1, Nat.le_refl (n + 1), rfl⟩
+
+/-- If every `u k ≥ 0` for `k ≤ N`, then `0 ≤ finMin u N`. -/
+theorem finMin_nonneg {u : Nat → K} {N : Nat} (hu : ∀ k : Nat, k ≤ N → 0 ≤ u k) :
+    0 ≤ finMin u N := by
+  obtain ⟨k, hk, hkeq⟩ := exists_finMin u N
+  rw [hkeq]
+  exact hu k hk
+
+end FinMin
 
 section Telescoping
 
 variable {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
 
-/-- General telescoping lemma for any potential sequence `V : Nat → K` with uniform per-block drop `δ`. -/
-theorem potential_telescope {V : Nat → K} {δ : K}
-    (hstep : ∀ m : Nat, δ ≤ V m - V (m + 1)) :
-    ∀ M : Nat, ofNat K M * δ ≤ V 0 - V M := by
-  intro M
+/-- General finite-horizon telescoping lemma for any potential sequence `V : Nat → K` with uniform
+    per-block drop `δ` across blocks `m = 0, ..., M - 1`. -/
+theorem potential_telescope {V : Nat → K} {δ : K} (M : Nat)
+    (hstep : ∀ m : Nat, m < M → δ ≤ V m - V (m + 1)) :
+    ofNat K M * δ ≤ V 0 - V M := by
   induction M with
   | zero =>
     simp only [ofNat, zero_mul, sub_self]
     exact OrderedField.le_refl 0
   | succ m ih =>
     simp only [ofNat, right_distrib, OrderedField.one_mul]
-    have hsum := add_le_add ih (hstep m)
+    have hprev := ih (fun k hk => hstep k (Nat.lt_succ_of_lt hk))
+    have hsum := add_le_add hprev (hstep m (Nat.lt_succ_self m))
     have htele : (V 0 - V m) + (V m - V (m + 1)) = V 0 - V (m + 1) := by
       simp only [OrderedField.sub_eq_add_neg]
       have hre : (V 0 + -(V m)) + (V m + -(V (m + 1))) =
@@ -520,35 +581,34 @@ theorem potential_telescope {V : Nat → K} {δ : K}
     rw [htele] at hsum
     exact hsum
 
-/-- Steady-state periodic Lyapunov bound (`∀ M ≥ 1`): if `∀ m, 0 ≤ V m` and `V m - V (m+1) ≥ w * gmin`,
-    then `V 0 ≥ M * w * gmin`. -/
-theorem periodic_lyapunov_steady {V : Nat → K} {w gmin : K}
-    (hV_nonneg : ∀ m : Nat, 0 ≤ V m)
-    (hstep : ∀ m : Nat, w * gmin ≤ V m - V (m + 1)) (M : Nat) :
+/-- Steady-state periodic Lyapunov bound (`∀ M`): if `0 ≤ V M` and `V m - V (m+1) ≥ w * gmin`
+    for `m < M`, then `V 0 ≥ M * w * gmin`. -/
+theorem periodic_lyapunov_steady {V : Nat → K} {w gmin : K} (M : Nat)
+    (hV_M : 0 ≤ V M)
+    (hstep : ∀ m : Nat, m < M → w * gmin ≤ V m - V (m + 1)) :
     ofNat K M * (w * gmin) ≤ V 0 := by
-  have htele := potential_telescope hstep M
+  have htele := potential_telescope M hstep
   have hle : V 0 - V M ≤ V 0 := by
-    have h1 := add_le_add_right (neg_le_neg (hV_nonneg M)) (V 0)
+    have h1 := add_le_add_right (neg_le_neg hV_M) (V 0)
     rw [neg_zero, OrderedField.zero_add, OrderedField.add_comm, ← OrderedField.sub_eq_add_neg] at h1
     exact h1
   exact OrderedField.le_trans htele hle
 
-/-- Periodic GD block telescoping (`NoLB` and `WithLB`):
-    Given `V m = (f (x (m*T)) - f_star) + p * ‖g (x (m*T))‖²` with `p ≥ 0` and per-period drop
-    `V m - V (m+1) ≥ v_sum * gmin`, proves for ALL `M ≥ 1`:
+/-- Periodic GD finite-horizon block telescoping (`NoLB` and `WithLB`):
+    Given `V m = (f (x (m*T)) - f_star) + p * ‖g (x (m*T))‖²` with `p ≥ 0`, terminal lower bound
+    `gmin ≤ ‖g (x (M*T))‖²`, and per-period drop `V m - V (m+1) ≥ v_sum * gmin` for `m < M`:
     - `NoLB`:   `(p + M * v_sum) * gmin ≤ (f (x 0) - f_star) + p * ‖g (x 0)‖²`
     - `WithLB`: `(1/2 + p + M * v_sum) * gmin ≤ (f (x 0) - f_star) + p * ‖g (x 0)‖²` -/
 theorem periodic_gd_telescope_no_lb {T : Nat} {f : E → K} {g : E → E} {x : Nat → E}
-    {f_star p v_sum gmin : K}
+    {f_star p v_sum gmin : K} (M : Nat)
     (hlb : GlobalLB f f_star) (hp : 0 ≤ p)
-    (hgmin_end : ∀ m, gmin ≤ nsq (g (x (m * T))))
-    (hblock : ∀ m, v_sum * gmin ≤
-      (f (x (m * T)) - f (x ((m + 1) * T))) + p * (nsq (g (x (m * T))) - nsq (g (x ((m + 1) * T)))))
-    (M : Nat) :
+    (hgmin_end : gmin ≤ nsq (g (x (M * T))))
+    (hblock : ∀ m : Nat, m < M → v_sum * gmin ≤
+      (f (x (m * T)) - f (x ((m + 1) * T))) + p * (nsq (g (x (m * T))) - nsq (g (x ((m + 1) * T))))) :
     (p + ofNat K M * v_sum) * gmin ≤ (f (x 0) - f_star) + p * nsq (g (x 0)) := by
   let V : Nat → K := fun m => (f (x (m * T)) - f_star) + p * nsq (g (x (m * T)))
-  have hstep : ∀ m, v_sum * gmin ≤ V m - V (m + 1) := by
-    intro m
+  have hstep : ∀ m : Nat, m < M → v_sum * gmin ≤ V m - V (m + 1) := by
+    intro m hm
     have heq : V m - V (m + 1) =
         (f (x (m * T)) - f (x ((m + 1) * T))) + p * (nsq (g (x (m * T))) - nsq (g (x ((m + 1) * T)))) := by
       simp only [V, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg, neg_add, neg_neg]
@@ -560,11 +620,11 @@ theorem periodic_gd_telescope_no_lb {T : Nat} {f : E → K} {g : E → E} {x : N
           (f_star + -f_star) := by ac_rfl
       rw [hre, hcancel, add_zero]
     rw [heq]
-    exact hblock m
-  have htele := potential_telescope hstep M
+    exact hblock m hm
+  have htele := potential_telescope M hstep
   have hVM : p * gmin ≤ V M := by
     have hfM : 0 ≤ f (x (M * T)) - f_star := sub_nonneg.mpr (hlb (x (M * T)))
-    have hpM : p * gmin ≤ p * nsq (g (x (M * T))) := mul_le_mul_of_nonneg_left (hgmin_end M) hp
+    have hpM : p * gmin ≤ p * nsq (g (x (M * T))) := mul_le_mul_of_nonneg_left hgmin_end hp
     have hsum := add_le_add hfM hpM
     rw [OrderedField.zero_add] at hsum
     exact hsum
@@ -580,16 +640,15 @@ theorem periodic_gd_telescope_no_lb {T : Nat} {f : E → K} {g : E → E} {x : N
   exact hcomb
 
 theorem periodic_gd_telescope_with_lb {T : Nat} {f : E → K} {g : E → E} {x : Nat → E}
-    {f_star p v_sum gmin : K}
+    {f_star p v_sum gmin : K} (M : Nat)
     (hlb : DescentLB f g f_star) (hp : 0 ≤ p)
-    (hgmin_end : ∀ m, gmin ≤ nsq (g (x (m * T))))
-    (hblock : ∀ m, v_sum * gmin ≤
-      (f (x (m * T)) - f (x ((m + 1) * T))) + p * (nsq (g (x (m * T))) - nsq (g (x ((m + 1) * T)))))
-    (M : Nat) :
+    (hgmin_end : gmin ≤ nsq (g (x (M * T))))
+    (hblock : ∀ m : Nat, m < M → v_sum * gmin ≤
+      (f (x (m * T)) - f (x ((m + 1) * T))) + p * (nsq (g (x (m * T))) - nsq (g (x ((m + 1) * T))))) :
     (1 / twoK K + p + ofNat K M * v_sum) * gmin ≤ (f (x 0) - f_star) + p * nsq (g (x 0)) := by
   let V : Nat → K := fun m => (f (x (m * T)) - f_star) + p * nsq (g (x (m * T)))
-  have hstep : ∀ m, v_sum * gmin ≤ V m - V (m + 1) := by
-    intro m
+  have hstep : ∀ m : Nat, m < M → v_sum * gmin ≤ V m - V (m + 1) := by
+    intro m hm
     have heq : V m - V (m + 1) =
         (f (x (m * T)) - f (x ((m + 1) * T))) + p * (nsq (g (x (m * T))) - nsq (g (x ((m + 1) * T)))) := by
       simp only [V, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg, neg_add, neg_neg]
@@ -601,14 +660,14 @@ theorem periodic_gd_telescope_with_lb {T : Nat} {f : E → K} {g : E → E} {x :
           (f_star + -f_star) := by ac_rfl
       rw [hre, hcancel, add_zero]
     rw [heq]
-    exact hblock m
-  have htele := potential_telescope hstep M
+    exact hblock m hm
+  have htele := potential_telescope M hstep
   have hVM : (1 / twoK K + p) * gmin ≤ V M := by
     have hfM : (1 / twoK K) * gmin ≤ f (x (M * T)) - f_star :=
       OrderedField.le_trans
-        (mul_le_mul_of_nonneg_left (hgmin_end M) (div_nonneg (le_of_lt OrderedField.zero_lt_one) twoK_pos))
+        (mul_le_mul_of_nonneg_left hgmin_end (div_nonneg (le_of_lt OrderedField.zero_lt_one) twoK_pos))
         (hlb (x (M * T)))
-    have hpM : p * gmin ≤ p * nsq (g (x (M * T))) := mul_le_mul_of_nonneg_left (hgmin_end M) hp
+    have hpM : p * gmin ≤ p * nsq (g (x (M * T))) := mul_le_mul_of_nonneg_left hgmin_end hp
     rw [right_distrib]
     exact add_le_add hfM hpM
   have hcomb := add_le_add hVM htele
@@ -622,17 +681,18 @@ theorem periodic_gd_telescope_with_lb {T : Nat} {f : E → K} {g : E → E} {x :
   rw [hlhs]
   exact hcomb
 
-/-- Direct `S_init` periodic Heavy-Ball telescoping (`NoLB`, `∀ M ≥ 1`, `N = M*T + 1`)
-    with EXPLICIT zero-weight-slack check `0 ≤ v0 - c_g0` and `0 ≤ v1 - c_g1`! -/
+/-- Direct `S_init` periodic Heavy-Ball finite-horizon telescoping (`NoLB`, `M ≥ 1`, `N = M*T + 1`)
+    with EXPLICIT zero-weight-slack check `0 ≤ v0 - c_g0` and `0 ≤ v1 - c_g1`, touching only
+    blocks `0 ≤ m < M` and terminal potential `V M`! -/
 theorem periodic_hb_direct_no_lb {T : Nat} (hT : 0 < T)
     {V : Nat → K} {f0 f_star c_g0 c_g1 v0 v1 v_rest gmin : K} {g0 g1 : E}
-    (hV_nonneg : ∀ m, 0 ≤ V m)
+    {M : Nat} (hM : 1 ≤ M)
+    (hV_M : 0 ≤ V M)
     (hinit : V 0 ≤ (f0 - f_star) + c_g0 * nsq g0 + c_g1 * nsq g1)
     (hblock0 : v0 * nsq g0 + v1 * nsq g1 + v_rest * gmin ≤ V 0 - V 1)
-    (hblock_rest : ∀ m, 1 ≤ m → (v0 + v1 + v_rest) * gmin ≤ V m - V (m + 1))
+    (hblock_rest : ∀ m : Nat, 1 ≤ m → m < M → (v0 + v1 + v_rest) * gmin ≤ V m - V (m + 1))
     (hw0 : 0 ≤ v0 - c_g0) (hw1 : 0 ≤ v1 - c_g1)
-    (hg0 : gmin ≤ nsq g0) (hg1 : gmin ≤ nsq g1)
-    {M : Nat} (hM : 1 ≤ M) :
+    (hg0 : gmin ≤ nsq g0) (hg1 : gmin ≤ nsq g1) :
     let v_sum := v0 + v1 + v_rest
     let c1 := twoK K * v_sum / ofNat K T
     let c0_no := -c1 - twoK K * (c_g0 + c_g1)
@@ -643,12 +703,10 @@ theorem periodic_hb_direct_no_lb {T : Nat} (hT : 0 < T)
     have h1 : (v0 - c_g0) * gmin ≤ (v0 - c_g0) * nsq g0 := mul_le_mul_of_nonneg_left hg0 hw0
     have h2 : (v1 - c_g1) * gmin ≤ (v1 - c_g1) * nsq g1 := mul_le_mul_of_nonneg_left hg1 hw1
     have hcomb1 : (v0 - c_g0) * nsq g0 + (v1 - c_g1) * nsq g1 + v_rest * gmin ≤ (f0 - f_star) - V 1 := by
-      -- From hinit and hblock0:
       have hs := add_le_add hblock0 hinit
       have hre : (v0 * nsq g0 + v1 * nsq g1 + v_rest * gmin) + V 0 ≤
           (V 0 - V 1) + ((f0 - f_star) + c_g0 * nsq g0 + c_g1 * nsq g1) := hs
       have hsub := add_le_add_right hre (-(V 0) + -(c_g0 * nsq g0) + -(c_g1 * nsq g1))
-      -- Simplify both sides:
       have hl : (v0 * nsq g0 + v1 * nsq g1 + v_rest * gmin) + V 0 +
             (-(V 0) + -(c_g0 * nsq g0) + -(c_g1 * nsq g1)) =
           (v0 - c_g0) * nsq g0 + (v1 - c_g1) * nsq g1 + v_rest * gmin := by
@@ -680,12 +738,12 @@ theorem periodic_hb_direct_no_lb {T : Nat} (hT : 0 < T)
       ac_rfl
     rw [hlhs_eq]
     exact OrderedField.le_trans hsum12 hcomb1
-  -- Step 2: Telescope remaining M - 1 blocks from m = 1 to M:
+  -- Step 2: Telescope remaining M - 1 blocks from m = 1 to M - 1:
   have htail : ofNat K (M - 1) * (v_sum * gmin) ≤ V 1 - V M := by
     let W : Nat → K := fun k => V (k + 1)
-    have hW : ∀ k, v_sum * gmin ≤ W k - W (k + 1) := by
-      intro k; exact hblock_rest (k + 1) (by omega)
-    have ht := potential_telescope hW (M - 1)
+    have hW : ∀ k : Nat, k < M - 1 → v_sum * gmin ≤ W k - W (k + 1) := by
+      intro k hk; exact hblock_rest (k + 1) (by omega) (by omega)
+    have ht := potential_telescope (M - 1) hW
     have hM_eq : (M - 1) + 1 = M := by omega
     simp only [W, Nat.zero_add, hM_eq] at ht
     exact ht
@@ -698,11 +756,10 @@ theorem periodic_hb_direct_no_lb {T : Nat} (hT : 0 < T)
     rw [ha, hV1, add_zero]
   rw [htele] at htot
   have hle_f : (f0 - f_star) - V M ≤ f0 - f_star := by
-    have h1 := add_le_add_right (neg_le_neg (hV_nonneg M)) (f0 - f_star)
+    have h1 := add_le_add_right (neg_le_neg hV_M) (f0 - f_star)
     rw [neg_zero, OrderedField.zero_add, OrderedField.add_comm, ← OrderedField.sub_eq_add_neg] at h1
     exact h1
   have hraw := OrderedField.le_trans htot hle_f
-  -- Multiply by twoK K > 0 and match c0_no + c1 * (M*T + 1) = 2 * (M * v_sum - c_g0 - c_g1):
   have hscaled := mul_le_mul_of_nonneg_left hraw (le_of_lt twoK_pos)
   have hcoeff_eq :
       (c0_no + c1 * ofNat K (M * T + 1)) * gmin =
@@ -738,26 +795,25 @@ theorem periodic_hb_direct_no_lb {T : Nat} (hT : 0 < T)
   rw [hcoeff_eq]
   exact hscaled
 
-/-- Direct `S_init` periodic Heavy-Ball telescoping (`WithLB`, `∀ M ≥ 1`, `N = M*T + 1`):
+/-- Direct `S_init` periodic Heavy-Ball finite-horizon telescoping (`WithLB`, `M ≥ 1`, `N = M*T + 1`):
     adds `+1` to `c0_no` via `V M ≥ (1/2) * gmin` (from `DescentLB` at the terminal iterate)! -/
 theorem periodic_hb_direct_with_lb {T : Nat} (hT : 0 < T)
     {V : Nat → K} {f0 f_star c_g0 c_g1 v0 v1 v_rest gmin : K} {g0 g1 : E}
-    (hV_lb : ∀ m, (1 / twoK K) * gmin ≤ V m)
+    {M : Nat} (hM : 1 ≤ M)
+    (hV_M : (1 / twoK K) * gmin ≤ V M)
     (hinit : V 0 ≤ (f0 - f_star) + c_g0 * nsq g0 + c_g1 * nsq g1)
     (hblock0 : v0 * nsq g0 + v1 * nsq g1 + v_rest * gmin ≤ V 0 - V 1)
-    (hblock_rest : ∀ m, 1 ≤ m → (v0 + v1 + v_rest) * gmin ≤ V m - V (m + 1))
+    (hblock_rest : ∀ m : Nat, 1 ≤ m → m < M → (v0 + v1 + v_rest) * gmin ≤ V m - V (m + 1))
     (hw0 : 0 ≤ v0 - c_g0) (hw1 : 0 ≤ v1 - c_g1)
-    (hg0 : gmin ≤ nsq g0) (hg1 : gmin ≤ nsq g1)
-    {M : Nat} (hM : 1 ≤ M) :
+    (hg0 : gmin ≤ nsq g0) (hg1 : gmin ≤ nsq g1) :
     let v_sum := v0 + v1 + v_rest
     let c1 := twoK K * v_sum / ofNat K T
     let c0_lb := -c1 - twoK K * (c_g0 + c_g1) + 1
     (c0_lb + c1 * ofNat K (M * T + 1)) * gmin ≤ twoK K * (f0 - f_star) := by
   intro v_sum c1 c0_lb
-  -- Shift V' m = V m - (1/2)*gmin ≥ 0 and apply periodic_hb_direct_no_lb!
   let shift := (1 / twoK K) * gmin
   let V' : Nat → K := fun m => V m - shift
-  have hV'_nonneg : ∀ m, 0 ≤ V' m := fun m => sub_nonneg.mpr (hV_lb m)
+  have hV'_M : 0 ≤ V' M := sub_nonneg.mpr hV_M
   have hinit' : V' 0 ≤ ((f0 - shift) - f_star) + c_g0 * nsq g0 + c_g1 * nsq g1 := by
     have h1 := add_le_add_right hinit (-shift)
     have hl : V 0 + -shift = V' 0 := (OrderedField.sub_eq_add_neg _ _).symm
@@ -772,11 +828,10 @@ theorem periodic_hb_direct_with_lb {T : Nat} (hT : 0 < T)
     have hc : -shift + shift = 0 := neg_add_cancel _
     have hr : V a + -shift + (-(V b) + shift) = (V a + -(V b)) + (-shift + shift) := by ac_rfl
     rw [hr, hc, add_zero]
-  have hno := periodic_hb_direct_no_lb hT hV'_nonneg hinit'
+  have hno := periodic_hb_direct_no_lb hT hM hV'_M hinit'
     (by rw [hdiff]; exact hblock0)
-    (fun m hm => by rw [hdiff]; exact hblock_rest m hm)
-    hw0 hw1 hg0 hg1 hM
-  -- Now add 2 * shift = gmin to both sides!
+    (fun m hm1 hmM => by rw [hdiff]; exact hblock_rest m hm1 hmM)
+    hw0 hw1 hg0 hg1
   have h2shift : twoK K * shift = gmin := by
     unfold shift
     rw [← OrderedField.mul_assoc, mul_div_cancel 1 (ne_of_gt twoK_pos), OrderedField.one_mul]
@@ -795,19 +850,19 @@ theorem periodic_hb_direct_with_lb {T : Nat} (hT : 0 < T)
   rw [hlhs_eq, hrhs_eq] at hadd
   exact hadd
 
-/-- Unconditional ALL-INTEGER horizon periodic Heavy-Ball bound (`NoLB`, `∀ N ≥ T + 1`, ALL residue
-    classes mod `T`!): setting `M = (N - 1) / T ≥ 1` and `N' = M*T + 1 ≤ N`, monotonicity over the
-    prefix `{0, ..., N'} ⊆ {0, ..., N}` yields exact intercept `c0_all_no = c0_no - (T - 1)*c1`. -/
+/-- Unconditional ALL-INTEGER finite-horizon periodic Heavy-Ball bound (`NoLB`, `∀ N ≥ T + 1`,
+    ALL residue classes mod `T`!): setting `M = (N - 1) / T ≥ 1` and `N' = M*T + 1 ≤ N`,
+    touches only blocks `m < M` and terminal potential `V M`. -/
 theorem periodic_hb_direct_all_N_no_lb {T : Nat} (hT : 0 < T)
     {V : Nat → K} {f0 f_star c_g0 c_g1 v0 v1 v_rest gmin : K} {g0 g1 : E}
-    (hV_nonneg : ∀ m, 0 ≤ V m)
+    {N : Nat} (hN : T + 1 ≤ N)
+    (hV_M : 0 ≤ V ((N - 1) / T))
     (hinit : V 0 ≤ (f0 - f_star) + c_g0 * nsq g0 + c_g1 * nsq g1)
     (hblock0 : v0 * nsq g0 + v1 * nsq g1 + v_rest * gmin ≤ V 0 - V 1)
-    (hblock_rest : ∀ m, 1 ≤ m → (v0 + v1 + v_rest) * gmin ≤ V m - V (m + 1))
+    (hblock_rest : ∀ m : Nat, 1 ≤ m → m < (N - 1) / T → (v0 + v1 + v_rest) * gmin ≤ V m - V (m + 1))
     (hw0 : 0 ≤ v0 - c_g0) (hw1 : 0 ≤ v1 - c_g1)
     (hg0 : gmin ≤ nsq g0) (hg1 : gmin ≤ nsq g1)
-    (hvsum_nn : 0 ≤ v0 + v1 + v_rest) (hgmin_nn : 0 ≤ gmin)
-    {N : Nat} (hN : T + 1 ≤ N) :
+    (hvsum_nn : 0 ≤ v0 + v1 + v_rest) (hgmin_nn : 0 ≤ gmin) :
     let v_sum := v0 + v1 + v_rest
     let c1 := twoK K * v_sum / ofNat K T
     let c0_all_no := (-c1 - twoK K * (c_g0 + c_g1)) - ofNat K (T - 1) * c1
@@ -817,8 +872,7 @@ theorem periodic_hb_direct_all_N_no_lb {T : Nat} (hT : 0 < T)
   have hM : 1 ≤ M := by
     have h1 : T ≤ N - 1 := by omega
     exact Nat.div_pos h1 hT
-  have haligned := periodic_hb_direct_no_lb hT hV_nonneg hinit hblock0 hblock_rest hw0 hw1 hg0 hg1 hM
-  -- Show N ≤ (M * T + 1) + (T - 1), so ofNat K N - ofNat K (T - 1) ≤ ofNat K (M * T + 1)!
+  have haligned := periodic_hb_direct_no_lb hT hM hV_M hinit hblock0 hblock_rest hw0 hw1 hg0 hg1
   have hdiv_eq : (N - 1) = M * T + (N - 1) % T := by
     have := (Nat.div_add_mod (N - 1) T).symm
     rw [Nat.mul_comm] at this
@@ -850,18 +904,18 @@ theorem periodic_hb_direct_all_N_no_lb {T : Nat} (hT : 0 < T)
     rw [hlhs_s] at hadd; exact hadd
   exact OrderedField.le_trans (mul_le_mul_of_nonneg_right hcoeff_le hgmin_nn) haligned
 
-/-- Unconditional ALL-INTEGER horizon periodic Heavy-Ball bound (`WithLB`, `∀ N ≥ T + 1`, ALL residue
-    classes mod `T`!): exact intercept `c0_all_lb = c0_lb - (T - 1)*c1`. -/
+/-- Unconditional ALL-INTEGER finite-horizon periodic Heavy-Ball bound (`WithLB`, `∀ N ≥ T + 1`,
+    ALL residue classes mod `T`!): exact intercept `c0_all_lb = c0_lb - (T - 1)*c1`. -/
 theorem periodic_hb_direct_all_N_with_lb {T : Nat} (hT : 0 < T)
     {V : Nat → K} {f0 f_star c_g0 c_g1 v0 v1 v_rest gmin : K} {g0 g1 : E}
-    (hV_lb : ∀ m, (1 / twoK K) * gmin ≤ V m)
+    {N : Nat} (hN : T + 1 ≤ N)
+    (hV_M : (1 / twoK K) * gmin ≤ V ((N - 1) / T))
     (hinit : V 0 ≤ (f0 - f_star) + c_g0 * nsq g0 + c_g1 * nsq g1)
     (hblock0 : v0 * nsq g0 + v1 * nsq g1 + v_rest * gmin ≤ V 0 - V 1)
-    (hblock_rest : ∀ m, 1 ≤ m → (v0 + v1 + v_rest) * gmin ≤ V m - V (m + 1))
+    (hblock_rest : ∀ m : Nat, 1 ≤ m → m < (N - 1) / T → (v0 + v1 + v_rest) * gmin ≤ V m - V (m + 1))
     (hw0 : 0 ≤ v0 - c_g0) (hw1 : 0 ≤ v1 - c_g1)
     (hg0 : gmin ≤ nsq g0) (hg1 : gmin ≤ nsq g1)
-    (hvsum_nn : 0 ≤ v0 + v1 + v_rest) (hgmin_nn : 0 ≤ gmin)
-    {N : Nat} (hN : T + 1 ≤ N) :
+    (hvsum_nn : 0 ≤ v0 + v1 + v_rest) (hgmin_nn : 0 ≤ gmin) :
     let v_sum := v0 + v1 + v_rest
     let c1 := twoK K * v_sum / ofNat K T
     let c0_all_lb := (-c1 - twoK K * (c_g0 + c_g1) + 1) - ofNat K (T - 1) * c1
@@ -869,7 +923,7 @@ theorem periodic_hb_direct_all_N_with_lb {T : Nat} (hT : 0 < T)
   intro v_sum c1 c0_all_lb
   let M := (N - 1) / T
   have hM : 1 ≤ M := Nat.div_pos (by omega : T ≤ N - 1) hT
-  have haligned := periodic_hb_direct_with_lb hT hV_lb hinit hblock0 hblock_rest hw0 hw1 hg0 hg1 hM
+  have haligned := periodic_hb_direct_with_lb hT hM hV_M hinit hblock0 hblock_rest hw0 hw1 hg0 hg1
   have hdiv_eq : (N - 1) = M * T + (N - 1) % T := by
     have := (Nat.div_add_mod (N - 1) T).symm; rw [Nat.mul_comm] at this; exact this
   have hmod_lt : (N - 1) % T < T := Nat.mod_lt (N - 1) hT

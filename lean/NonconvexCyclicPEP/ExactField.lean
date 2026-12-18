@@ -1410,6 +1410,244 @@ theorem hybrid_ord2_sound {p : List Int} {rn rd hiNum hiDen : Int} {leaves : Lis
     · exact regime1Ord2_sound hreg1 hx0 hle
     · exact bernCover_sound (hreg2 hl) hge hxhi
 
+/-! ### Pure-Algebraic Polynomial Composition, Unit-Interval Strict Monotonicity & Explicit `IVTProperty` -/
+
+/-- Exact integer polynomial composition `q(r(x))` via Horner's rule. -/
+def ipolyComp (q r : List Int) : List Int :=
+  match q with
+  | [] => []
+  | c :: cs => ipolyAdd [c] (ipolyMul r (ipolyComp cs r))
+
+theorem evalIPoly_comp (q r : List Int) (x : K) :
+    evalIPoly K (ipolyComp q r) x = evalIPoly K q (evalIPoly K r x) := by
+  induction q with
+  | nil => rfl
+  | cons c cs ih =>
+    simp only [ipolyComp, evalIPoly_add, evalIPoly_mul, ih, evalIPoly, mul_zero, add_zero]
+
+/-- Formal derivative of an integer polynomial in ascending coefficient order. -/
+def ipolyDeriv (p : List Int) : List Int :=
+  let rec go : List Int → Nat → List Int
+    | [], _ => []
+    | c :: cs, k => (Int.ofNat k * c) :: go cs (k + 1)
+  match p with
+  | [] => []
+  | _ :: cs => go cs 1
+
+/-- Geometric difference sum `∑_{j=0}^{k-1} w^j z^{k-1-j}` satisfying `w^k - z^k = (w - z) * geomSum w z k`. -/
+def geomSum (w z : K) : Nat → K
+  | 0 => 0
+  | k + 1 => w * geomSum w z k + kpow z k
+
+theorem kpow_sub_eq_mul_geomSum (w z : K) (k : Nat) :
+    kpow w k - kpow z k = (w - z) * geomSum w z k := by
+  induction k with
+  | zero => simp only [kpow, geomSum, sub_self, mul_zero]
+  | succ m ih =>
+    simp only [kpow, geomSum]
+    have hsplit : w * kpow w m - z * kpow z m =
+        w * (kpow w m - kpow z m) + (w - z) * kpow z m := by
+      simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib, mul_neg, neg_mul]
+      have hc : -(w * kpow z m) + w * kpow z m = 0 := neg_add_cancel _
+      have hre : w * kpow w m + -(w * kpow z m) + (w * kpow z m + -(z * kpow z m)) =
+          (w * kpow w m + -(z * kpow z m)) + (-(w * kpow z m) + w * kpow z m) := by ac_rfl
+      rw [hre, hc, add_zero]
+    rw [hsplit, ih, OrderedField.left_distrib]
+    have hm : w * ((w - z) * geomSum w z m) = (w - z) * (w * geomSum w z m) := by ac_rfl
+    rw [hm]
+
+theorem geomSum_nonneg {w z : K} (hw : 0 ≤ w) (hz : 0 ≤ z) (k : Nat) :
+    0 ≤ geomSum w z k := by
+  induction k with
+  | zero => exact OrderedField.le_refl 0
+  | succ m ih =>
+    exact add_nonneg (OrderedField.mul_nonneg hw ih) (kpow_nonneg hz m)
+
+theorem geomSum_le_ofNat {w z : K} (hw0 : 0 ≤ w) (hw1 : w ≤ 1) (hz0 : 0 ≤ z) (hz1 : z ≤ 1) (k : Nat) :
+    geomSum w z k ≤ ofNat K k := by
+  induction k with
+  | zero => exact OrderedField.le_refl 0
+  | succ m ih =>
+    simp only [geomSum, ofNat]
+    have h1 : w * geomSum w z m ≤ ofNat K m := by
+      have hm := OrderedField.le_trans
+        (mul_le_mul_of_nonneg_left ih hw0)
+        (mul_le_mul_of_nonneg_right hw1 (ofNat_nonneg m))
+      rw [OrderedField.one_mul] at hm; exact hm
+    have h2 : kpow z m ≤ 1 := by
+      have hk := kpow_le_kpow hz0 hz1 m
+      have h1pow : ∀ n : Nat, kpow (1 : K) n = 1 := by
+        intro n; induction n with
+        | zero => rfl
+        | succ r ihr => rw [kpow_succ, OrderedField.one_mul, ihr]
+      rw [h1pow m] at hk; exact hk
+    exact add_le_add h1 h2
+
+/-- Weighted tail sum `∑_{k ≥ 2} k * |c_k|` for shifted-unit-interval strict monotonicity. -/
+def tailDerivUnitSum (tail : List Int) : Int :=
+  let rec go : List Int → Nat → Int
+    | [], _ => 0
+    | c :: rest, k => Int.ofNat k * Int.ofNat c.natAbs + go rest (k + 1)
+  go tail 2
+
+/-- Pure-`Bool` strict monotonicity check on `[A/L, (A+1)/L]`:
+    verifies `L > 0`, `S > 0`, `S * p(x) = q(L*x - A)`, and `q[1] > ∑_{k ≥ 2} k * |q[k]|`. -/
+def polyStrictMonoUnitOk (p q : List Int) (A L S : Int) : Bool :=
+  decide (L > 0) && decide (S > 0) &&
+  ipolyEq (ipolyScale S p) (ipolyComp q [-A, L]) &&
+  match q with
+  | _ :: c1 :: tail => decide (c1 > tailDerivUnitSum tail)
+  | _ => false
+
+private theorem tailDerivUnit_go_bound {w z : K}
+    (hw0 : 0 ≤ w) (hw1 : w ≤ 1) (hz0 : 0 ≤ z) (hz1 : z ≤ 1) :
+    ∀ (cs : List Int) (k : Nat),
+      ∃ q : K,
+        kpow w k * evalIPoly K cs w - kpow z k * evalIPoly K cs z = (w - z) * q ∧
+        -(ofInt K (tailDerivUnitSum.go cs k)) ≤ q := by
+  intro cs
+  induction cs with
+  | nil =>
+    intro k
+    refine ⟨0, ?_, ?_⟩
+    · simp only [evalIPoly, mul_zero, sub_self]
+    · simp only [tailDerivUnitSum.go, ofInt_zero, neg_zero]; exact OrderedField.le_refl 0
+  | cons c rest ih =>
+    intro k
+    obtain ⟨q_rest, hq_eq, hq_lb⟩ := ih (k + 1)
+    refine ⟨ofInt K c * geomSum w z k + q_rest, ?_, ?_⟩
+    · simp only [evalIPoly, OrderedField.left_distrib]
+      have hsplit :
+          (kpow w k * ofInt K c + kpow w k * (w * evalIPoly K rest w)) -
+          (kpow z k * ofInt K c + kpow z k * (z * evalIPoly K rest z)) =
+          ofInt K c * (kpow w k - kpow z k) +
+          (kpow w (k + 1) * evalIPoly K rest w - kpow z (k + 1) * evalIPoly K rest z) := by
+        simp only [kpow, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, neg_add, mul_neg]
+        have t1 : kpow w k * ofInt K c = ofInt K c * kpow w k := OrderedField.mul_comm _ _
+        have t2 : kpow z k * ofInt K c = ofInt K c * kpow z k := OrderedField.mul_comm _ _
+        have t3 : kpow w k * (w * evalIPoly K rest w) = w * kpow w k * evalIPoly K rest w := by ac_rfl
+        have t4 : kpow z k * (z * evalIPoly K rest z) = z * kpow z k * evalIPoly K rest z := by ac_rfl
+        rw [t1, t2, t3, t4]; ac_rfl
+      rw [hsplit, kpow_sub_eq_mul_geomSum, hq_eq]
+      have hm : ofInt K c * ((w - z) * geomSum w z k) = (w - z) * (ofInt K c * geomSum w z k) := by ac_rfl
+      rw [hm]
+    · simp only [tailDerivUnitSum.go, ofInt_add, neg_add]
+      apply add_le_add _ hq_lb
+      have hgs_nn : 0 ≤ geomSum w z k := geomSum_nonneg hw0 hz0 k
+      have hgs_le : geomSum w z k ≤ ofNat K k := geomSum_le_ofNat hw0 hw1 hz0 hz1 k
+      have habs := (ofInt_abs_bound (K := K) c).1
+      have h1 : -(ofInt K (Int.ofNat c.natAbs)) * geomSum w z k ≤ ofInt K c * geomSum w z k :=
+        mul_le_mul_of_nonneg_right habs hgs_nn
+      have h2 : ofInt K (Int.ofNat c.natAbs) * geomSum w z k ≤
+          ofInt K (Int.ofNat c.natAbs) * ofNat K k :=
+        mul_le_mul_of_nonneg_left hgs_le (ofInt_nonneg (Int.natCast_nonneg _))
+      have h3 := neg_le_neg h2
+      rw [← neg_mul, ← neg_mul] at h3
+      have h4 := OrderedField.le_trans h3 h1
+      have heq : -(ofInt K (Int.ofNat k * Int.ofNat c.natAbs)) =
+          -(ofInt K (Int.ofNat c.natAbs)) * ofNat K k := by
+        rw [ofInt_mul, neg_mul, OrderedField.mul_comm]; rfl
+      rw [heq]
+      exact h4
+
+/-- **Pure-Kernel Algebraic Strict Monotonicity Soundness (ALL `[OrderedField K]`, ZERO MVT!)**:
+    If `polyStrictMonoUnitOk p q A L S = true`, then `evalIPoly K p` is STRICTLY INCREASING on
+    `[A/L, (A+1)/L]` over EVERY ordered field `K`. -/
+theorem evalIPoly_strictMono_unit {p q : List Int} {A L S : Int}
+    (hok : polyStrictMonoUnitOk p q A L S = true)
+    {x y : K}
+    (hx : ofInt K A / ofInt K L ≤ x) (hxy : x < y) (hy : y ≤ ofInt K (A + 1) / ofInt K L) :
+    evalIPoly K p x < evalIPoly K p y := by
+  unfold polyStrictMonoUnitOk at hok
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hok
+  obtain ⟨⟨⟨hL, hS⟩, hcomp⟩, hq⟩ := hok
+  cases q with
+  | nil => simp at hq
+  | cons c0 rest1 =>
+    cases rest1 with
+    | nil => simp at hq
+    | cons c1 tail =>
+      simp only [decide_eq_true_eq] at hq
+      have hLK : (0 : K) < ofInt K L := ofInt_pos hL
+      have hSK : (0 : K) < ofInt K S := ofInt_pos hS
+      let z : K := evalIPoly K [-A, L] x
+      let w : K := evalIPoly K [-A, L] y
+      have hz_eq : z = ofInt K L * x - ofInt K A := by
+        show ofInt K (-A) + x * (ofInt K L + x * 0) = ofInt K L * x - ofInt K A
+        rw [mul_zero, add_zero, ofInt_neg, OrderedField.mul_comm x, OrderedField.add_comm,
+            ← OrderedField.sub_eq_add_neg]
+      have hw_eq : w = ofInt K L * y - ofInt K A := by
+        show ofInt K (-A) + y * (ofInt K L + y * 0) = ofInt K L * y - ofInt K A
+        rw [mul_zero, add_zero, ofInt_neg, OrderedField.mul_comm y, OrderedField.add_comm,
+            ← OrderedField.sub_eq_add_neg]
+      have hz0 : 0 ≤ z := by
+        rw [hz_eq]; apply sub_nonneg.mpr
+        have h1 := mul_le_mul_of_nonneg_left hx (le_of_lt hLK)
+        rw [mul_div_cancel _ (ne_of_gt hLK)] at h1; exact h1
+      have hw1 : w ≤ 1 := by
+        rw [hw_eq]
+        have h1 := mul_le_mul_of_nonneg_left hy (le_of_lt hLK)
+        rw [mul_div_cancel _ (ne_of_gt hLK), ofInt_add, ofInt_one] at h1
+        have h2 := add_le_add_right h1 (-(ofInt K A))
+        rw [OrderedField.add_comm (ofInt K A) 1, OrderedField.add_assoc,
+            OrderedField.add_neg_cancel, add_zero, ← OrderedField.sub_eq_add_neg] at h2
+        exact h2
+      have hzw : z < w := by
+        rw [hz_eq, hw_eq]
+        have h1 := mul_lt_mul_of_pos_left hxy hLK
+        have h2 := sub_pos.mpr h1
+        have heq : (ofInt K L * y - ofInt K A) - (ofInt K L * x - ofInt K A) =
+            ofInt K L * y - ofInt K L * x := by
+          simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg]
+          have hc : -(ofInt K A) + ofInt K A = 0 := neg_add_cancel _
+          have hre : ofInt K L * y + -(ofInt K A) + (-(ofInt K L * x) + ofInt K A) =
+              (ofInt K L * y + -(ofInt K L * x)) + (-(ofInt K A) + ofInt K A) := by ac_rfl
+          rw [hre, hc, add_zero]
+        exact sub_pos.mp (by rw [heq]; exact h2)
+      have hw0 : 0 ≤ w := OrderedField.le_trans hz0 (le_of_lt hzw)
+      have hz1 : z ≤ 1 := OrderedField.le_trans (le_of_lt hzw) hw1
+      obtain ⟨q_tail, hq_tail_eq, hq_tail_lb⟩ := tailDerivUnit_go_bound hw0 hw1 hz0 hz1 tail 2
+      have hdiff_q : evalIPoly K (c0 :: c1 :: tail) w - evalIPoly K (c0 :: c1 :: tail) z =
+          (w - z) * (ofInt K c1 + q_tail) := by
+        simp only [evalIPoly, OrderedField.left_distrib]
+        have hre : (ofInt K c0 + (w * ofInt K c1 + w * (w * evalIPoly K tail w))) -
+            (ofInt K c0 + (z * ofInt K c1 + z * (z * evalIPoly K tail z))) =
+            (w - z) * ofInt K c1 +
+            (kpow w 2 * evalIPoly K tail w - kpow z 2 * evalIPoly K tail z) := by
+          simp only [kpow, mul_one, OrderedField.sub_eq_add_neg, right_distrib, neg_add, neg_mul]
+          have hc : ofInt K c0 + -(ofInt K c0) = 0 := OrderedField.add_neg_cancel _
+          have h1 : w * (w * evalIPoly K tail w) = w * w * evalIPoly K tail w := by ac_rfl
+          have h2 : z * (z * evalIPoly K tail z) = z * z * evalIPoly K tail z := by ac_rfl
+          rw [h1, h2]
+          have h3 : ofInt K c0 + (w * ofInt K c1 + w * w * evalIPoly K tail w) +
+              (-(ofInt K c0) + (-(z * ofInt K c1) + -(z * z * evalIPoly K tail z))) =
+              (w * ofInt K c1 + -(z * ofInt K c1) +
+                (w * w * evalIPoly K tail w + -(z * z * evalIPoly K tail z))) +
+              (ofInt K c0 + -(ofInt K c0)) := by ac_rfl
+          rw [h3, hc, add_zero]
+        rw [hre, hq_tail_eq]
+      have hfac_pos : 0 < ofInt K c1 + q_tail := by
+        have hdom := sub_pos.mpr (ofInt_lt_of_lt (K := K) hq)
+        rw [OrderedField.sub_eq_add_neg] at hdom
+        exact lt_of_lt_of_le hdom (OrderedField.add_le_add_left hq_tail_lb (ofInt K c1))
+      have hq_lt : evalIPoly K (c0 :: c1 :: tail) z < evalIPoly K (c0 :: c1 :: tail) w :=
+        sub_pos.mp (by rw [hdiff_q]; exact OrderedField.mul_pos (sub_pos.mpr hzw) hfac_pos)
+      have hpx := evalIPoly_eq_of_ipolyEq (K := K) hcomp x
+      have hpy := evalIPoly_eq_of_ipolyEq (K := K) hcomp y
+      rw [evalIPoly_scale, evalIPoly_comp] at hpx hpy
+      have hsp_lt : ofInt K S * evalIPoly K p x < ofInt K S * evalIPoly K p y := by
+        rw [hpx, hpy]; exact hq_lt
+      have hsub := sub_pos.mpr hsp_lt
+      rw [← left_distrib_sub] at hsub
+      exact sub_pos.mp (pos_of_mul_pos_left hSK hsub)
+
+/-- Explicit Intermediate Value Theorem property for integer polynomials over `[OrderedField K]`
+    (pure-kernel structure hypothesis — zero custom Lean `axiom` keywords!). -/
+structure IVTProperty (K : Type u) [OrderedField K] : Prop where
+  poly_ivt : ∀ (p : List Int) (a b : K), a ≤ b →
+    evalIPoly K p a < 0 → 0 < evalIPoly K p b →
+    ∃ r : K, a < r ∧ r < b ∧ evalIPoly K p r = 0
+
 end IPolySound
 
 /-! ## Section 4: Inner Product Space Helpers, Sylvester Criteria & Factored `Wᵀ D W` PSD -/
@@ -1498,6 +1736,219 @@ theorem sylvester2_nonneg {a b c : K} (ha : 0 < a) (hd2 : 0 ≤ a * c - b * b) (
 /-- Exact `3 × 3` determinant of symmetric matrix. -/
 def det3 (p00 p01 p02 p11 p12 p22 : K) : K :=
   p00 * (p11 * p22 - p12 * p12) - p01 * (p01 * p22 - p12 * p02) + p02 * (p01 * p12 - p11 * p02)
+
+/-- If a symmetric `3 × 3` matrix has `(u, v, 1)` in its kernel, its determinant is `0`. -/
+theorem det3_eq_zero_of_kernel {m00 m01 m02 m11 m12 m22 u v : K}
+    (hr0 : m00 * u + m01 * v + m02 = 0)
+    (hr1 : m01 * u + m11 * v + m12 = 0)
+    (hr2 : m02 * u + m12 * v + m22 = 0) :
+    det3 m00 m01 m02 m11 m12 m22 = 0 := by
+  have h02 : m02 = -(m00 * u + m01 * v) := by
+    have h := congrArg (fun t => t + -(m00 * u + m01 * v)) hr0
+    simp only [OrderedField.zero_add] at h
+    have hre : m00 * u + m01 * v + m02 + -(m00 * u + m01 * v) =
+        m02 + ((m00 * u + m01 * v) + -(m00 * u + m01 * v)) := by ac_rfl
+    rw [hre, OrderedField.add_neg_cancel, add_zero] at h; exact h
+  have h12 : m12 = -(m01 * u + m11 * v) := by
+    have h := congrArg (fun t => t + -(m01 * u + m11 * v)) hr1
+    simp only [OrderedField.zero_add] at h
+    have hre : m01 * u + m11 * v + m12 + -(m01 * u + m11 * v) =
+        m12 + ((m01 * u + m11 * v) + -(m01 * u + m11 * v)) := by ac_rfl
+    rw [hre, OrderedField.add_neg_cancel, add_zero] at h; exact h
+  have h22 : m22 = -(m02 * u + m12 * v) := by
+    have h := congrArg (fun t => t + -(m02 * u + m12 * v)) hr2
+    simp only [OrderedField.zero_add] at h
+    have hre : m02 * u + m12 * v + m22 + -(m02 * u + m12 * v) =
+        m22 + ((m02 * u + m12 * v) + -(m02 * u + m12 * v)) := by ac_rfl
+    rw [hre, OrderedField.add_neg_cancel, add_zero] at h; exact h
+  have hlin : m00 * (m11 * m22 - m12 * m12) - m01 * (m01 * m22 - m12 * m02) + m02 * (m01 * m12 - m11 * m02) =
+      (m00 * m11 - m01 * m01) * (m22 + m02 * u + m12 * v) -
+      (m00 * m12 - m01 * m02) * (m12 + m01 * u + m11 * v) +
+      (m01 * m12 - m11 * m02) * (m02 + m00 * u + m01 * v) := by
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+               mul_neg, neg_mul, neg_add, neg_neg]
+    have t1 : m00 * m11 * (m02 * u) + -(m00 * m12 * (m01 * u)) + m01 * m12 * (m00 * u) +
+              -(m01 * m01 * (m02 * u)) + m01 * m02 * (m01 * u) + -(m11 * m02 * (m00 * u)) = 0 := by
+      have c1 : m00 * m11 * (m02 * u) + -(m11 * m02 * (m00 * u)) = 0 := by
+        have e : m11 * m02 * (m00 * u) = m00 * m11 * (m02 * u) := by ac_rfl
+        rw [e, OrderedField.add_neg_cancel]
+      have c2 : -(m00 * m12 * (m01 * u)) + m01 * m12 * (m00 * u) = 0 := by
+        have e : m01 * m12 * (m00 * u) = m00 * m12 * (m01 * u) := by ac_rfl
+        rw [e, neg_add_cancel]
+      have c3 : -(m01 * m01 * (m02 * u)) + m01 * m02 * (m01 * u) = 0 := by
+        have e : m01 * m02 * (m01 * u) = m01 * m01 * (m02 * u) := by ac_rfl
+        rw [e, neg_add_cancel]
+      have hre : m00 * m11 * (m02 * u) + -(m00 * m12 * (m01 * u)) + m01 * m12 * (m00 * u) +
+          -(m01 * m01 * (m02 * u)) + m01 * m02 * (m01 * u) + -(m11 * m02 * (m00 * u)) =
+          (m00 * m11 * (m02 * u) + -(m11 * m02 * (m00 * u))) +
+          (-(m00 * m12 * (m01 * u)) + m01 * m12 * (m00 * u)) +
+          (-(m01 * m01 * (m02 * u)) + m01 * m02 * (m01 * u)) := by ac_rfl
+      rw [hre, c1, c2, c3, add_zero, add_zero]
+    have t2 : m00 * m11 * (m12 * v) + -(m00 * m12 * (m11 * v)) + m01 * m12 * (m01 * v) +
+              -(m01 * m01 * (m12 * v)) + m01 * m02 * (m11 * v) + -(m11 * m02 * (m01 * v)) = 0 := by
+      have c1 : m00 * m11 * (m12 * v) + -(m00 * m12 * (m11 * v)) = 0 := by
+        have e : m00 * m12 * (m11 * v) = m00 * m11 * (m12 * v) := by ac_rfl
+        rw [e, OrderedField.add_neg_cancel]
+      have c2 : m01 * m12 * (m01 * v) + -(m01 * m01 * (m12 * v)) = 0 := by
+        have e : m01 * m12 * (m01 * v) = m01 * m01 * (m12 * v) := by ac_rfl
+        rw [e, OrderedField.add_neg_cancel]
+      have c3 : m01 * m02 * (m11 * v) + -(m11 * m02 * (m01 * v)) = 0 := by
+        have e : m11 * m02 * (m01 * v) = m01 * m02 * (m11 * v) := by ac_rfl
+        rw [e, OrderedField.add_neg_cancel]
+      have hre : m00 * m11 * (m12 * v) + -(m00 * m12 * (m11 * v)) + m01 * m12 * (m01 * v) +
+          -(m01 * m01 * (m12 * v)) + m01 * m02 * (m11 * v) + -(m11 * m02 * (m01 * v)) =
+          (m00 * m11 * (m12 * v) + -(m00 * m12 * (m11 * v))) +
+          (m01 * m12 * (m01 * v) + -(m01 * m01 * (m12 * v))) +
+          (m01 * m02 * (m11 * v) + -(m11 * m02 * (m01 * v))) := by ac_rfl
+      rw [hre, c1, c2, c3, add_zero, add_zero]
+    have hmain :
+        (m00 * m11 * m22 + -(m01 * m01 * m22) + (m00 * m11 * (m02 * u) + -(m01 * m01 * (m02 * u))) +
+          (m00 * m11 * (m12 * v) + -(m01 * m01 * (m12 * v)))) +
+        (-(m00 * m12 * m12) + m01 * m02 * m12 + (-(m00 * m12 * (m01 * u)) + m01 * m02 * (m01 * u)) +
+          (-(m00 * m12 * (m11 * v)) + m01 * m02 * (m11 * v))) +
+        (m01 * m12 * m02 + -(m11 * m02 * m02) + (m01 * m12 * (m00 * u) + -(m11 * m02 * (m00 * u))) +
+          (m01 * m12 * (m01 * v) + -(m11 * m02 * (m01 * v)))) =
+        (m00 * (m11 * m22) + -(m00 * (m12 * m12)) + (-(m01 * (m01 * m22)) + m01 * (m12 * m02)) +
+          (m02 * (m01 * m12) + -(m02 * (m11 * m02)))) +
+        (m00 * m11 * (m02 * u) + -(m00 * m12 * (m01 * u)) + m01 * m12 * (m00 * u) +
+          -(m01 * m01 * (m02 * u)) + m01 * m02 * (m01 * u) + -(m11 * m02 * (m00 * u))) +
+        (m00 * m11 * (m12 * v) + -(m00 * m12 * (m11 * v)) + m01 * m12 * (m01 * v) +
+          -(m01 * m01 * (m12 * v)) + m01 * m02 * (m11 * v) + -(m11 * m02 * (m01 * v))) := by
+      have e1 : m00 * m11 * m22 = m00 * (m11 * m22) := by ac_rfl
+      have e2 : m00 * m12 * m12 = m00 * (m12 * m12) := by ac_rfl
+      have e3 : m01 * m01 * m22 = m01 * (m01 * m22) := by ac_rfl
+      have e4 : m01 * m02 * m12 = m01 * (m12 * m02) := by ac_rfl
+      have e5 : m01 * m12 * m02 = m02 * (m01 * m12) := by ac_rfl
+      have e6 : m11 * m02 * m02 = m02 * (m11 * m02) := by ac_rfl
+      rw [e1, e2, e3, e4, e5, e6]; ac_rfl
+    rw [hmain, t1, t2, add_zero, add_zero]
+  unfold det3; rw [hlin]
+  have z0 : m02 + m00 * u + m01 * v = 0 := by
+    have e : m02 + m00 * u + m01 * v = m00 * u + m01 * v + m02 := by ac_rfl
+    rw [e, hr0]
+  have z1 : m12 + m01 * u + m11 * v = 0 := by
+    have e : m12 + m01 * u + m11 * v = m01 * u + m11 * v + m12 := by ac_rfl
+    rw [e, hr1]
+  have z2 : m22 + m02 * u + m12 * v = 0 := by
+    have e : m22 + m02 * u + m12 * v = m02 * u + m12 * v + m22 := by ac_rfl
+    rw [e, hr2]
+  rw [z0, z1, z2, mul_zero, mul_zero, mul_zero, sub_self, add_zero]
+
+/-- Exact `3 × 3` Bézout resultant of two cubics `a3 c^3 + a2 c^2 + a1 c + a0` and
+    `b3 c^3 + b2 c^2 + b1 c + b0` (equals `-Res_c(A, B)` identically). -/
+def bezout3 (a3 a2 a1 a0 b3 b2 b1 b0 : K) : K :=
+  let d32 := a3 * b2 - a2 * b3
+  let d31 := a3 * b1 - a1 * b3
+  let d30 := a3 * b0 - a0 * b3
+  let d21 := a2 * b1 - a1 * b2
+  let d20 := a2 * b0 - a0 * b2
+  let d10 := a1 * b0 - a0 * b1
+  det3 d32 d31 d30 (d30 + d21) d20 d10
+
+/-- Any common root `c` of two cubics over `[OrderedField K]` forces their Bézout resultant to vanish! -/
+theorem bezout3_eq_zero_of_common_root {a3 a2 a1 a0 b3 b2 b1 b0 c : K}
+    (hA : a3 * (c * (c * c)) + a2 * (c * c) + a1 * c + a0 = 0)
+    (hB : b3 * (c * (c * c)) + b2 * (c * c) + b1 * c + b0 = 0) :
+    bezout3 a3 a2 a1 a0 b3 b2 b1 b0 = 0 := by
+  unfold bezout3
+  let d32 := a3 * b2 - a2 * b3
+  let d31 := a3 * b1 - a1 * b3
+  let d30 := a3 * b0 - a0 * b3
+  let d21 := a2 * b1 - a1 * b2
+  let d20 := a2 * b0 - a0 * b2
+  let d10 := a1 * b0 - a0 * b1
+  have hr0 : d32 * (c * c) + d31 * c + d30 = 0 := by
+    have heq : d32 * (c * c) + d31 * c + d30 =
+        a3 * (b3 * (c * (c * c)) + b2 * (c * c) + b1 * c + b0) -
+        b3 * (a3 * (c * (c * c)) + a2 * (c * c) + a1 * c + a0) := by
+      simp only [d32, d31, d30, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+                 neg_mul, neg_add]
+      have hc : a3 * (b3 * (c * (c * c))) + -(b3 * (a3 * (c * (c * c)))) = 0 := by
+        have e : b3 * (a3 * (c * (c * c))) = a3 * (b3 * (c * (c * c))) := by ac_rfl
+        rw [e, OrderedField.add_neg_cancel]
+      have e1 : a3 * b2 * (c * c) = a3 * (b2 * (c * c)) := by ac_rfl
+      have e2 : a2 * b3 * (c * c) = b3 * (a2 * (c * c)) := by ac_rfl
+      have e3 : a3 * b1 * c = a3 * (b1 * c) := by ac_rfl
+      have e4 : a1 * b3 * c = b3 * (a1 * c) := by ac_rfl
+      have e5 : a0 * b3 = b3 * a0 := OrderedField.mul_comm _ _
+      rw [e1, e2, e3, e4, e5]
+      have hre : a3 * (b3 * (c * (c * c))) + a3 * (b2 * (c * c)) + a3 * (b1 * c) + a3 * b0 +
+          (-(b3 * (a3 * (c * (c * c)))) + -(b3 * (a2 * (c * c))) + -(b3 * (a1 * c)) + -(b3 * a0)) =
+          (a3 * (b2 * (c * c)) + -(b3 * (a2 * (c * c))) + (a3 * (b1 * c) + -(b3 * (a1 * c))) +
+            (a3 * b0 + -(b3 * a0))) + (a3 * (b3 * (c * (c * c))) + -(b3 * (a3 * (c * (c * c))))) := by ac_rfl
+      rw [hre, hc, add_zero]
+    rw [heq, hA, hB, mul_zero, mul_zero, sub_self]
+  have hr1 : d31 * (c * c) + (d30 + d21) * c + d20 = 0 := by
+    have heq : d31 * (c * c) + (d30 + d21) * c + d20 =
+        (a3 * c + a2) * (b3 * (c * (c * c)) + b2 * (c * c) + b1 * c + b0) -
+        (b3 * c + b2) * (a3 * (c * (c * c)) + a2 * (c * c) + a1 * c + a0) := by
+      simp only [d31, d30, d21, d20, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+                 neg_mul, neg_add]
+      have c1 : a3 * c * (b3 * (c * (c * c))) + -(b3 * c * (a3 * (c * (c * c)))) = 0 := by
+        have e : b3 * c * (a3 * (c * (c * c))) = a3 * c * (b3 * (c * (c * c))) := by ac_rfl
+        rw [e, OrderedField.add_neg_cancel]
+      have c2 : a3 * c * (b2 * (c * c)) + -(b2 * (a3 * (c * (c * c)))) = 0 := by
+        have e : b2 * (a3 * (c * (c * c))) = a3 * c * (b2 * (c * c)) := by ac_rfl
+        rw [e, OrderedField.add_neg_cancel]
+      have c3 : a2 * (b3 * (c * (c * c))) + -(b3 * c * (a2 * (c * c))) = 0 := by
+        have e : b3 * c * (a2 * (c * c)) = a2 * (b3 * (c * (c * c))) := by ac_rfl
+        rw [e, OrderedField.add_neg_cancel]
+      have c4 : a2 * (b2 * (c * c)) + -(b2 * (a2 * (c * c))) = 0 := by
+        have e : b2 * (a2 * (c * c)) = a2 * (b2 * (c * c)) := by ac_rfl
+        rw [e, OrderedField.add_neg_cancel]
+      have e1 : a3 * b1 * (c * c) = a3 * c * (b1 * c) := by ac_rfl
+      have e2 : a1 * b3 * (c * c) = b3 * c * (a1 * c) := by ac_rfl
+      have e3 : a3 * b0 * c = a3 * c * b0 := by ac_rfl
+      have e4 : a0 * b3 * c = b3 * c * a0 := by ac_rfl
+      have e5 : a2 * b1 * c = a2 * (b1 * c) := by ac_rfl
+      have e6 : a1 * b2 * c = b2 * (a1 * c) := by ac_rfl
+      have e7 : a0 * b2 = b2 * a0 := OrderedField.mul_comm _ _
+      rw [e1, e2, e3, e4, e5, e6, e7]
+      have hre :
+          (a3 * c * (b3 * (c * (c * c))) + a2 * (b3 * (c * (c * c)))) +
+          (a3 * c * (b2 * (c * c)) + a2 * (b2 * (c * c))) +
+          (a3 * c * (b1 * c) + a2 * (b1 * c)) + (a3 * c * b0 + a2 * b0) +
+          ((-(b3 * c * (a3 * (c * (c * c)))) + -(b2 * (a3 * (c * (c * c))))) +
+           (-(b3 * c * (a2 * (c * c))) + -(b2 * (a2 * (c * c)))) +
+           (-(b3 * c * (a1 * c)) + -(b2 * (a1 * c))) + (-(b3 * c * a0) + -(b2 * a0))) =
+          (a3 * c * (b1 * c) + -(b3 * c * (a1 * c)) +
+            (a3 * c * b0 + -(b3 * c * a0) + (a2 * (b1 * c) + -(b2 * (a1 * c)))) +
+            (a2 * b0 + -(b2 * a0))) +
+          ((a3 * c * (b3 * (c * (c * c))) + -(b3 * c * (a3 * (c * (c * c))))) +
+           (a3 * c * (b2 * (c * c)) + -(b2 * (a3 * (c * (c * c))))) +
+           (a2 * (b3 * (c * (c * c))) + -(b3 * c * (a2 * (c * c)))) +
+           (a2 * (b2 * (c * c)) + -(b2 * (a2 * (c * c))))) := by ac_rfl
+      rw [hre, c1, c2, c3, c4, add_zero, add_zero, add_zero, add_zero]
+    rw [heq, hA, hB, mul_zero, mul_zero, sub_self]
+  have hr2 : d30 * (c * c) + d20 * c + d10 = 0 := by
+    by_cases hc0 : c = 0
+    · subst hc0
+      simp only [mul_zero, OrderedField.zero_add] at hA hB
+      simp only [d30, d20, d10, hA, hB, mul_zero, zero_mul, sub_self, add_zero]
+    · apply mul_right_cancel hc0
+      rw [OrderedField.mul_comm _ c, zero_mul]
+      have heq : c * (d30 * (c * c) + d20 * c + d10) =
+          b0 * (a3 * (c * (c * c)) + a2 * (c * c) + a1 * c + a0) -
+          a0 * (b3 * (c * (c * c)) + b2 * (c * c) + b1 * c + b0) := by
+        simp only [d30, d20, d10, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+                   mul_neg, neg_mul, neg_add]
+        have hc : b0 * a0 + -(a0 * b0) = 0 := by
+          rw [OrderedField.mul_comm b0 a0, OrderedField.add_neg_cancel]
+        have e1 : c * (a3 * b0 * (c * c)) = b0 * (a3 * (c * (c * c))) := by ac_rfl
+        have e2 : c * (a0 * b3 * (c * c)) = a0 * (b3 * (c * (c * c))) := by ac_rfl
+        have e3 : c * (a2 * b0 * c) = b0 * (a2 * (c * c)) := by ac_rfl
+        have e4 : c * (a0 * b2 * c) = a0 * (b2 * (c * c)) := by ac_rfl
+        have e5 : c * (a1 * b0) = b0 * (a1 * c) := by ac_rfl
+        have e6 : c * (a0 * b1) = a0 * (b1 * c) := by ac_rfl
+        rw [e1, e2, e3, e4, e5, e6]
+        have hre : b0 * (a3 * (c * (c * c))) + b0 * (a2 * (c * c)) + b0 * (a1 * c) + b0 * a0 +
+            (-(a0 * (b3 * (c * (c * c)))) + -(a0 * (b2 * (c * c))) + -(a0 * (b1 * c)) + -(a0 * b0)) =
+            (b0 * (a3 * (c * (c * c))) + -(a0 * (b3 * (c * (c * c)))) +
+              (b0 * (a2 * (c * c)) + -(a0 * (b2 * (c * c)))) +
+              (b0 * (a1 * c) + -(a0 * (b1 * c)))) + (b0 * a0 + -(a0 * b0)) := by ac_rfl
+        rw [hre, hc, add_zero]
+      rw [heq, hA, hB, mul_zero, mul_zero, sub_self]
+  exact det3_eq_zero_of_kernel hr0 hr1 hr2
 
 /-- Exact `3 × 3` vector Sylvester PSD theorem via Schur complement. -/
 theorem sylvester3_nonneg {p00 p01 p02 p11 p12 p22 : K}

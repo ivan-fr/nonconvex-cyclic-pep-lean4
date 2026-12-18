@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Independent Zero-Float Exact-Rational Verifier (Chain 4) for NonconvexCyclicPEP v1.1.0.
+Independent Zero-Float Exact-Rational Verifier (Chain 4) for NonconvexCyclicPEP v1.2.0.
 
 Zero-float discipline (enforced by self-AST audit on all python/*.py files):
   - ZERO float literals
@@ -8,7 +8,7 @@ Zero-float discipline (enforced by self-AST audit on all python/*.py files):
   - ZERO float() calls
 
 Verifies:
-  1. data/SHA256SUMS.txt exact 23-file bijection and SHA-256 integrity.
+  1. data/SHA256SUMS.txt exact 24-file bijection and SHA-256 integrity.
   2. All 22 discrete SOS certificates (6 Periodic GD + 5 Multi-Block Constant HB + 11 Periodic HB):
        - exact f-flow balance, nonnegativity, exact c1 = (2/T) * sum(v),
        - exact matrix assembly (S, P, S_step, and 2x2 S_init),
@@ -20,8 +20,13 @@ Verifies:
        - exact polynomial algebraic identities & Sylvester minors,
        - exact rational Bernstein basis recomputation on all 100 leaves,
        - exact order-2 vanishing-margin Regime-1 asymptotic blow-up on both origin polynomials.
-  4. Exact genus-0 period-2 curve & cubic number-field separation at q = -1/20.
-  5. Optional --check-lean: nested-comment-stripped Lean 4 <-> JSON structural sync & forbidden-token audit.
+  4. Exact genus-0 period-2 curve, cubic number-field separation at q = -1/20, AND complete
+     algebraic phase-transition crossing certificate q_crit^(2) in (-50701/1000000, -507/10000):
+       - exact 3x3 Bezout resultant reconstruction & factorization into degree-41 P_cross(h1),
+       - exact formal derivative dP_cross & 1-leaf rational Bernstein positivity on [10/7, 143/100],
+       - exact shifted polynomial Q_shift strict monotonicity (uniqueness) & opposite endpoint signs.
+  5. Optional --check-lean: nested-comment-stripped Lean 4 <-> JSON structural sync, zero unbounded
+     hgmin audit, & forbidden-token audit.
   6. Optional --check-paper: exact synchronization of every table row and headline number in the LaTeX paper.
 """
 
@@ -427,6 +432,31 @@ def poly_eval(p, x):
     for c in reversed(p):
         acc = acc * x + c
     return acc
+
+
+def poly_deriv(p):
+    if len(p) <= 1:
+        return [ZERO]
+    return poly_trim([Fraction(k) * p[k] for k in range(1, len(p))])
+
+
+def poly_comp(p, q_poly):
+    acc = [ZERO]
+    for c in reversed(p):
+        acc = poly_add(poly_mul(acc, q_poly), [c])
+    return acc
+
+
+def poly_bezout3(a, b):
+    a3, a2, a1, a0 = a
+    b3, b2, b1, b0 = b
+    m00 = poly_sub(poly_mul(a3, b2), poly_mul(a2, b3))
+    m01 = poly_sub(poly_mul(a3, b1), poly_mul(a1, b3))
+    m02 = poly_sub(poly_mul(a3, b0), poly_mul(a0, b3))
+    m11 = poly_add(poly_sub(poly_mul(a3, b0), poly_mul(a0, b3)), poly_sub(poly_mul(a2, b1), poly_mul(a1, b2)))
+    m12 = poly_sub(poly_mul(a2, b0), poly_mul(a0, b2))
+    m22 = poly_sub(poly_mul(a1, b0), poly_mul(a0, b1))
+    return poly_det3(m00, m01, m02, m11, m12, m22)
 
 
 def bernstein_coeffs_on_interval(coeffs, lo, hi):
@@ -955,6 +985,138 @@ def verify_cubic_separation_q_m1_20():
 
 
 # ---------------------------------------------------------------------------
+# 5b. Exact Algebraic Phase-Transition Crossing Certificate Verification
+# ---------------------------------------------------------------------------
+
+CANONICAL_F_P2 = {
+    "c3": [864, -3456, 5040, -2560, -1072, 1888, -832, 128],
+    "c2": [1296, -5328, 9264, -8688, 4204, -76, -1308, 852, -243, 27],
+    "c1": [1152, -4224, 7008, -6976, 4528, -1888, 456, -48],
+    "c0": [256, -1280, 2688, -3072, 2064, -816, 176, -16],
+}
+
+CANONICAL_F_GD_H1 = {
+    "c3": [16, 48, -8, -104, 0, 88, -16, -24, 8],
+    "c2": [-16, -160, 256, -64, -28, 16, -56, 52, -13],
+    "c1": [0, 128, -64, -192, 224, -160, 144, -80, 16],
+    "c0": [0, 0, -256, 768, -832, 384, -64],
+}
+
+
+def genus0_q(h1):
+    return fdiv(h1 * h1 - TWO, h1 * (h1 - TWO))
+
+
+def verify_phase_transition_certificate(phase):
+    """Independently verify exact Bezout resultant, degree-41 P_cross, 1-leaf Bernstein dP_cross > 0,
+    strict monotonicity via Q_shift, and opposite endpoint signs inside (-50701/1000000, -507/10000)."""
+    q_L = Q(phase["q_L"])
+    q_R = Q(phase["q_R"])
+    if q_L != Fraction(-50701, 1000000) or q_R != Fraction(-507, 10000):
+        raise AssertionError(f"Phase transition q bracket mismatch: [{q_L}, {q_R}]")
+
+    h_lo = Q(phase["h1_inner_lo"])
+    h_hi = Q(phase["h1_inner_hi"])
+    A = int(phase["h1_mono_A"])
+    B = int(phase["h1_mono_B"])
+    L = int(phase["h1_mono_L"])
+    if (A, B, L) != (1000, 1001, 700):
+        raise AssertionError(f"Phase transition outer monotonicity bracket mismatch: ({A}, {B}, {L})")
+    lo_mono = Fraction(A, L)
+    hi_mono = Fraction(B, L)
+    if not (lo_mono < h_lo < h_hi < hi_mono):
+        raise AssertionError("Inner h1 bracket not strictly inside outer monotonicity interval [10/7, 143/100]")
+
+    # Verify genus-0 mapping monotonicity & containment
+    q_mono_lo = genus0_q(lo_mono)
+    q_mono_hi = genus0_q(hi_mono)
+    q_inner_lo = genus0_q(h_lo)
+    q_inner_hi = genus0_q(h_hi)
+    if not (q_mono_hi < q_L < q_inner_hi < q_inner_lo < q_R < q_mono_lo):
+        raise AssertionError("Genus-0 phase-transition q enclosure ordering violated")
+
+    ep = phase["endpoint_evals"]
+    if Q(ep["q_at_h1_inner_lo"]) != q_inner_lo or Q(ep["q_at_h1_inner_hi"]) != q_inner_hi:
+        raise AssertionError("Endpoint genus-0 q evaluation mismatch")
+
+    # Verify minimal cubics F_p2 and F_gd_h1 match canonical definitions
+    fp2 = []
+    fgd = []
+    for k in ("c3", "c2", "c1", "c0"):
+        p2_k = poly_trim([Q(c) for c in phase["F_p2_coeffs_in_c"][k]])
+        gd_k = poly_trim([Q(c) for c in phase["F_gd_h1_coeffs_in_c"][k]])
+        if p2_k != poly_trim([Fraction(c) for c in CANONICAL_F_P2[k]]):
+            raise AssertionError(f"F_p2.{k} mismatch against canonical minimal cubic")
+        if gd_k != poly_trim([Fraction(c) for c in CANONICAL_F_GD_H1[k]]):
+            raise AssertionError(f"F_gd_h1.{k} mismatch against canonical minimal cubic")
+        fp2.append(p2_k)
+        fgd.append(gd_k)
+
+    P_cross = poly_trim([Q(c) for c in phase["P_cross_coeffs"]])
+    dP_cross = poly_trim([Q(c) for c in phase["dP_cross_coeffs"]])
+    if len(P_cross) - 1 != 41 or len(dP_cross) - 1 != 40:
+        raise AssertionError("Phase transition P_cross / dP_cross degree mismatch")
+
+    # 1. Reconstruct 3x3 Bezout resultant and verify exact factorization
+    bez = poly_bezout3(fp2, fgd)
+    h_m1 = [-ONE, ONE]
+    h_m2 = [-TWO, ONE]
+    h2_m2 = [-TWO, ZERO, ONE]
+    fac = [Fraction(-2048)]
+    for _ in range(2):
+        fac = poly_mul(fac, h_m1)
+    for _ in range(4):
+        fac = poly_mul(fac, h_m2)
+    fac = poly_mul(fac, h2_m2)
+    if bez != poly_mul(fac, P_cross):
+        raise AssertionError("Bezout 3x3 resultant factorization mismatch against P_cross")
+
+    # 2. Verify exact formal derivative
+    if dP_cross != poly_deriv(P_cross):
+        raise AssertionError("dP_cross != deriv(P_cross)")
+
+    # 3. Verify opposite endpoint signs of P_cross at h1_inner_lo and h1_inner_hi
+    val_lo = poly_eval(P_cross, h_lo)
+    val_hi = poly_eval(P_cross, h_hi)
+    if not (val_lo < ZERO and val_hi > ZERO):
+        raise AssertionError("P_cross endpoint sign change failed")
+    if int(ep["P_cross_at_h1_inner_lo_sign"]) != -1 or int(ep["P_cross_at_h1_inner_hi_sign"]) != 1:
+        raise AssertionError("Endpoint sign metadata mismatch")
+
+    # 4. Verify 1-leaf Bernstein positivity of dP_cross on [A/L, B/L]
+    lf = phase["dP_bernstein_leaf"]
+    if (int(lf["A"]), int(lf["B"]), int(lf["L"])) != (A, B, L):
+        raise AssertionError("dP_bernstein_leaf interval mismatch")
+    S_b = Q(lf["S"])
+    if S_b <= ZERO:
+        raise AssertionError("dP_bernstein_leaf scale S must be positive")
+    bs_rec = [Q(x) for x in lf["bs"]]
+    bern_calc = bernstein_coeffs_on_interval(dP_cross, lo_mono, hi_mono)
+    if len(bs_rec) != len(bern_calc):
+        raise AssertionError("dP_bernstein_leaf length mismatch")
+    for j, (bj, rj) in enumerate(zip(bern_calc, bs_rec)):
+        if rj != S_b * bj:
+            raise AssertionError(f"dP_bernstein_leaf coefficient {j} mismatch")
+        if rj <= ZERO:
+            raise AssertionError(f"dP_bernstein_leaf coefficient {j} non-positive")
+
+    # 5. Verify shifted Q_shift strict monotonicity certificate on [A/L, B/L]
+    S_mono = Q(phase["Q_shift_S"])
+    if S_mono <= ZERO:
+        raise AssertionError("Q_shift_S must be positive")
+    Q_shift = poly_trim([Q(c) for c in phase["Q_shift_coeffs"]])
+    if poly_comp(Q_shift, [Fraction(-A), Fraction(L)]) != poly_scale(S_mono, P_cross):
+        raise AssertionError("Q_shift(700*h1 - 1000) != Q_shift_S * P_cross(h1)")
+    if len(Q_shift) < 2:
+        raise AssertionError("Q_shift degree too small")
+    tail = sum((Fraction(k) * abs(Q_shift[k]) for k in range(2, len(Q_shift))), ZERO)
+    if not (Q_shift[1] > tail):
+        raise AssertionError("Q_shift strict monotonicity condition Q_1 > sum_{k>=2} k|Q_k| failed")
+
+    return len(P_cross) - 1, len(bs_rec)
+
+
+# ---------------------------------------------------------------------------
 # 6. SHA256SUMS Bijection
 # ---------------------------------------------------------------------------
 
@@ -1012,7 +1174,7 @@ def strip_lean_comments(src):
     return "".join(out)
 
 
-def verify_lean_sync(root_dir, discrete_certs, cont):
+def verify_lean_sync(root_dir, discrete_certs, cont, phase):
     lean_dir = pjoin(root_dir, "lean")
     forbidden = [
         "sorry", "admit", "axiom ", "native_decide", "bv_decide",
@@ -1026,6 +1188,9 @@ def verify_lean_sync(root_dir, discrete_certs, cont):
         for tok in forbidden:
             if tok in code:
                 raise AssertionError(f"Forbidden Lean token {tok!r} in {p}")
+        # Enforce ZERO unbounded finite-horizon hgmin quantifiers across all Lean modules
+        if re.search(r"∀\s+\w+\s*:\s*Nat\s*,\s*gmin\s*≤\s*nsq", code):
+            raise AssertionError(f"Forbidden unbounded hgmin quantifier in {p}")
 
     # Sync DiscreteGD.lean & DiscreteHB.lean exact q, c1, N0
     gd_src = strip_lean_comments(pjoin(lean_dir, "NonconvexCyclicPEP", "DiscreteGD.lean").read_text(encoding="utf-8"))
@@ -1114,6 +1279,31 @@ def verify_lean_sync(root_dir, discrete_certs, cont):
         for pname, pentry in patch["polynomials"].items():
             assert_lean_rat_poly(pblock, f"poly_{pname}", f"den_{pname}", pentry["coeffs"], ctx)
 
+    # Sync Genus0Period2.lean: exact phase-transition polynomials, Q_shift, and Bernstein leaf
+    g0_src = strip_lean_comments(pjoin(lean_dir, "NonconvexCyclicPEP", "Genus0Period2.lean").read_text(encoding="utf-8"))
+    for k in ("c3", "c2", "c1", "c0"):
+        if parse_lean_ipoly(g0_src, f"phaseFp2_{k}", "Genus0Period2") != [int(c) for c in phase["F_p2_coeffs_in_c"][k]]:
+            raise AssertionError(f"Lean <-> JSON mismatch for phaseFp2_{k}")
+        if parse_lean_ipoly(g0_src, f"phaseFgd_{k}", "Genus0Period2") != [int(c) for c in phase["F_gd_h1_coeffs_in_c"][k]]:
+            raise AssertionError(f"Lean <-> JSON mismatch for phaseFgd_{k}")
+    if parse_lean_ipoly(g0_src, "poly_P_cross", "Genus0Period2") != [int(c) for c in phase["P_cross_coeffs"]]:
+        raise AssertionError("Lean <-> JSON mismatch for poly_P_cross")
+    if parse_lean_ipoly(g0_src, "poly_dP_cross", "Genus0Period2") != [int(c) for c in phase["dP_cross_coeffs"]]:
+        raise AssertionError("Lean <-> JSON mismatch for poly_dP_cross")
+    if parse_lean_int(g0_src, "phase_Q_shift_S", "Genus0Period2") != int(phase["Q_shift_S"]):
+        raise AssertionError("Lean <-> JSON mismatch for phase_Q_shift_S")
+    if parse_lean_ipoly(g0_src, "phase_Q_shift", "Genus0Period2") != [int(c) for c in phase["Q_shift_coeffs"]]:
+        raise AssertionError("Lean <-> JSON mismatch for phase_Q_shift")
+    lf = phase["dP_bernstein_leaf"]
+    m_bs = re.search(r"def phase_dP_leaves\s*:\s*List BernLeaf\s*:=\s*\[\s*\{.*?S\s*:=\s*(\d+),\s*bs\s*:=\s*\[([^\]]*)\]", g0_src, re.S)
+    if not m_bs:
+        raise AssertionError("Missing phase_dP_leaves in Genus0Period2.lean")
+    if int(m_bs.group(1)) != int(lf["S"]):
+        raise AssertionError("Lean <-> JSON mismatch for phase_dP_leaves.S")
+    lean_bs = [int(x.strip()) for x in m_bs.group(2).split(",")]
+    if lean_bs != [int(x) for x in lf["bs"]]:
+        raise AssertionError("Lean <-> JSON mismatch for phase_dP_leaves.bs")
+
     return len(lean_files)
 
 
@@ -1152,11 +1342,14 @@ def verify_paper_sync(root_dir, discrete_certs):
         "13",
         "4,972",
         "2,757",
-        "273",
-        "877",
+        "347",
+        "965",
         "97",
         "22",
-        "49/49",
+        "55/55",
+        "finMin",
+        "IVTProperty",
+        "P_{\\mathrm{cross}}",
     ]
     for s in required_strings:
         if s not in tex:
@@ -1180,13 +1373,14 @@ def verify_paper_sync(root_dir, discrete_certs):
 # ---------------------------------------------------------------------------
 
 def main():
-    ap = argparse.ArgumentParser(description="Zero-float exact rational verifier for NonconvexCyclicPEP v1.1.0")
+    ap = argparse.ArgumentParser(description="Zero-float exact rational verifier for NonconvexCyclicPEP v1.2.0")
     ap.add_argument("--data-dir", default=None, help="Path to data directory (default: <repo>/data)")
     ap.add_argument("--check-lean", action="store_true", help="Also verify Lean 4 <-> JSON sync & forbidden tokens")
     ap.add_argument("--check-paper", action="store_true", help="Also verify LaTeX paper synchronization")
     ap.add_argument("--skip-manifest", action="store_true", help="Skip SHA256SUMS check (for single-cert tamper tests)")
     ap.add_argument("--single-cert", default=None, help="Verify one single discrete JSON certificate file")
     ap.add_argument("--single-continuum", default=None, help="Verify one continuum JSON file")
+    ap.add_argument("--single-phase", default=None, help="Verify one phase-transition crossing JSON file")
     args = ap.parse_args()
 
     repo_root = pathlib.Path(__file__).resolve().parent.parent
@@ -1208,6 +1402,12 @@ def main():
         print(f"OK single continuum: {n_polys} polynomials, {n_leaves} Bernstein leaves")
         return
 
+    if args.single_phase:
+        phase = json.loads(pathlib.Path(args.single_phase).read_text(encoding="utf-8"))
+        deg_p, n_bs = verify_phase_transition_certificate(phase)
+        print(f"OK single phase-transition: deg={deg_p}, {n_bs} positive Bernstein coeffs")
+        return
+
     data_dir = pathlib.Path(args.data_dir) if args.data_dir else pjoin(repo_root, "data")
     n_manifest = 0
     if not args.skip_manifest:
@@ -1218,7 +1418,7 @@ def main():
     n_hb = 0
     n_direct = 0
     for p in sorted(data_dir.glob("*.json")):
-        if p.name == "continuum_certificates.json":
+        if p.name in ("continuum_certificates.json", "phase_transition_certificate.json"):
             continue
         cert = json.loads(p.read_text(encoding="utf-8"))
         discrete_certs.append(cert)
@@ -1237,10 +1437,12 @@ def main():
     cont = json.loads(pjoin(data_dir, "continuum_certificates.json").read_text(encoding="utf-8"))
     n_polys, n_leaves = verify_continuum_certificates(cont)
     verify_cubic_separation_q_m1_20()
+    phase = json.loads(pjoin(data_dir, "phase_transition_certificate.json").read_text(encoding="utf-8"))
+    deg_p, n_bs = verify_phase_transition_certificate(phase)
 
     lean_msg = ""
     if args.check_lean:
-        n_lean = verify_lean_sync(repo_root, discrete_certs, cont)
+        n_lean = verify_lean_sync(repo_root, discrete_certs, cont, phase)
         lean_msg = f" | Lean sync: {n_lean} files OK"
 
     paper_msg = ""
@@ -1253,6 +1455,7 @@ def main():
         f"Manifest ({n_manifest} SHA-256) | "
         f"Discrete ({n_gd} GD + {n_hb} HB = 22/22, {n_direct}/14 direct-init) | "
         f"Continuum ({n_polys}/97 polys, {n_leaves}/100 Bernstein leaves, 0-gap) | "
+        f"Phase-transition (deg {deg_p}, {n_bs} Bernstein > 0) | "
         f"Cubic field sep OK{lean_msg}{paper_msg}"
     )
 

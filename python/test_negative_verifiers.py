@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """
-Negative Tamper Regression Suite (30/30 Python+C99, 45/45 with Julia + Lean/SHA256 tamper)
-for NonconvexCyclicPEP v1.1.0.
+Negative Tamper Regression Suite (55/55 across Python + C99 + Julia + SHA256 + Lean sync)
+for NonconvexCyclicPEP v1.2.0.
 
 Zero-float AST-clean Python (0 float literals, 0 bare '/', 0 float() calls).
-Constructs 15 adversarial tampered certificates (including the exact referee alpha = -100
+Constructs 17 adversarial tampered certificates (including the exact referee alpha = -100
 attack with recomputed SHA-256 manifest, beta/h0/gd_pivot tampers, forged N0_all_crossover,
-and Lean coefficient tampers) in a temporary directory and asserts that EVERY verifier chain
+tampered phase-transition crossing polynomial & Bernstein derivative leaf, and Lean
+coefficient tampers) in a temporary directory and asserts that EVERY verifier chain
 strictly rejects EVERY tampered input (non-zero exit code).
 """
 
@@ -41,13 +42,14 @@ def qstr(fr):
 
 
 def build_tampered_cases(data_dir, tmp_dir):
-    """Build 10 distinct adversarial tampered inputs (7 discrete + 3 continuum)."""
+    """Build 17 distinct adversarial tampered inputs (8 discrete + 7 continuum + 2 phase-transition)."""
     cases = []
 
     hb3 = load_json(pjoin(data_dir, "periodic_hb_T3_q_m1.json"))
     gd2 = load_json(pjoin(data_dir, "cyclic_gd_T2_q_m1_20.json"))
     hb2 = load_json(pjoin(data_dir, "periodic_hb_T2_q_m1_4.json"))
     cont = load_json(pjoin(data_dir, "continuum_certificates.json"))
+    phase = load_json(pjoin(data_dir, "phase_transition_certificate.json"))
 
     # 1. Mutated negative effective weight slack (w0_eff < 0)
     c1 = copy.deepcopy(hb3)
@@ -162,6 +164,20 @@ def build_tampered_cases(data_dir, tmp_dir):
     save_json(p15, k15)
     cases.append(("neg_15_tampered_gd_pivot", "continuum", p15))
 
+    # 16. Tamper phase-transition crossing polynomial P_cross_coeffs[0] (must fail Bezout factorization!)
+    ph16 = copy.deepcopy(phase)
+    ph16["P_cross_coeffs"][0] = str(int(ph16["P_cross_coeffs"][0]) + 1)
+    p16 = pjoin(tmp_dir, "neg_16_tampered_phase_poly.json")
+    save_json(p16, ph16)
+    cases.append(("neg_16_tampered_phase_poly", "phase", p16))
+
+    # 17. Tamper phase-transition derivative Bernstein leaf bs[0] (must fail 1-leaf Bernstein check!)
+    ph17 = copy.deepcopy(phase)
+    ph17["dP_bernstein_leaf"]["bs"][0] = str(int(ph17["dP_bernstein_leaf"]["bs"][0]) - 1)
+    p17 = pjoin(tmp_dir, "neg_17_tampered_phase_bernstein.json")
+    save_json(p17, ph17)
+    cases.append(("neg_17_tampered_phase_bernstein", "phase", p17))
+
     return cases
 
 
@@ -210,9 +226,14 @@ def run_lean_coeff_tamper_test(repo_root, tmp_dir):
     sys.path.insert(0, str(pjoin(repo_root, "python")))
     import verify_cyclic_pep as vcp
     cont = load_json(pjoin(fake_root, "data", "continuum_certificates.json"))
-    disc = [load_json(p) for p in sorted(pjoin(fake_root, "data").glob("*.json")) if p.name != "continuum_certificates.json"]
+    phase = load_json(pjoin(fake_root, "data", "phase_transition_certificate.json"))
+    disc = [
+        load_json(p)
+        for p in sorted(pjoin(fake_root, "data").glob("*.json"))
+        if p.name not in ("continuum_certificates.json", "phase_transition_certificate.json")
+    ]
     try:
-        vcp.verify_lean_sync(fake_root, disc, cont)
+        vcp.verify_lean_sync(fake_root, disc, cont, phase)
     except AssertionError:
         return 1
     raise AssertionError("verify_lean_sync FAILED to reject alphaPoly := [-100] tamper in ContinuumHeavyBall.lean!")
@@ -221,7 +242,12 @@ def run_lean_coeff_tamper_test(repo_root, tmp_dir):
 def run_chain_negative(chain, cases, repo_root, c99_bin):
     passed = 0
     for name, kind, fpath in cases:
-        flag = "--single-cert" if kind == "cert" else "--single-continuum"
+        if kind == "cert":
+            flag = "--single-cert"
+        elif kind == "continuum":
+            flag = "--single-continuum"
+        else:
+            flag = "--single-phase"
         if chain == "python":
             cmd = [sys.executable, str(pjoin(repo_root, "python", "verify_cyclic_pep.py")), flag, str(fpath)]
         elif chain == "c99":
@@ -238,7 +264,7 @@ def run_chain_negative(chain, cases, repo_root, c99_bin):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Negative tamper regression suite for NonconvexCyclicPEP v1.0.0")
+    ap = argparse.ArgumentParser(description="Negative tamper regression suite for NonconvexCyclicPEP v1.2.0")
     ap.add_argument("--chains", default="python", help="Comma-separated chains: python,c99,julia")
     ap.add_argument("--c99-bin", default="/tmp/verify_cyclic_pep", help="Path to compiled C99 verifier binary")
     args = ap.parse_args()

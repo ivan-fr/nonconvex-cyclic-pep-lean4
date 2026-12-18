@@ -8,28 +8,33 @@ import NonconvexCyclicPEP.DiscreteGD
 import NonconvexCyclicPEP.DiscreteHB
 
 /-!
-# Master Synthesis Theorems for `NonconvexCyclicPEP` (v1.1.0)
+# Master Synthesis Theorems for `NonconvexCyclicPEP` (v1.2.0)
 
 Unifies all formal results in pure-kernel Lean 4.37.0 (zero Mathlib, zero `native_decide`,
 zero `sorry`, zero custom axioms):
-1. **Exact Genus-0 Period-2 Curve, Cubic Number-Field Separation, & Certified Phase-Transition
-   Enclosure** (`Genus0Period2`: `q_crit^(2) ∈ (-50701/1000000, -507/10000)`).
+1. **Exact Genus-0 Period-2 Curve, Cubic Number-Field Separation, Certified Phase-Transition
+   Enclosure, & Exact Crossing Uniqueness / `IVTProperty` `∃!`** (`Genus0Period2`:
+   `q_crit^(2) ∈ (-50701/1000000, -507/10000)` via Bézout elimination `P_cross(h1)`, 1-leaf
+   Bernstein `P_cross' > 0`, pure-algebraic strict monotonicity, and `∃!` under `IVTProperty K`).
 2. **Exact Finite-Horizon GD Counterexample & Divergence Threshold** (`SmoothClass`:
    `f(x) = x²/2` at `q = -1, h = 19/10, N = 1` violates `1 + N c_GD` from below, proving the
    piecewise linear envelope `1 + N c_GD*(q)` is an upper envelope on finite-horizon GD!).
-3. **End-to-End Continuum Theorem I**: Period-2 Cyclic GD strictly beats optimal constant-stepsize
-   GD AND yields concrete stationarity trajectory bounds for EVERY `q ∈ [-0.050176, 0)` (all 13/13
-   polynomials + `p_num` kernel-reconstructed from `(h0(s), h1(s), t0(s))`).
-4. **End-to-End Continuum Theorem II**: Heavy-Ball strictly beats optimal constant-stepsize GD
-   AND yields concrete stationarity trajectory bounds for EVERY `q ∈ [-1, 0)` with ZERO GAP via
-   4 abutting patches `(0, 1/7] ∪ [1/7, 1/3] ∪ [1/3, 7/10] ∪ [7/10, 1]` (all 84/84 polynomials
-   including all 4×4 `S_sc` leading minors kernel-reconstructed from `(α(u), β(u), P(u), λ(u), v(u))`).
-5. **All 22/22 Discrete Periodic & Multi-Block End-to-End Trajectory & Crossover Certificates**:
-   - 6 Periodic GD end-to-end trajectory + slope dominance theorems (`T = 2, 3, 4`).
-   - 16 Heavy-Ball steady-state end-to-end trajectory + slope dominance theorems.
-   - 14 Direct-Init Heavy-Ball certificates with BOTH aligned (`N = MT+1 ≥ N0_aligned`) AND
-     unconditional all-integer (`∀ N ∈ ℕ, N ≥ N0_all`, all residue classes mod `T`) concrete
-     trajectory bounds and finite-horizon crossovers!
+3. **End-to-End Bounded-Horizon & `finMin` Continuum Theorem I**: Period-2 Cyclic GD strictly beats
+   optimal constant-stepsize GD AND yields concrete finite-horizon (`k ≤ 2*M`) & explicit `finMin`
+   stationarity trajectory bounds for EVERY `q ∈ [-0.050176, 0)` (all 13/13 polynomials + `p_num`
+   kernel-reconstructed from `(h0(s), h1(s), t0(s))`).
+4. **End-to-End Bounded-Horizon & `finMin` Continuum Theorem II**: Heavy-Ball strictly beats optimal
+   constant-stepsize GD AND yields concrete finite-horizon (`k ≤ M + 1`) & explicit `finMin`
+   stationarity trajectory bounds for EVERY `q ∈ [-1, 0)` with ZERO GAP via 4 abutting patches
+   `(0, 1/7] ∪ [1/7, 1/3] ∪ [1/3, 7/10] ∪ [7/10, 1]` (all 84/84 polynomials including all 4×4
+   `S_sc` leading minors kernel-reconstructed from `(α(u), β(u), P(u), λ(u), v(u))`).
+5. **All 22/22 Discrete Periodic & Multi-Block Bounded-Horizon & Explicit `finMin` Trajectory &
+   Crossover Certificates**:
+   - 6 Periodic GD bounded-horizon (`k ≤ M_blk*T`) & explicit `finMin` trajectory + slope dominance theorems (`T = 2, 3, 4`).
+   - 16 Heavy-Ball steady-state bounded-horizon (`k ≤ M_blk*T + 1`) & explicit `finMin` trajectory + slope dominance theorems.
+   - 14 Direct-Init Heavy-Ball certificates with BOTH aligned (`N = MT+1 ≥ N0_aligned`, `k ≤ MT+1`) AND
+     unconditional all-integer (`∀ N ∈ ℕ, N ≥ N0_all`, `k ≤ N`, all residue classes mod `T`) concrete
+     bounded-horizon & explicit `finMin` trajectory bounds and finite-horizon crossovers!
 -/
 
 namespace NonconvexCyclicPEP.Main
@@ -200,6 +205,39 @@ theorem main_period2_phase_transition_enclosure {K : Type u} [OrderedField K] :
        0 < evalIPoly K qL_sig_poly h1 ∧ 0 < evalIPoly K qL_tau_poly h1)) :=
   ⟨q_crit_period2_right_bound, fun _ hh1 hc => q_crit_period2_left_bound hh1 hc⟩
 
+/-- **Master Theorem 8b (Formal Phase-Transition Crossing Bridge, Strict Monotonicity, & `IVTProperty` `∃!`)**:
+    (a) Bézout elimination bridge: any common root `c` of the minimal cubics `F_p2(h1, c) = 0` and
+        `F_gd(q(h1), c) = 0` on `[10/7, 143/100]` forces `P_cross(h1) = 0`.
+    (b) 1-leaf Bernstein derivative positivity `P_cross'(h1) > 0` and pure-algebraic strict
+        monotonicity `P_cross(x) < P_cross(y)` on `[10/7, 143/100]` over EVERY `[OrderedField K]`.
+    (c) Under `IVTProperty K` (zero custom Lean axioms!), there exists a UNIQUE crossing point
+        `q_crit^(2) ∈ (-50701/1000000, -507/10000)`! -/
+theorem main_period2_phase_transition_crossing_exists_unique {K : Type u} [OrderedField K]
+    (hivt : IVTProperty K) :
+    (∀ h1 c : K, ofInt K 1000 / ofInt K 700 ≤ h1 → h1 ≤ ofInt K 1001 / ofInt K 700 →
+      evalPhaseFp2 h1 c = 0 → evalPhaseFgd h1 c = 0 → evalIPoly K poly_P_cross h1 = 0) ∧
+    (∀ h1 : K, ofInt K 1000 / ofInt K 700 ≤ h1 → h1 ≤ ofInt K 1001 / ofInt K 700 →
+      0 < evalIPoly K poly_dP_cross h1) ∧
+    (∀ x y : K, ofInt K 1000 / ofInt K 700 ≤ x → x < y → y ≤ ofInt K 1001 / ofInt K 700 →
+      evalIPoly K poly_P_cross x < evalIPoly K poly_P_cross y) ∧
+    (let qL : K := -(ofNat K 50701 / ofNat K 1000000)
+     let qR : K := -(ofNat K 507 / ofNat K 10000)
+     ∃ q_crit : K,
+       (qL < q_crit ∧ q_crit < qR) ∧
+       (∃ h1 : K, 0 < h1 ∧
+         (1 - q_crit) * (h1 * h1) + twoK K * q_crit * h1 - twoK K = 0 ∧
+         evalIPoly K poly_P_cross h1 = 0 ∧
+         0 < evalIPoly K poly_dP_cross h1) ∧
+       (∀ q' : K, qL ≤ q' → q' ≤ qR →
+         (∃ h1' : K, 0 < h1' ∧
+           (1 - q') * (h1' * h1') + twoK K * q' * h1' - twoK K = 0 ∧
+           evalIPoly K poly_P_cross h1' = 0) →
+         q' = q_crit)) :=
+  ⟨fun _ _ hlo hhi h1 h2 => phase_crossing_algebraic_bridge hlo hhi h1 h2,
+   fun _ hlo hhi => phase_dP_cross_pos hlo hhi,
+   fun _ _ hx hxy hy => phase_P_cross_strictMono hx hxy hy,
+   phase_transition_crossing_exists_unique hivt⟩
+
 /-- **Master Theorem 9 (End-to-End Continuum Theorem I — Concrete Period-2 GD Trajectory Bound on `q ∈ [-0.050176, 0)`)**:
     Connects the kernel-reconstructed rank-0 genus-0 certificate directly to ANY Period-2 Cyclic GD
     trajectory `(x_k, g_k, f_k)` on `ℱ_{-s², 1}`, proving BOTH the concrete stationarity bound
@@ -212,32 +250,68 @@ theorem main_continuum_period2_gd_trajectory {K : Type u} {E : Type v}
     (hstep0 : ∀ m : Nat, x (m * 2 + 1) = x (m * 2) - InnerSpace.smul (ContinuumPeriod2GD.h0Eval s) (g (x (m * 2))))
     (hstep1 : ∀ m : Nat, x ((m + 1) * 2) = x (m * 2 + 1) - InnerSpace.smul (ContinuumPeriod2GD.h1Eval s) (g (x (m * 2 + 1))))
     (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
-    (hgmin : ∀ k : Nat, gmin ≤ nsq (g (x k))) (M : Nat) :
+    (M : Nat)
+    (hgmin : ∀ k : Nat, k ≤ M * 2 → gmin ≤ nsq (g (x k))) :
     let q := -(s * s)
     let p := period2P q (ContinuumPeriod2GD.h0Eval s) (ContinuumPeriod2GD.h1Eval s)
     (0 < p) ∧
     (1 + twoK K * p + ofNat K (M * 2) * ContinuumPeriod2GD.c1Eval s) * gmin ≤
       twoK K * (f (x 0) - f_star) + twoK K * p * nsq (g (x 0)) ∧
     (∀ h : K, 0 < h → (1 + q) * h < twoK K → gdOptSlope q h < ContinuumPeriod2GD.c1Eval s) :=
-  ContinuumPeriod2GD.continuum_period2_cyclic_gd_trajectory_with_lb hs0 hsB hlb hstep0 hstep1 hinterp hgmin M
+  ContinuumPeriod2GD.continuum_period2_cyclic_gd_trajectory_with_lb hs0 hsB hlb hstep0 hstep1 hinterp M hgmin
+
+/-- **Master Theorem 9b (Explicit `finMin` Continuum Theorem I — Period-2 GD)**:
+    Directly bounds `min_{0 ≤ k ≤ 2*M} ‖g(x_k)‖²` with zero auxiliary `gmin` parameter! -/
+theorem main_continuum_period2_gd_trajectory_finMin {K : Type u} {E : Type v}
+    [OrderedField K] [InnerSpace K E] {s : K}
+    (hs0 : 0 < s) (hsB : s ≤ ofInt K 28 / ofInt K 125)
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
+    (hlb : DescentLB f g f_star)
+    (hstep0 : ∀ m : Nat, x (m * 2 + 1) = x (m * 2) - InnerSpace.smul (ContinuumPeriod2GD.h0Eval s) (g (x (m * 2))))
+    (hstep1 : ∀ m : Nat, x ((m + 1) * 2) = x (m * 2 + 1) - InnerSpace.smul (ContinuumPeriod2GD.h1Eval s) (g (x (m * 2 + 1))))
+    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
+    (M : Nat) :
+    let q := -(s * s)
+    let p := period2P q (ContinuumPeriod2GD.h0Eval s) (ContinuumPeriod2GD.h1Eval s)
+    (0 < p) ∧
+    (1 + twoK K * p + ofNat K (M * 2) * ContinuumPeriod2GD.c1Eval s) *
+        finMin (fun k => nsq (g (x k))) (M * 2) ≤
+      twoK K * (f (x 0) - f_star) + twoK K * p * nsq (g (x 0)) ∧
+    (∀ h : K, 0 < h → (1 + q) * h < twoK K → gdOptSlope q h < ContinuumPeriod2GD.c1Eval s) :=
+  ContinuumPeriod2GD.continuum_period2_cyclic_gd_trajectory_finMin hs0 hsB hlb hstep0 hstep1 hinterp M
 
 /-- **Master Theorem 10 (End-to-End Continuum Theorem II — Concrete Zero-Gap Heavy-Ball Trajectory Bound on `q ∈ [-1, 0)`)**:
     Connects the 4-patch kernel-reconstructed 4×4 Lyapunov certificates (`P ≻ 0`, `S_step ≻ 0`)
-    directly to ANY Heavy-Ball trajectory `(x_k, g_k, f_k)` on `ℱ_{-s², 1}`, proving BOTH the
-    concrete stationarity bound and strict slope dominance over EVERY constant-stepsize GD. -/
+    directly to ANY Heavy-Ball trajectory `(x_k, g_k, f_k)` on `ℱ_{-s², 1}`, requiring `hgmin`
+    ONLY on the finite horizon `0 ≤ k ≤ M + 1`! -/
 theorem main_continuum_heavy_ball_zero_gap_trajectory {K : Type u} {E : Type v}
     [OrderedField K] [InnerSpace K E] {s : K} (hs0 : 0 < s) (hs1 : s ≤ 1) :
     ∃ (α β c1 cf P0 P1 P2 P3 P4 P5 : K),
       (∀ h : K, 0 < h → (1 + -(s * s)) * h < twoK K → gdOptSlope (-(s * s)) h < c1) ∧
-      (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star gmin : K),
+      (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star gmin : K) (M : Nat),
         DescentLB f g f_star →
         (∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j)) →
         (∀ k : Nat, x (k + 2) - x (k + 1) =
           InnerSpace.smul (-α) (g (x (k + 1))) + InnerSpace.smul β (x (k + 1) - x k)) →
-        (∀ k : Nat, gmin ≤ nsq (g (x k))) →
-        ∀ M : Nat, (1 + c1 * ofNat K M) * gmin ≤
+        (∀ k : Nat, k ≤ M + 1 → gmin ≤ nsq (g (x k))) →
+        (1 + c1 * ofNat K M) * gmin ≤
           twoK K * ContinuumHeavyBall.hb1ContPot cf P0 P1 P2 P3 P4 P5 f g x f_star 0) :=
   ContinuumHeavyBall.continuum_all_q_heavy_ball_trajectory hs0 hs1
+
+/-- **Master Theorem 10b (Explicit `finMin` Continuum Theorem II — Zero-Gap Heavy-Ball on `q ∈ [-1, 0)`)**:
+    Directly bounds `min_{0 ≤ k ≤ M+1} ‖g(x_k)‖²` with zero auxiliary `gmin` parameter! -/
+theorem main_continuum_heavy_ball_zero_gap_trajectory_finMin {K : Type u} {E : Type v}
+    [OrderedField K] [InnerSpace K E] {s : K} (hs0 : 0 < s) (hs1 : s ≤ 1) :
+    ∃ (α β c1 cf P0 P1 P2 P3 P4 P5 : K),
+      (∀ h : K, 0 < h → (1 + -(s * s)) * h < twoK K → gdOptSlope (-(s * s)) h < c1) ∧
+      (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star : K) (M : Nat),
+        DescentLB f g f_star →
+        (∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j)) →
+        (∀ k : Nat, x (k + 2) - x (k + 1) =
+          InnerSpace.smul (-α) (g (x (k + 1))) + InnerSpace.smul β (x (k + 1) - x k)) →
+        (1 + c1 * ofNat K M) * finMin (fun k => nsq (g (x k))) (M + 1) ≤
+          twoK K * ContinuumHeavyBall.hb1ContPot cf P0 P1 P2 P3 P4 P5 f g x f_star 0) :=
+  ContinuumHeavyBall.continuum_all_q_heavy_ball_trajectory_finMin hs0 hs1
 
 /-- **Master Theorem 11 (All 14/14 Direct-Init Aligned (`N0Aligned`) AND Unconditional All-Integer (`N0All`) Crossovers)**:
     Certifies BOTH the exact aligned crossover (`N = MT + 1 ≥ N0Aligned`) AND the unconditional
@@ -286,5 +360,146 @@ theorem main_all_14_aligned_and_all_N_crossovers_certified {K : Type u} [Ordered
    ⟨periodic_hb_T3_q_m1_10.beats_gd_from_N0_aligned, periodic_hb_T3_q_m1_10.beats_gd_all_N_from_N0_all⟩,
    ⟨periodic_hb_T2_q_m1_20.beats_gd_from_N0_aligned, periodic_hb_T2_q_m1_20.beats_gd_all_N_from_N0_all⟩,
    ⟨periodic_hb_T3_q_m1_20.beats_gd_from_N0_aligned, periodic_hb_T3_q_m1_20.beats_gd_all_N_from_N0_all⟩⟩
+
+/-- **Master Theorem 12 (Explicit `finMin` Discrete Periodic GD Trajectories — All 6/6 Certs)**:
+    Directly bounds `finMin (fun k => nsq (g (x k))) (M_blk * T)` for all 6 Periodic GD certificates. -/
+theorem main_all_6_periodic_gd_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E] :
+    (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star : K) (M_blk : Nat),
+      DescentLB f g f_star →
+      (∀ a b : Nat, SmoothHypoconvexInterp (cyclic_gd_T2_q_m1_100.q.toField K) f g (x a) (x b)) →
+      (∀ (m : Nat) (k : Fin cyclic_gd_T2_q_m1_100.steps.length),
+        x (m * cyclic_gd_T2_q_m1_100.steps.length + k.val + 1) =
+          x (m * cyclic_gd_T2_q_m1_100.steps.length + k.val) -
+            InnerSpace.smul (QRat.toField K (qVecGet cyclic_gd_T2_q_m1_100.steps k.val))
+              (g (x (m * cyclic_gd_T2_q_m1_100.steps.length + k.val)))) →
+      (1 + twoK K * cyclic_gd_T2_q_m1_100.pVal.toField K +
+        cyclic_gd_T2_q_m1_100.c1.toField K * ofNat K (M_blk * cyclic_gd_T2_q_m1_100.steps.length)) *
+          finMin (fun k => nsq (g (x k))) (M_blk * cyclic_gd_T2_q_m1_100.steps.length) ≤
+        twoK K * ((f (x 0) - f_star) + cyclic_gd_T2_q_m1_100.pVal.toField K * nsq (g (x 0)))) ∧
+    (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star : K) (M_blk : Nat),
+      DescentLB f g f_star →
+      (∀ a b : Nat, SmoothHypoconvexInterp (cyclic_gd_T2_q_m1_20.q.toField K) f g (x a) (x b)) →
+      (∀ (m : Nat) (k : Fin cyclic_gd_T2_q_m1_20.steps.length),
+        x (m * cyclic_gd_T2_q_m1_20.steps.length + k.val + 1) =
+          x (m * cyclic_gd_T2_q_m1_20.steps.length + k.val) -
+            InnerSpace.smul (QRat.toField K (qVecGet cyclic_gd_T2_q_m1_20.steps k.val))
+              (g (x (m * cyclic_gd_T2_q_m1_20.steps.length + k.val)))) →
+      (1 + twoK K * cyclic_gd_T2_q_m1_20.pVal.toField K +
+        cyclic_gd_T2_q_m1_20.c1.toField K * ofNat K (M_blk * cyclic_gd_T2_q_m1_20.steps.length)) *
+          finMin (fun k => nsq (g (x k))) (M_blk * cyclic_gd_T2_q_m1_20.steps.length) ≤
+        twoK K * ((f (x 0) - f_star) + cyclic_gd_T2_q_m1_20.pVal.toField K * nsq (g (x 0)))) ∧
+    (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star : K) (M_blk : Nat),
+      DescentLB f g f_star →
+      (∀ a b : Nat, SmoothHypoconvexInterp (cyclic_gd_T2_q_m1_50.q.toField K) f g (x a) (x b)) →
+      (∀ (m : Nat) (k : Fin cyclic_gd_T2_q_m1_50.steps.length),
+        x (m * cyclic_gd_T2_q_m1_50.steps.length + k.val + 1) =
+          x (m * cyclic_gd_T2_q_m1_50.steps.length + k.val) -
+            InnerSpace.smul (QRat.toField K (qVecGet cyclic_gd_T2_q_m1_50.steps k.val))
+              (g (x (m * cyclic_gd_T2_q_m1_50.steps.length + k.val)))) →
+      (1 + twoK K * cyclic_gd_T2_q_m1_50.pVal.toField K +
+        cyclic_gd_T2_q_m1_50.c1.toField K * ofNat K (M_blk * cyclic_gd_T2_q_m1_50.steps.length)) *
+          finMin (fun k => nsq (g (x k))) (M_blk * cyclic_gd_T2_q_m1_50.steps.length) ≤
+        twoK K * ((f (x 0) - f_star) + cyclic_gd_T2_q_m1_50.pVal.toField K * nsq (g (x 0)))) ∧
+    (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star : K) (M_blk : Nat),
+      DescentLB f g f_star →
+      (∀ a b : Nat, SmoothHypoconvexInterp (cyclic_gd_T3_q_m1_100.q.toField K) f g (x a) (x b)) →
+      (∀ (m : Nat) (k : Fin cyclic_gd_T3_q_m1_100.steps.length),
+        x (m * cyclic_gd_T3_q_m1_100.steps.length + k.val + 1) =
+          x (m * cyclic_gd_T3_q_m1_100.steps.length + k.val) -
+            InnerSpace.smul (QRat.toField K (qVecGet cyclic_gd_T3_q_m1_100.steps k.val))
+              (g (x (m * cyclic_gd_T3_q_m1_100.steps.length + k.val)))) →
+      (1 + twoK K * cyclic_gd_T3_q_m1_100.pVal.toField K +
+        cyclic_gd_T3_q_m1_100.c1.toField K * ofNat K (M_blk * cyclic_gd_T3_q_m1_100.steps.length)) *
+          finMin (fun k => nsq (g (x k))) (M_blk * cyclic_gd_T3_q_m1_100.steps.length) ≤
+        twoK K * ((f (x 0) - f_star) + cyclic_gd_T3_q_m1_100.pVal.toField K * nsq (g (x 0)))) ∧
+    (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star : K) (M_blk : Nat),
+      DescentLB f g f_star →
+      (∀ a b : Nat, SmoothHypoconvexInterp (cyclic_gd_T3_q_m1_50.q.toField K) f g (x a) (x b)) →
+      (∀ (m : Nat) (k : Fin cyclic_gd_T3_q_m1_50.steps.length),
+        x (m * cyclic_gd_T3_q_m1_50.steps.length + k.val + 1) =
+          x (m * cyclic_gd_T3_q_m1_50.steps.length + k.val) -
+            InnerSpace.smul (QRat.toField K (qVecGet cyclic_gd_T3_q_m1_50.steps k.val))
+              (g (x (m * cyclic_gd_T3_q_m1_50.steps.length + k.val)))) →
+      (1 + twoK K * cyclic_gd_T3_q_m1_50.pVal.toField K +
+        cyclic_gd_T3_q_m1_50.c1.toField K * ofNat K (M_blk * cyclic_gd_T3_q_m1_50.steps.length)) *
+          finMin (fun k => nsq (g (x k))) (M_blk * cyclic_gd_T3_q_m1_50.steps.length) ≤
+        twoK K * ((f (x 0) - f_star) + cyclic_gd_T3_q_m1_50.pVal.toField K * nsq (g (x 0)))) ∧
+    (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star : K) (M_blk : Nat),
+      DescentLB f g f_star →
+      (∀ a b : Nat, SmoothHypoconvexInterp (cyclic_gd_T4_q_m1_100.q.toField K) f g (x a) (x b)) →
+      (∀ (m : Nat) (k : Fin cyclic_gd_T4_q_m1_100.steps.length),
+        x (m * cyclic_gd_T4_q_m1_100.steps.length + k.val + 1) =
+          x (m * cyclic_gd_T4_q_m1_100.steps.length + k.val) -
+            InnerSpace.smul (QRat.toField K (qVecGet cyclic_gd_T4_q_m1_100.steps k.val))
+              (g (x (m * cyclic_gd_T4_q_m1_100.steps.length + k.val)))) →
+      (1 + twoK K * cyclic_gd_T4_q_m1_100.pVal.toField K +
+        cyclic_gd_T4_q_m1_100.c1.toField K * ofNat K (M_blk * cyclic_gd_T4_q_m1_100.steps.length)) *
+          finMin (fun k => nsq (g (x k))) (M_blk * cyclic_gd_T4_q_m1_100.steps.length) ≤
+        twoK K * ((f (x 0) - f_star) + cyclic_gd_T4_q_m1_100.pVal.toField K * nsq (g (x 0)))) :=
+  ⟨fun _ _ _ _ M hlb hi hgd => cyclic_gd_T2_q_m1_100.trajectory_finMin hlb hi hgd M,
+   fun _ _ _ _ M hlb hi hgd => cyclic_gd_T2_q_m1_20.trajectory_finMin hlb hi hgd M,
+   fun _ _ _ _ M hlb hi hgd => cyclic_gd_T2_q_m1_50.trajectory_finMin hlb hi hgd M,
+   fun _ _ _ _ M hlb hi hgd => cyclic_gd_T3_q_m1_100.trajectory_finMin hlb hi hgd M,
+   fun _ _ _ _ M hlb hi hgd => cyclic_gd_T3_q_m1_50.trajectory_finMin hlb hi hgd M,
+   fun _ _ _ _ M hlb hi hgd => cyclic_gd_T4_q_m1_100.trajectory_finMin hlb hi hgd M⟩
+
+/-- **Master Theorem 13 (Explicit `finMin` Headline Periodic Heavy-Ball Steady & Direct-Init Aligned / All-`N` Synthesis)**:
+    Directly bounds `finMin (fun k => nsq (g (x k))) N` on the flagship `T = 3` Periodic Heavy-Ball
+    benchmarks (`q = -1` direct-init aligned & all-integer + `q = -1/100` steady-state), while
+    all 16 steady-state and all 14 aligned/all-`N` `finMin` theorems are individually certified in
+    `DiscreteHB.lean` and audited in `Audit.lean`! -/
+theorem main_flagship_heavy_ball_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E] :
+    (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star : K) (M_blk : Nat),
+      DescentLB f g f_star →
+      (∀ a b : Nat, SmoothHypoconvexInterp (periodic_hb_T3_q_m1_100.q.toField K) f g (x a) (x b)) →
+      (∀ (m : Nat) (k : Fin periodic_hb_T3_q_m1_100.alphas.length),
+        x (m * periodic_hb_T3_q_m1_100.alphas.length + k.val + 2) -
+          x (m * periodic_hb_T3_q_m1_100.alphas.length + k.val + 1) =
+          InnerSpace.smul (-(QRat.toField K (qVecGet periodic_hb_T3_q_m1_100.alphas k.val)))
+            (g (x (m * periodic_hb_T3_q_m1_100.alphas.length + k.val + 1))) +
+          InnerSpace.smul (QRat.toField K (qVecGet periodic_hb_T3_q_m1_100.betas k.val))
+            (x (m * periodic_hb_T3_q_m1_100.alphas.length + k.val + 1) -
+              x (m * periodic_hb_T3_q_m1_100.alphas.length + k.val))) →
+      (1 + periodic_hb_T3_q_m1_100.c1.toField K * ofNat K (M_blk * periodic_hb_T3_q_m1_100.alphas.length)) *
+          finMin (fun k => nsq (g (x k))) (M_blk * periodic_hb_T3_q_m1_100.alphas.length + 1) ≤
+        twoK K * hbBlockPot periodic_hb_T3_q_m1_100.alphas.length periodic_hb_T3_q_m1_100.cf
+          periodic_hb_T3_q_m1_100.P_up f g x f_star 0) ∧
+    (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star : K) {M : Nat}, 1 ≤ M →
+      DescentLB f g f_star →
+      (∀ a b : Nat, SmoothHypoconvexInterp (periodic_hb_T3_q_m1.q.toField K) f g (x a) (x b)) →
+      (x 1 = x 0 - InnerSpace.smul ((⟨5753, 5000⟩ : QRat).toField K) (g (x 0))) →
+      (∀ (m : Nat) (k : Fin periodic_hb_T3_q_m1.alphas.length),
+        x (m * periodic_hb_T3_q_m1.alphas.length + k.val + 2) -
+          x (m * periodic_hb_T3_q_m1.alphas.length + k.val + 1) =
+          InnerSpace.smul (-(QRat.toField K (qVecGet periodic_hb_T3_q_m1.alphas k.val)))
+            (g (x (m * periodic_hb_T3_q_m1.alphas.length + k.val + 1))) +
+          InnerSpace.smul (QRat.toField K (qVecGet periodic_hb_T3_q_m1.betas k.val))
+            (x (m * periodic_hb_T3_q_m1.alphas.length + k.val + 1) -
+              x (m * periodic_hb_T3_q_m1.alphas.length + k.val))) →
+      (periodic_hb_T3_q_m1.c0Lb.toField K +
+        periodic_hb_T3_q_m1.c1.toField K * ofNat K (M * periodic_hb_T3_q_m1.alphas.length + 1)) *
+          finMin (fun k => nsq (g (x k))) (M * periodic_hb_T3_q_m1.alphas.length + 1) ≤
+        twoK K * (f (x 0) - f_star)) ∧
+    (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star : K) {N : Nat},
+      periodic_hb_T3_q_m1.alphas.length + 1 ≤ N →
+      DescentLB f g f_star →
+      (∀ a b : Nat, SmoothHypoconvexInterp (periodic_hb_T3_q_m1.q.toField K) f g (x a) (x b)) →
+      (x 1 = x 0 - InnerSpace.smul ((⟨5753, 5000⟩ : QRat).toField K) (g (x 0))) →
+      (∀ (m : Nat) (k : Fin periodic_hb_T3_q_m1.alphas.length),
+        x (m * periodic_hb_T3_q_m1.alphas.length + k.val + 2) -
+          x (m * periodic_hb_T3_q_m1.alphas.length + k.val + 1) =
+          InnerSpace.smul (-(QRat.toField K (qVecGet periodic_hb_T3_q_m1.alphas k.val)))
+            (g (x (m * periodic_hb_T3_q_m1.alphas.length + k.val + 1))) +
+          InnerSpace.smul (QRat.toField K (qVecGet periodic_hb_T3_q_m1.betas k.val))
+            (x (m * periodic_hb_T3_q_m1.alphas.length + k.val + 1) -
+              x (m * periodic_hb_T3_q_m1.alphas.length + k.val))) →
+      ((periodic_hb_T3_q_m1.c0Lb.toField K -
+          ofNat K (periodic_hb_T3_q_m1.alphas.length - 1) * periodic_hb_T3_q_m1.c1.toField K) +
+        periodic_hb_T3_q_m1.c1.toField K * ofNat K N) *
+          finMin (fun k => nsq (g (x k))) N ≤
+        twoK K * (f (x 0) - f_star)) :=
+  ⟨fun _ _ _ _ M hlb hi hhb => periodic_hb_T3_q_m1_100.steady_trajectory_finMin hlb hi hhb M,
+   fun _ _ _ _ _ hM hlb hi hx1 hhb => periodic_hb_T3_q_m1.direct_aligned_trajectory_finMin hlb hi hx1 hhb hM,
+   fun _ _ _ _ _ hN hlb hi hx1 hhb => periodic_hb_T3_q_m1.direct_all_N_trajectory_finMin hlb hi hx1 hhb hN⟩
 
 end NonconvexCyclicPEP.Main

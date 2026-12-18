@@ -880,9 +880,9 @@ theorem period2_trajectory_block_drop {K : Type u} {E : Type v} [OrderedField K]
   rw [htot_eq] at hsum_nn
   exact sub_nonneg.mp hsum_nn
 
-/-- **End-to-End Period-2 Cyclic GD All-`M` Trajectory Guarantee (`WithLB`)**:
+/-- **End-to-End Period-2 Cyclic GD All-`M` Finite-Horizon Trajectory Guarantee (`WithLB`)**:
     Telescopes `period2_trajectory_block_drop` across ANY `M` periods (`N = 2*M` steps) on ANY
-    real inner product space `E`, yielding the concrete gradient-norm complexity bound! -/
+    real inner product space `E`, requiring `hgmin` ONLY on the finite horizon `0 ≤ k ≤ 2*M`! -/
 theorem period2_trajectory_telescope_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {q h0 h1 f_star gmin : K} {f : E → K} {g : E → E} {x : Nat → E}
     (hq1 : 0 < 1 - q)
@@ -900,21 +900,21 @@ theorem period2_trajectory_telescope_with_lb {K : Type u} {E : Type v} [OrderedF
     (hstep0 : ∀ m : Nat, x (m * 2 + 1) = x (m * 2) - InnerSpace.smul h0 (g (x (m * 2))))
     (hstep1 : ∀ m : Nat, x ((m + 1) * 2) = x (m * 2 + 1) - InnerSpace.smul h1 (g (x (m * 2 + 1))))
     (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp q f g (x i) (x j))
-    (hgmin : ∀ k : Nat, gmin ≤ nsq (g (x k)))
-    (M : Nat) :
+    (M : Nat)
+    (hgmin : ∀ k : Nat, k ≤ M * 2 → gmin ≤ nsq (g (x k))) :
     (1 + twoK K * period2P q h0 h1 + ofNat K (M * 2) * period2C1 q h0 h1) * gmin ≤
       twoK K * (f (x 0) - f_star) + twoK K * period2P q h0 h1 * nsq (g (x 0)) := by
-  have hblock : ∀ m : Nat, period2C1 q h0 h1 * gmin ≤
+  have hblock : ∀ m : Nat, m < M → period2C1 q h0 h1 * gmin ≤
       (f (x (m * 2)) - f (x ((m + 1) * 2))) +
       period2P q h0 h1 * (nsq (g (x (m * 2))) - nsq (g (x ((m + 1) * 2)))) := by
-    intro m
+    intro m hm
     have hdrop := period2_trajectory_block_drop hq1 hden_h1 hD hl01 hl02 hl12 hl20 hl21 hS11
       (hstep0 m) (hstep1 m)
       (hinterp (m * 2) (m * 2 + 1)) (hinterp (m * 2) ((m + 1) * 2))
       (hinterp (m * 2 + 1) ((m + 1) * 2)) (hinterp ((m + 1) * 2) (m * 2))
       (hinterp ((m + 1) * 2) (m * 2 + 1))
-    exact OrderedField.le_trans (mul_le_mul_of_nonneg_left (hgmin ((m + 1) * 2)) hc1) hdrop
-  have htele := periodic_gd_telescope_with_lb (T := 2) hlb hp (fun m => hgmin (m * 2)) hblock M
+    exact OrderedField.le_trans (mul_le_mul_of_nonneg_left (hgmin ((m + 1) * 2) (by omega)) hc1) hdrop
+  have htele := periodic_gd_telescope_with_lb (T := 2) M hlb hp (hgmin (M * 2) (Nat.le_refl _)) hblock
   have hsc := mul_le_mul_of_nonneg_left htele (le_of_lt twoK_pos)
   have hL : twoK K * ((1 / twoK K + period2P q h0 h1 + ofNat K M * period2C1 q h0 h1) * gmin) =
       (1 + twoK K * period2P q h0 h1 + ofNat K (M * 2) * period2C1 q h0 h1) * gmin := by
@@ -927,6 +927,32 @@ theorem period2_trajectory_telescope_with_lb {K : Type u} {E : Type v} [OrderedF
     rw [OrderedField.left_distrib, OrderedField.mul_assoc]
   rw [hL, hR] at hsc
   exact hsc
+
+/-- Explicit `finMin` corollary of `period2_trajectory_telescope_with_lb` directly bounding
+    `min_{0 ≤ k ≤ 2*M} ‖g(x_k)‖²`. -/
+theorem period2_trajectory_telescope_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {q h0 h1 f_star : K} {f : E → K} {g : E → E} {x : Nat → E}
+    (hq1 : 0 < 1 - q)
+    (hden_h1 : 0 < twoK K - (1 + q) * h1)
+    (hD : 0 < period2D q h0 h1)
+    (hl01 : 0 ≤ period2Lam01 q h0 h1)
+    (hl02 : 0 ≤ period2Lam02 q h0 h1)
+    (hl12 : 0 ≤ period2Lam12 q h0 h1)
+    (hl20 : 0 ≤ period2Lam20 q h0 h1)
+    (hl21 : 0 ≤ period2Lam21 q h0 h1)
+    (hS11 : 0 ≤ period2S11 q h0 h1)
+    (hp : 0 ≤ period2P q h0 h1)
+    (hc1 : 0 ≤ period2C1 q h0 h1)
+    (hlb : DescentLB f g f_star)
+    (hstep0 : ∀ m : Nat, x (m * 2 + 1) = x (m * 2) - InnerSpace.smul h0 (g (x (m * 2))))
+    (hstep1 : ∀ m : Nat, x ((m + 1) * 2) = x (m * 2 + 1) - InnerSpace.smul h1 (g (x (m * 2 + 1))))
+    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp q f g (x i) (x j))
+    (M : Nat) :
+    (1 + twoK K * period2P q h0 h1 + ofNat K (M * 2) * period2C1 q h0 h1) *
+        finMin (fun k => nsq (g (x k))) (M * 2) ≤
+      twoK K * (f (x 0) - f_star) + twoK K * period2P q h0 h1 * nsq (g (x 0)) :=
+  period2_trajectory_telescope_with_lb hq1 hden_h1 hD hl01 hl02 hl12 hl20 hl21 hS11 hp hc1
+    hlb hstep0 hstep1 hinterp M (finMin_le (fun k => nsq (g (x k))) (M * 2))
 
 /-- Exact factored polynomial for `scaledM 0 0 = (q - 1) * ((1 + q) * h1 - 2) * pPNum`. -/
 def pPNum : List Mono3 :=
@@ -2333,6 +2359,785 @@ theorem q_crit_period2_left_bound {h1 : K}
   have hsig := bernCover_sound check_qL_sig hh1_lo hh1_hi
   have htau := bernCover_sound check_qL_tau hh1_lo hh1_hi
   exact ⟨⟨hh1_lo, hh1_hi⟩, hgd_gt, ⟨hc3, hrp, hsig, htau⟩⟩
+
+
+/-! ### Exact Phase-Transition Crossing Polynomial, Resultant Elimination Bridge, Uniqueness & `IVTProperty` `∃!` -/
+
+/-- Exact `3 × 3` Bézout resultant of two cubics in `List Int` (polynomial coefficients in `h1`). -/
+def ipolyBezout3 (a3 a2 a1 a0 b3 b2 b1 b0 : List Int) : List Int :=
+  let d32 := ipolySub (ipolyMul a3 b2) (ipolyMul a2 b3)
+  let d31 := ipolySub (ipolyMul a3 b1) (ipolyMul a1 b3)
+  let d30 := ipolySub (ipolyMul a3 b0) (ipolyMul a0 b3)
+  let d21 := ipolySub (ipolyMul a2 b1) (ipolyMul a1 b2)
+  let d20 := ipolySub (ipolyMul a2 b0) (ipolyMul a0 b2)
+  let d10 := ipolySub (ipolyMul a1 b0) (ipolyMul a0 b1)
+  let m11 := ipolyAdd d30 d21
+  ipolyAdd
+    (ipolySub
+      (ipolyMul d32 (ipolySub (ipolyMul m11 d10) (ipolyMul d20 d20)))
+      (ipolyMul d31 (ipolySub (ipolyMul d31 d10) (ipolyMul d20 d30))))
+    (ipolyMul d30 (ipolySub (ipolyMul d31 d20) (ipolyMul m11 d30)))
+
+theorem evalIPoly_ipolyBezout3 {K : Type u} [OrderedField K]
+    (a3 a2 a1 a0 b3 b2 b1 b0 : List Int) (x : K) :
+    evalIPoly K (ipolyBezout3 a3 a2 a1 a0 b3 b2 b1 b0) x =
+      bezout3 (evalIPoly K a3 x) (evalIPoly K a2 x) (evalIPoly K a1 x) (evalIPoly K a0 x)
+              (evalIPoly K b3 x) (evalIPoly K b2 x) (evalIPoly K b1 x) (evalIPoly K b0 x) := by
+  unfold ipolyBezout3 bezout3 det3
+  simp only [evalIPoly_add, evalIPoly_sub, evalIPoly_mul]
+
+/-- Exact integer-scaled rational Horner evaluator: `d^(p.length - 1) * p(n / d)`. -/
+def ipolyEvalScaled (p : List Int) (n d : Int) : Int :=
+  match p with
+  | [] => 0
+  | c :: cs => c * powInt d cs.length + n * ipolyEvalScaled cs n d
+
+theorem evalIPoly_scaled_eq {K : Type u} [OrderedField K] (p : List Int) (n d : Int) (hd : 0 < d) :
+    kpow (ofInt K d) (p.length - 1) * evalIPoly K p (ofInt K n / ofInt K d) =
+      ofInt K (ipolyEvalScaled p n d) := by
+  have hd_ne : ofInt K d ≠ 0 := ne_of_gt (ofInt_pos hd)
+  induction p with
+  | nil => simp [ipolyEvalScaled, evalIPoly, mul_zero, ofInt_zero]
+  | cons c cs ih =>
+    cases cs with
+    | nil =>
+      simp [ipolyEvalScaled, evalIPoly, powInt, kpow, mul_zero, add_zero, OrderedField.one_mul]
+    | cons c' cs' =>
+      change kpow (ofInt K d) (cs'.length + 1) *
+          (ofInt K c + (ofInt K n / ofInt K d) * evalIPoly K (c' :: cs') (ofInt K n / ofInt K d)) =
+        ofInt K (c * powInt d (cs'.length + 1) + n * ipolyEvalScaled (c' :: cs') n d)
+      rw [OrderedField.left_distrib, ofInt_add, ofInt_mul, ofInt_mul, ofInt_powInt,
+          OrderedField.mul_comm (kpow (ofInt K d) (cs'.length + 1)) (ofInt K c)]
+      have hterm : kpow (ofInt K d) (cs'.length + 1) *
+            ((ofInt K n / ofInt K d) * evalIPoly K (c' :: cs') (ofInt K n / ofInt K d)) =
+          ofInt K n * (kpow (ofInt K d) ((c' :: cs').length - 1) *
+            evalIPoly K (c' :: cs') (ofInt K n / ofInt K d)) := by
+        simp only [List.length_cons, Nat.add_sub_cancel, kpow]
+        have hre : (ofInt K d * kpow (ofInt K d) cs'.length) *
+              ((ofInt K n / ofInt K d) * evalIPoly K (c' :: cs') (ofInt K n / ofInt K d)) =
+            (ofInt K d * (ofInt K n / ofInt K d)) *
+              (kpow (ofInt K d) cs'.length * evalIPoly K (c' :: cs') (ofInt K n / ofInt K d)) := by ac_rfl
+        rw [hre, mul_div_cancel _ hd_ne]
+      rw [hterm, ih]
+
+/-- Genus-0 rational parametrization `q(h1) = (h1² - 2) / (h1 * (h1 - 2))`. -/
+def genus0Q {K : Type u} [OrderedField K] (h1 : K) : K :=
+  (h1 * h1 - twoK K) / (h1 * (h1 - twoK K))
+
+theorem genus0Q_eq_iff {K : Type u} [OrderedField K] {q h1 : K}
+    (hh1_ne0 : h1 ≠ 0) (hh1_ne2 : h1 - twoK K ≠ 0) :
+    genus0Q h1 = q ↔ (1 - q) * (h1 * h1) + twoK K * q * h1 - twoK K = 0 := by
+  have hden_ne : h1 * (h1 - twoK K) ≠ 0 := mul_ne_zero hh1_ne0 hh1_ne2
+  unfold genus0Q
+  have halg : (h1 * h1 - twoK K) - q * (h1 * (h1 - twoK K)) =
+      (1 - q) * (h1 * h1) + twoK K * q * h1 - twoK K := by
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+               OrderedField.one_mul, mul_neg, neg_mul, neg_add, neg_neg]
+    have e1 : q * (h1 * twoK K) = twoK K * q * h1 := by ac_rfl
+    have e2 : q * (h1 * h1) = q * (h1 * h1) := rfl
+    rw [e1]; ac_rfl
+  constructor
+  · intro heq
+    have hm := congrArg (fun t => t * (h1 * (h1 - twoK K))) heq
+    rw [div_mul_cancel _ hden_ne] at hm
+    rw [← halg, hm, sub_self]
+  · intro hzero
+    apply mul_right_cancel hden_ne
+    rw [div_mul_cancel _ hden_ne]
+    rw [← halg] at hzero
+    have hadd := congrArg (fun t => t + q * (h1 * (h1 - twoK K))) hzero
+    rw [sub_add_cancel, OrderedField.zero_add] at hadd
+    exact hadd
+
+/-- `genus0Q` is STRICTLY DECREASING on `(1, 2)` over EVERY `[OrderedField K]`. -/
+theorem genus0Q_strictAnti {K : Type u} [OrderedField K] {a b : K}
+    (ha1 : 1 < a) (hab : a < b) (hb2 : b < twoK K) :
+    genus0Q b < genus0Q a := by
+  have ha0 : 0 < a := lt_trans OrderedField.zero_lt_one ha1
+  have hb0 : 0 < b := lt_trans ha0 hab
+  have ha2_neg : 0 < twoK K - a := sub_pos.mpr (lt_trans hab hb2)
+  have hb2_neg : 0 < twoK K - b := sub_pos.mpr hb2
+  have hda_ne : a * (a - twoK K) ≠ 0 :=
+    mul_ne_zero (ne_of_gt ha0) (fun h => ne_of_gt ha2_neg (by
+      have := congrArg (fun t => -t) h
+      simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, neg_zero] at this
+      rw [OrderedField.sub_eq_add_neg, OrderedField.add_comm]; exact this))
+  have hdb_ne : b * (b - twoK K) ≠ 0 :=
+    mul_ne_zero (ne_of_gt hb0) (fun h => ne_of_gt hb2_neg (by
+      have := congrArg (fun t => -t) h
+      simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, neg_zero] at this
+      rw [OrderedField.sub_eq_add_neg, OrderedField.add_comm]; exact this))
+  have hden_pos : 0 < (a * (twoK K - a)) * (b * (twoK K - b)) :=
+    OrderedField.mul_pos (OrderedField.mul_pos ha0 ha2_neg) (OrderedField.mul_pos hb0 hb2_neg)
+  have hprod_eq : (a * (a - twoK K)) * (b * (b - twoK K)) = (a * (twoK K - a)) * (b * (twoK K - b)) := by
+    have ea : a - twoK K = -(twoK K - a) := by
+      simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+    have eb : b - twoK K = -(twoK K - b) := by
+      simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+    rw [ea, eb, mul_neg, mul_neg, neg_mul_neg]
+  have hdiff : (genus0Q a - genus0Q b) * ((a * (a - twoK K)) * (b * (b - twoK K))) =
+      twoK K * (b - a) * ((a - 1) * (b - 1) + 1) := by
+    unfold genus0Q
+    rw [right_distrib_sub]
+    have t1 : (a * a - twoK K) / (a * (a - twoK K)) * ((a * (a - twoK K)) * (b * (b - twoK K))) =
+        (a * a - twoK K) * (b * (b - twoK K)) := by
+      rw [← OrderedField.mul_assoc, div_mul_cancel _ hda_ne]
+    have t2 : (b * b - twoK K) / (b * (b - twoK K)) * ((a * (a - twoK K)) * (b * (b - twoK K))) =
+        (b * b - twoK K) * (a * (a - twoK K)) := by
+      have ha : (b * b - twoK K) / (b * (b - twoK K)) * ((a * (a - twoK K)) * (b * (b - twoK K))) =
+          ((b * b - twoK K) / (b * (b - twoK K)) * (b * (b - twoK K))) * (a * (a - twoK K)) := by ac_rfl
+      rw [ha, div_mul_cancel _ hdb_ne]
+    rw [t1, t2]
+    have h2 : twoK K = 1 + 1 := rfl
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+               OrderedField.one_mul, mul_one, mul_neg, neg_mul, neg_add, neg_neg]
+    have c1 : a * a * (b * b) + -(b * b * (a * a)) = 0 := by
+      have e : b * b * (a * a) = a * a * (b * b) := by ac_rfl
+      rw [e, OrderedField.add_neg_cancel]
+    have c2 : twoK K * (b * twoK K) + -(twoK K * (a * twoK K)) =
+        twoK K * b * 1 + twoK K * b * 1 + (-(twoK K * a * 1) + -(twoK K * a * 1)) := by
+      have hb2' : twoK K * (b * twoK K) = twoK K * b * 1 + twoK K * b * 1 := by
+        have h1 : b * twoK K = b * 1 + b * 1 := by unfold twoK; rw [OrderedField.left_distrib]
+        rw [h1, OrderedField.left_distrib, OrderedField.mul_assoc]
+      have ha2' : twoK K * (a * twoK K) = twoK K * a * 1 + twoK K * a * 1 := by
+        have h1 : a * twoK K = a * 1 + a * 1 := by unfold twoK; rw [OrderedField.left_distrib]
+        rw [h1, OrderedField.left_distrib, OrderedField.mul_assoc]
+      rw [hb2', ha2', neg_add]
+    have c3 : -(twoK K * (b * b)) + twoK K * (a * a) =
+        -(twoK K * b * b) + twoK K * a * a := by
+      have e1 : twoK K * (b * b) = twoK K * b * b := by ac_rfl
+      have e2 : twoK K * (a * a) = twoK K * a * a := by ac_rfl
+      rw [e1, e2]
+    have e1 : -(a * a * (b * twoK K)) = -(twoK K * a * (a * b)) := by ac_rfl
+    have e2 : b * b * (a * twoK K) = twoK K * b * (a * b) := by ac_rfl
+    have e3 : twoK K * b * a + -(twoK K * b * a) = 0 := OrderedField.add_neg_cancel _
+    have e4 : twoK K * a * b + -(twoK K * a * b) = 0 := OrderedField.add_neg_cancel _
+    have e5 : twoK K * b * (a * b) = twoK K * b * (b * a) := by ac_rfl
+    have e6 : twoK K * a * (a * b) = twoK K * a * (b * a) := by ac_rfl
+    have e7 : twoK K * (a * b) = twoK K * b * a := by ac_rfl
+    have hL :
+        (a * a * (b * b) + -(twoK K * (b * b)) + (-(a * a * (b * twoK K)) + twoK K * (b * twoK K))) +
+        (-(b * b * (a * a)) + twoK K * (a * a) + (b * b * (a * twoK K) + -(twoK K * (a * twoK K)))) =
+        (twoK K * b * (a * b) + -(twoK K * a * (a * b)) + (-(twoK K * (b * b)) + twoK K * (a * a)) +
+          (twoK K * (b * twoK K) + -(twoK K * (a * twoK K)))) +
+        (a * a * (b * b) + -(b * b * (a * a))) := by rw [e1, e2]; ac_rfl
+    rw [hL, c1, add_zero, c2, c3]
+    have hR :
+        (twoK K * b * (a * b) + -(twoK K * a * (a * b)) + (-(twoK K * b * b) + twoK K * a * a) +
+          (twoK K * b * 1 + twoK K * b * 1 + (-(twoK K * a * 1) + -(twoK K * a * 1)))) =
+        (twoK K * b * (a * b) + -(twoK K * b * a) + -(twoK K * b * b) + twoK K * b + twoK K * b +
+          (-(twoK K * a * (a * b)) + twoK K * a * a + twoK K * a * b + -(twoK K * a) + -(twoK K * a))) +
+        ((twoK K * b * a + -(twoK K * a * b))) := by
+      have hm1 : twoK K * b * 1 = twoK K * b := mul_one _
+      have hm2 : twoK K * a * 1 = twoK K * a := mul_one _
+      rw [hm1, hm2]
+      have hre :
+          (twoK K * b * (a * b) + -(twoK K * b * a) + -(twoK K * b * b) + twoK K * b + twoK K * b +
+            (-(twoK K * a * (a * b)) + twoK K * a * a + twoK K * a * b + -(twoK K * a) + -(twoK K * a))) +
+          (twoK K * b * a + -(twoK K * a * b)) =
+          (twoK K * b * (a * b) + -(twoK K * a * (a * b)) + (-(twoK K * b * b) + twoK K * a * a) +
+            (twoK K * b + twoK K * b + (-(twoK K * a) + -(twoK K * a)))) +
+          ((twoK K * b * a + -(twoK K * b * a)) + (twoK K * a * b + -(twoK K * a * b))) := by ac_rfl
+      rw [hre, e3, e4, add_zero, add_zero]
+    have hcancel_ab : twoK K * b * a + -(twoK K * a * b) = 0 := by
+      have e : twoK K * a * b = twoK K * b * a := by ac_rfl
+      rw [e, OrderedField.add_neg_cancel]
+    rw [hR, hcancel_ab, add_zero]
+    have hRHS :
+        twoK K * b * (a * b) + -(twoK K * b * a) + -(twoK K * b * b) + twoK K * b + twoK K * b +
+          (-(twoK K * a * (a * b)) + twoK K * a * a + twoK K * a * b + -(twoK K * a) + -(twoK K * a)) =
+        (twoK K * b * (a * b) + -(twoK K * a * (a * b)) + (-(twoK K * b * a) + twoK K * a * a) +
+          (-(twoK K * b * b) + twoK K * a * b) + (twoK K * b + -(twoK K * a)) +
+          (twoK K * b + -(twoK K * a))) := by ac_rfl
+    rw [hRHS]; ac_rfl
+  have hrhs_pos : 0 < twoK K * (b - a) * ((a - 1) * (b - 1) + 1) :=
+    OrderedField.mul_pos (OrderedField.mul_pos twoK_pos (sub_pos.mpr hab))
+      (add_pos (OrderedField.mul_pos (sub_pos.mpr ha1) (sub_pos.mpr (lt_trans ha1 hab))) OrderedField.zero_lt_one)
+  rw [hprod_eq] at hdiff
+  have hsub_pos : 0 < genus0Q a - genus0Q b :=
+    pos_of_mul_pos_left hden_pos (by rw [OrderedField.mul_comm, hdiff]; exact hrhs_pos)
+  exact sub_pos.mp hsub_pos
+
+-- Exact minimal cubics F_p2(h1, c) and F_gd(q(h1), c) (coefficients in c, each a polynomial in h1):
+def phaseFp2_c3 : List Int := [864, -3456, 5040, -2560, -1072, 1888, -832, 128]
+def phaseFp2_c2 : List Int := [1296, -5328, 9264, -8688, 4204, -76, -1308, 852, -243, 27]
+def phaseFp2_c1 : List Int := [1152, -4224, 7008, -6976, 4528, -1888, 456, -48]
+def phaseFp2_c0 : List Int := [256, -1280, 2688, -3072, 2064, -816, 176, -16]
+
+def phaseFgd_c3 : List Int := [16, 48, -8, -104, 0, 88, -16, -24, 8]
+def phaseFgd_c2 : List Int := [-16, -160, 256, -64, -28, 16, -56, 52, -13]
+def phaseFgd_c1 : List Int := [0, 128, -64, -192, 224, -160, 144, -80, 16]
+def phaseFgd_c0 : List Int := [0, 0, -256, 768, -832, 384, -64]
+
+/-- Exact irreducible degree-41 algebraic crossing polynomial `P_cross(h1)` where
+    `c_1^(2),*(q(h1)) = c_GD*(q(h1))` forces `P_cross(h1) = 0`. -/
+def poly_P_cross : List Int := [14614528, 485490688, 3742400512, -7181074432, -141392171008, 471645757440, 999512850432, -9517111398400, 28774412942336, -61684919330816, 149176381433856, -426867685716992, 1071900173043200, -2066973268361216, 3002518274376960, -3268179744407040, 2581296036262080, -1297977398283648, 120804175492736, 480929424819648, -531043153556960, 333850254918272, -144382079081136, 43950158145760, -8005307840164, -1776063460824, 4328972672768, -4809707672572, 4213896249911, -3037773225562, 1791212909213, -845856807549, 309454776482, -82363800529, 13209111325, 153525246, -800626807, 257051945, -47115000, 5447925, -373248, 11664]
+
+/-- Exact degree-40 formal derivative `P_cross'(h1)`. -/
+def poly_dP_cross : List Int := [485490688, 7484801024, -21543223296, -565568684032, 2358228787200, 5997077102592, -66619779788800, 230195303538688, -555164273977344, 1491763814338560, -4695544542886912, 12862802076518400, -26870652488695808, 42035255841277440, -49022696166105600, 41300736580193280, -22065615770822016, 2174475158869248, 9137659071573312, -10620863071139200, 7010855353283712, -3176405739784992, 1010853637352480, -192127388163936, -44401586520600, 112553289491968, -129862107159444, 117989094997508, -88095423541298, 53736387276390, -26221561034019, 9902552847424, -2718005417457, 449109785050, 5373383610, -28822565052, 9510921965, -1790370000, 212469075, -14929920, 478224]
+
+/-- Exact shifted integer polynomial `Q(t) = S * P_cross((1000 + t) / 700)` certifying strict monotonicity. -/
+def phase_Q_shift_S : Int := 27854775203976997437618778734105004375000000000000000000000000000000000000000000000000000000000000000000000000000000
+def phase_Q_shift : List Int := [-8505544023269725322608640000000000000000000000000000000000000000000000000000000000000000000000000000000000, 60008407891222411994778828800000000000000000000000000000000000000000000000000000000000000000000000000000000, 11612002281235256437022785536000000000000000000000000000000000000000000000000000000000000000000000000000000, 780876572020226661672643461120000000000000000000000000000000000000000000000000000000000000000000000000000, 29379298669075572392619363558400000000000000000000000000000000000000000000000000000000000000000000000000, 658631594884098984789246656000000000000000000000000000000000000000000000000000000000000000000000000000, 5584029574842506157710468879360000000000000000000000000000000000000000000000000000000000000000000000, -133247833728191343325649839744000000000000000000000000000000000000000000000000000000000000000000000, -3640264625385491968719711743168000000000000000000000000000000000000000000000000000000000000000000, -12130080622746645228839642325760000000000000000000000000000000000000000000000000000000000000000, 511631932739727918947332727500800000000000000000000000000000000000000000000000000000000000000, 5199180492154211600214507928512000000000000000000000000000000000000000000000000000000000000, -7323734242715543367336226644800000000000000000000000000000000000000000000000000000000000, -191243651354459124668883365817600000000000000000000000000000000000000000000000000000000, 1111867202857526027482481204080000000000000000000000000000000000000000000000000000000, 4643424536605619429801542222400000000000000000000000000000000000000000000000000000, -14715939263623095119057359270000000000000000000000000000000000000000000000000000, -176087559473925325114239259688000000000000000000000000000000000000000000000000, -595112486971279168158414657920000000000000000000000000000000000000000000000, -709897568677363876743954782800000000000000000000000000000000000000000000, 1595752295979624287333121850000000000000000000000000000000000000000000, 8196358027841064484544877320000000000000000000000000000000000000000, 14017399280446108035470874700000000000000000000000000000000000000, 5325310460532235968066170000000000000000000000000000000000000, -24299828094746532799661217500000000000000000000000000000000, -60425886458396327724648650000000000000000000000000000000, -86942008390188261284671000000000000000000000000000000, -108494263035667668692042500000000000000000000000000, -131557706148125404210643750000000000000000000000, -141261978650675313172625000000000000000000000, -122125599705536954781875000000000000000000, -83169665728349763881250000000000000000, -44942204405082031000000000000000000, -18146067450472018125000000000000, -3190305339272656250000000000, 2628721916500875000000000, 2988098193375625000000, 1596153890281250000, 530889609375000, 111438703125, 13559400, 729]
+
+/-- Exact 1-leaf rational Bernstein positivity certificate for `P_cross'(h1) > 0` on `[10/7, 143/100]`. -/
+def phase_dP_leaves : List BernLeaf := [
+  { A := 1000, B := 1001, L := 700,
+    S := 50621141043113167655358202146404684840920258725000000000000000000000000000000000000000000000000000000000000000000000000000000,
+    bs := [76338288145307569192629328712192281804800000000000000000000000000000000000000000000000000000000000000000000000000000000, 77076884958020682180474624527345601400012800000000000000000000000000000000000000000000000000000000000000000000000000000, 77819302439232632665087569189852200405041152000000000000000000000000000000000000000000000000000000000000000000000000000, 78565555720192605672386855845299929090596485120000000000000000000000000000000000000000000000000000000000000000000000000, 79315659977989743018941898148044731682563220480000000000000000000000000000000000000000000000000000000000000000000000000, 80069630435617916921482999639611337785774164689920000000000000000000000000000000000000000000000000000000000000000000000, 80827482362040194476847135772542006839179080753126400000000000000000000000000000000000000000000000000000000000000000000, 81589231072252991025237904779563745259864971947567769600000000000000000000000000000000000000000000000000000000000000000, 82354891927349910407872345113281382772930249801060832256000000000000000000000000000000000000000000000000000000000000000, 83124480334585270128305261487255694810663759327120086297600000000000000000000000000000000000000000000000000000000000000, 83898011747437309424963534464663751402597252476042274314224000000000000000000000000000000000000000000000000000000000000, 84675501665671078260688695846773404947626436006359119924856160000000000000000000000000000000000000000000000000000000000, 85456965635401005233375919542278930283073392445413914660333242240000000000000000000000000000000000000000000000000000000, 86242419249153142410111590832732561795215575089856142847921767724000000000000000000000000000000000000000000000000000000, 87031878145927085085549861621405120556527344888272976271516036664400000000000000000000000000000000000000000000000000000, 87825358011257564463631160944840849556440469319586869420350734355380000000000000000000000000000000000000000000000000000, 88622874577275711260132594268884915291608472519896540237425971153606552960000000000000000000000000000000000000000000000, 89424443622769988221951617363072071790927671027606500691956072111144777484800000000000000000000000000000000000000000000, 90230080973246789557460396275698175781039266878769743645563077052607111249096000000000000000000000000000000000000000000, 91039802500990705270728949490535719996898795284552832174559985767733141086554000000000000000000000000000000000000000000, 91853624125124448390900597055487291196887865431027324309895763786426030672064616000000000000000000000000000000000000000, 92671561811668443086513499600036527636922266928169801722256268933879224748378004546000000000000000000000000000000000000, 93493631573600071653097242914197633537930972377956788659270058605947574430428959842200000000000000000000000000000000000, 94319849470912578360933596303780120173166870153041352522378109413253186409694154800882600000000000000000000000000000000, 95150231610673628148455830366582825535322332353490725618750757320353967069396555205765500000000000000000000000000000000, 95984794147083518145371407196882972600183031495396364969960471948759262399533352198036770250000000000000000000000000000, 96823553281533040008228538309886813024004532979492526059791280262133397068230972626880868997875000000000000000000000000, 97666525262660991049808127715034200673077185814969212993589795785279507952969771069325601266060625000000000000000000000, 98513726386411332142409064430818042058222109131186055853307515884939995248277522229918897780152837500000000000000000000, 99365172996089990373806785139413024539944755966272037184010160091576984229614376816780601655290649531250000000000000000, 100220881482421304433402578383396724431177020598842200294904604717063934104702289237571418785845185073437500000000000000, 101080868283604110704844331406314704412411977534357137668631362262883840958977196571465540045668326838912500000000000000, 101945149885367468040188414071015772450583489283270971303368338246486508637216155289226370862001815564655500000000000000, 102813742821026019189487235831361382234018882477709951436778000919254001746708758407978831049804468824801343750000000000, 103686663671534986858527785999933310993889381775449835050980963762760926309156110480914089337869714947510509875000000000, 104563929065544802366313259001079972052387449094775089204477676166716562673624839914677386458704268785659782863750000000, 105445555679455364872772759317396771262575344440342524089688668770280265345337810068080670192278270440894047962037500000, 106331560237469929146103159758337778255969096891103475808796482451729561186527552428225308259774166130355930929309375000, 107221959511648619838092535768855755846173899796504762880404440431216791871420814762500699693345855224397112886746478125, 108116770321961570234746301956939144651806904063676248583786248139018933194522963047860732570805613486383799420495594275, 109016009536341683448535318990735970024446159237285144779082109415159607410686009296899997359421512438971136627147062544] }]
+
+theorem check_phase_bezout_factorization :
+    ipolyEq
+      (ipolyBezout3 phaseFp2_c3 phaseFp2_c2 phaseFp2_c1 phaseFp2_c0
+                    phaseFgd_c3 phaseFgd_c2 phaseFgd_c1 phaseFgd_c0)
+      (ipolyScale (-2048)
+        (ipolyMul (ipolyPow [-1, 1] 2)
+          (ipolyMul (ipolyPow [-2, 1] 4)
+            (ipolyMul [-2, 0, 1] poly_P_cross)))) = true := by decide +kernel
+
+theorem check_phase_dP_eq : ipolyEq poly_dP_cross (ipolyDeriv poly_P_cross) = true := by decide +kernel
+
+theorem check_phase_dP_bern :
+    bernCoverOk poly_dP_cross 1000 700 1001 700 phase_dP_leaves = true := by decide +kernel
+
+theorem check_phase_strict_mono :
+    polyStrictMonoUnitOk poly_P_cross phase_Q_shift 1000 700 phase_Q_shift_S = true := by decide +kernel
+
+/-- Minimal cubic `F_p2(h1, c)` for the optimal period-2 genus-0 slope `c_1^(2),*(q(h1))`. -/
+def evalPhaseFp2 {K : Type u} [OrderedField K] (h1 c : K) : K :=
+  evalIPoly K phaseFp2_c3 h1 * (c * (c * c)) + evalIPoly K phaseFp2_c2 h1 * (c * c) +
+  evalIPoly K phaseFp2_c1 h1 * c + evalIPoly K phaseFp2_c0 h1
+
+/-- Minimal cubic `F_gd(q(h1), c)` (cleared denominators) for optimal constant GD slope `c_GD*(q(h1))`. -/
+def evalPhaseFgd {K : Type u} [OrderedField K] (h1 c : K) : K :=
+  evalIPoly K phaseFgd_c3 h1 * (c * (c * c)) + evalIPoly K phaseFgd_c2 h1 * (c * c) +
+  evalIPoly K phaseFgd_c1 h1 * c + evalIPoly K phaseFgd_c0 h1
+
+/-- **Algebraic Crossing Bridge Theorem**:
+    For ANY `h1 ∈ [10/7, 143/100]` and ANY common slope `c` satisfying both minimal cubics
+    `F_p2(h1, c) = 0` and `F_gd(q(h1), c) = 0`, necessarily `P_cross(h1) = 0`! -/
+theorem phase_crossing_algebraic_bridge {K : Type u} [OrderedField K] {h1 c : K}
+    (hlo : ofInt K 1000 / ofInt K 700 ≤ h1) (hhi : h1 ≤ ofInt K 1001 / ofInt K 700)
+    (hFp2 : evalPhaseFp2 h1 c = 0) (hFgd : evalPhaseFgd h1 c = 0) :
+    evalIPoly K poly_P_cross h1 = 0 := by
+  have hbez : bezout3 (evalIPoly K phaseFp2_c3 h1) (evalIPoly K phaseFp2_c2 h1)
+                      (evalIPoly K phaseFp2_c1 h1) (evalIPoly K phaseFp2_c0 h1)
+                      (evalIPoly K phaseFgd_c3 h1) (evalIPoly K phaseFgd_c2 h1)
+                      (evalIPoly K phaseFgd_c1 h1) (evalIPoly K phaseFgd_c0 h1) = 0 :=
+    bezout3_eq_zero_of_common_root hFp2 hFgd
+  have hfac := evalIPoly_eq_of_ipolyEq (K := K) check_phase_bezout_factorization h1
+  rw [evalIPoly_ipolyBezout3, hbez] at hfac
+  simp only [evalIPoly_scale, evalIPoly_mul, evalIPoly_pow] at hfac
+  have h700 : (0 : K) < ofInt K 700 := ofInt_pos (by decide)
+  have h1lt : (1 : K) < h1 := by
+    have h1 : (1 : K) < ofInt K 1000 / ofInt K 700 := by
+      have hm : (1 : K) * ofInt K 700 < ofInt K 1000 / ofInt K 700 * ofInt K 700 := by
+        rw [OrderedField.one_mul, div_mul_cancel _ (ne_of_gt h700)]
+        exact ofInt_lt_of_lt (by decide)
+      have hs := sub_pos.mpr hm; rw [← right_distrib_sub] at hs
+      exact sub_pos.mp (pos_of_mul_pos_left h700 (by rw [OrderedField.mul_comm]; exact hs))
+    exact lt_of_lt_of_le h1 hlo
+  have hlt2 : h1 < twoK K := by
+    have h2 : ofInt K 1001 / ofInt K 700 < twoK K := by
+      have hm : ofInt K 1001 / ofInt K 700 * ofInt K 700 < twoK K * ofInt K 700 := by
+        rw [div_mul_cancel _ (ne_of_gt h700), ← ofNat_two_eq_twoK]
+        show ofInt K 1001 < ofInt K 2 * ofInt K 700
+        rw [← ofInt_mul]; exact ofInt_lt_of_lt (by decide)
+      have hs := sub_pos.mpr hm; rw [← right_distrib_sub] at hs
+      exact sub_pos.mp (pos_of_mul_pos_left h700 (by rw [OrderedField.mul_comm]; exact hs))
+    exact lt_of_le_of_lt hhi h2
+  have hsq2 : twoK K < h1 * h1 := by
+    have h0 : (0 : K) < ofInt K 1000 / ofInt K 700 := div_pos (ofInt_pos (by decide)) h700
+    have hle_sq : (ofInt K 1000 / ofInt K 700) * (ofInt K 1000 / ofInt K 700) ≤ h1 * h1 :=
+      OrderedField.le_trans
+        (mul_le_mul_of_nonneg_right hlo (le_of_lt h0))
+        (mul_le_mul_of_nonneg_left hlo (OrderedField.le_trans (le_of_lt h0) hlo))
+    have h2lt : twoK K < (ofInt K 1000 / ofInt K 700) * (ofInt K 1000 / ofInt K 700) := by
+      have hd := OrderedField.mul_pos h700 h700
+      have hm : twoK K * (ofInt K 700 * ofInt K 700) <
+          (ofInt K 1000 / ofInt K 700) * (ofInt K 1000 / ofInt K 700) * (ofInt K 700 * ofInt K 700) := by
+        have hR : (ofInt K 1000 / ofInt K 700) * (ofInt K 1000 / ofInt K 700) * (ofInt K 700 * ofInt K 700) =
+            ((ofInt K 1000 / ofInt K 700) * ofInt K 700) * ((ofInt K 1000 / ofInt K 700) * ofInt K 700) := by ac_rfl
+        rw [hR, div_mul_cancel _ (ne_of_gt h700), ← ofNat_two_eq_twoK]
+        show ofInt K 2 * (ofInt K 700 * ofInt K 700) < ofInt K 1000 * ofInt K 1000
+        rw [← ofInt_mul, ← ofInt_mul, ← ofInt_mul]; exact ofInt_lt_of_lt (by decide)
+      have hs := sub_pos.mpr hm; rw [← right_distrib_sub] at hs
+      exact sub_pos.mp (pos_of_mul_pos_left hd (by rw [OrderedField.mul_comm]; exact hs))
+    exact lt_of_lt_of_le h2lt hle_sq
+  have hf1_ne : evalIPoly K [-1, 1] h1 ≠ 0 := by
+    have heq : evalIPoly K [-1, 1] h1 = h1 - 1 := by
+      show ofInt K (-1) + h1 * (ofInt K 1 + h1 * 0) = h1 - 1
+      rw [mul_zero, add_zero, ofInt_one, mul_one, ofInt_neg, ofInt_one, OrderedField.add_comm, ← OrderedField.sub_eq_add_neg]
+    rw [heq]; exact ne_of_gt (sub_pos.mpr h1lt)
+  have hf2_ne : evalIPoly K [-2, 1] h1 ≠ 0 := by
+    have heq : evalIPoly K [-2, 1] h1 = -(twoK K - h1) := by
+      show ofInt K (-2) + h1 * (ofInt K 1 + h1 * 0) = -(twoK K - h1)
+      rw [mul_zero, add_zero, ofInt_one, mul_one, ofInt_neg, show ofInt K 2 = twoK K from ofNat_two_eq_twoK]
+      simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+    rw [heq]; intro h; have h2 := congrArg (fun t => -t) h; rw [neg_neg, neg_zero] at h2
+    exact ne_of_gt (sub_pos.mpr hlt2) h2
+  have hf3_ne : evalIPoly K [-2, 0, 1] h1 ≠ 0 := by
+    have heq : evalIPoly K [-2, 0, 1] h1 = h1 * h1 - twoK K := by
+      show ofInt K (-2) + h1 * (ofInt K 0 + h1 * (ofInt K 1 + h1 * 0)) = h1 * h1 - twoK K
+      rw [mul_zero, add_zero, ofInt_one, mul_one, ofInt_zero, OrderedField.zero_add,
+          ofInt_neg, show ofInt K 2 = twoK K from ofNat_two_eq_twoK, OrderedField.add_comm, ← OrderedField.sub_eq_add_neg]
+    rw [heq]; exact ne_of_gt (sub_pos.mpr hsq2)
+  have h2048_ne : ofInt K (-2048) ≠ 0 := by
+    intro h; have h2 := congrArg (fun t => -t) h; rw [← ofInt_neg, neg_zero] at h2
+    exact ne_of_gt (ofInt_pos (K := K) (by decide : (0 : Int) < 2048)) h2
+  have hpow_ne : ∀ (a : K) (n : Nat), a ≠ 0 → kpow a n ≠ 0 := by
+    intro a n ha; induction n with
+    | zero => exact ne_of_gt OrderedField.zero_lt_one
+    | succ m ih => rw [kpow_succ]; exact mul_ne_zero ha ih
+  have hpre_ne : ofInt K (-2048) * (kpow (evalIPoly K [-1, 1] h1) 2 *
+      (kpow (evalIPoly K [-2, 1] h1) 4 * evalIPoly K [-2, 0, 1] h1)) ≠ 0 :=
+    mul_ne_zero h2048_ne (mul_ne_zero (hpow_ne _ 2 hf1_ne) (mul_ne_zero (hpow_ne _ 4 hf2_ne) hf3_ne))
+  have hre : ofInt K (-2048) * (kpow (evalIPoly K [-1, 1] h1) 2 *
+      (kpow (evalIPoly K [-2, 1] h1) 4 * (evalIPoly K [-2, 0, 1] h1 * evalIPoly K poly_P_cross h1))) =
+      (ofInt K (-2048) * (kpow (evalIPoly K [-1, 1] h1) 2 *
+        (kpow (evalIPoly K [-2, 1] h1) 4 * evalIPoly K [-2, 0, 1] h1))) * evalIPoly K poly_P_cross h1 := by ac_rfl
+  rw [hre] at hfac
+  have h0 := hfac.symm
+  rw [← mul_zero (ofInt K (-2048) * (kpow (evalIPoly K [-1, 1] h1) 2 *
+      (kpow (evalIPoly K [-2, 1] h1) 4 * evalIPoly K [-2, 0, 1] h1)))] at h0
+  rw [OrderedField.mul_comm _ (evalIPoly K poly_P_cross h1), OrderedField.mul_comm _ 0] at h0
+  exact mul_right_cancel hpre_ne h0
+
+/-- Exact 1-leaf Bernstein derivative positivity `P_cross'(h1) > 0` on `[10/7, 143/100]`. -/
+theorem phase_dP_cross_pos {K : Type u} [OrderedField K] {h1 : K}
+    (hlo : ofInt K 1000 / ofInt K 700 ≤ h1) (hhi : h1 ≤ ofInt K 1001 / ofInt K 700) :
+    0 < evalIPoly K poly_dP_cross h1 :=
+  bernCover_sound check_phase_dP_bern hlo hhi
+
+/-- **Strict Monotonicity of `P_cross` on `[10/7, 143/100]` over EVERY `[OrderedField K]`**:
+    purely algebraic proof (zero MVT / zero calculus!) proving uniqueness of the crossing root. -/
+theorem phase_P_cross_strictMono {K : Type u} [OrderedField K] {x y : K}
+    (hx : ofInt K 1000 / ofInt K 700 ≤ x) (hxy : x < y) (hy : y ≤ ofInt K 1001 / ofInt K 700) :
+    evalIPoly K poly_P_cross x < evalIPoly K poly_P_cross y :=
+  evalIPoly_strictMono_unit check_phase_strict_mono hx hxy hy
+
+/-- Exact rational endpoint signs of `P_cross` on the inner bracket `[14287685/10^7, 14287686/10^7] ⊂ [10/7, 143/100]`
+    whose genus-0 images lie strictly inside `(q_L, q_R) = (-50701/1000000, -507/10000)`. -/
+theorem phase_P_cross_inner_endpoints {K : Type u} [OrderedField K] :
+    let h_lo : K := ofInt K 14287685 / ofInt K 10000000
+    let h_hi : K := ofInt K 14287686 / ofInt K 10000000
+    let qL : K := -(ofNat K 50701 / ofNat K 1000000)
+    let qR : K := -(ofNat K 507 / ofNat K 10000)
+    (ofInt K 1000 / ofInt K 700 ≤ h_lo ∧ h_lo < h_hi ∧ h_hi ≤ ofInt K 1001 / ofInt K 700) ∧
+    (qL < genus0Q h_hi ∧ genus0Q h_hi < genus0Q h_lo ∧ genus0Q h_lo < qR) ∧
+    (evalIPoly K poly_P_cross h_lo < 0 ∧ 0 < evalIPoly K poly_P_cross h_hi) := by
+  intro h_lo h_hi qL qR
+  have h700 : (0 : K) < ofInt K 700 := ofInt_pos (by decide)
+  have h10m : (0 : K) < ofInt K 10000000 := ofInt_pos (by decide)
+  have h1m : (0 : K) < ofNat K 1000000 := ofNat_pos (by omega)
+  have h10k : (0 : K) < ofNat K 10000 := ofNat_pos (by omega)
+  have h_in1 : ofInt K 1000 / ofInt K 700 ≤ h_lo := by
+    rw [div_le_div_iff h700 h10m, ← ofInt_mul, ← ofInt_mul]
+    exact ofInt_le_of_le (by decide)
+  have h_in2 : h_lo < h_hi := by
+    rw [div_lt_div_iff h10m h10m, ← ofInt_mul, ← ofInt_mul]
+    exact ofInt_lt_of_lt (by decide)
+  have h_in3 : h_hi ≤ ofInt K 1001 / ofInt K 700 := by
+    rw [div_le_div_iff h10m h700, ← ofInt_mul, ← ofInt_mul]
+    exact ofInt_le_of_le (by decide)
+  have hlo_gt1 : (1 : K) < h_lo := by
+    have h1 : (1 : K) = ofInt K 10000000 / ofInt K 10000000 := by
+      apply mul_right_cancel (ne_of_gt h10m); rw [div_mul_cancel _ (ne_of_gt h10m), OrderedField.one_mul]
+    rw [h1, div_lt_div_iff h10m h10m, ← ofInt_mul, ← ofInt_mul]; exact ofInt_lt_of_lt (by decide)
+  have hhi_lt2 : h_hi < twoK K := by
+    have h2 : twoK K = ofInt K 20000000 / ofInt K 10000000 := by
+      apply mul_right_cancel (ne_of_gt h10m); rw [div_mul_cancel _ (ne_of_gt h10m), ← ofNat_two_eq_twoK]
+      show ofInt K 2 * ofInt K 10000000 = ofInt K 20000000; rw [← ofInt_mul]; rfl
+    rw [h2, div_lt_div_iff h10m h10m, ← ofInt_mul, ← ofInt_mul]; exact ofInt_lt_of_lt (by decide)
+  have hq_anti : genus0Q h_hi < genus0Q h_lo := genus0Q_strictAnti hlo_gt1 h_in2 hhi_lt2
+  -- Helper for genus0Q (n / 10^7) when denominator is nonzero:
+  have hq_eval : ∀ (n : Int), ofInt K (n * (n - 2 * 10000000)) ≠ 0 →
+      genus0Q (ofInt K n / ofInt K 10000000) =
+        ofInt K (n * n - 2 * 10000000 * 10000000) / ofInt K (n * (n - 2 * 10000000)) := by
+    intro n hdz
+    unfold genus0Q
+    have hd2 : ofInt K 10000000 * ofInt K 10000000 ≠ (0 : K) := ne_of_gt (OrderedField.mul_pos h10m h10m)
+    have hnum : (ofInt K n / ofInt K 10000000 * (ofInt K n / ofInt K 10000000) - twoK K) *
+        (ofInt K 10000000 * ofInt K 10000000) = ofInt K (n * n - 2 * 10000000 * 10000000) := by
+      rw [right_distrib_sub]
+      have t1 : (ofInt K n / ofInt K 10000000 * (ofInt K n / ofInt K 10000000)) *
+          (ofInt K 10000000 * ofInt K 10000000) =
+          ((ofInt K n / ofInt K 10000000) * ofInt K 10000000) *
+          ((ofInt K n / ofInt K 10000000) * ofInt K 10000000) := by ac_rfl
+      rw [t1, div_mul_cancel _ (ne_of_gt h10m), ← ofNat_two_eq_twoK]
+      show ofInt K n * ofInt K n - ofInt K 2 * (ofInt K 10000000 * ofInt K 10000000) = _
+      rw [← ofInt_mul, ← ofInt_mul, ← ofInt_mul, ← ofInt_sub]; rfl
+    have hden : (ofInt K n / ofInt K 10000000 * (ofInt K n / ofInt K 10000000 - twoK K)) *
+        (ofInt K 10000000 * ofInt K 10000000) = ofInt K (n * (n - 2 * 10000000)) := by
+      have t1 : (ofInt K n / ofInt K 10000000 * (ofInt K n / ofInt K 10000000 - twoK K)) *
+          (ofInt K 10000000 * ofInt K 10000000) =
+          ((ofInt K n / ofInt K 10000000) * ofInt K 10000000) *
+          ((ofInt K n / ofInt K 10000000 - twoK K) * ofInt K 10000000) := by ac_rfl
+      rw [t1, right_distrib_sub, div_mul_cancel _ (ne_of_gt h10m), ← ofNat_two_eq_twoK]
+      show ofInt K n * (ofInt K n - ofInt K 2 * ofInt K 10000000) = _
+      rw [← ofInt_mul, ← ofInt_sub, ← ofInt_mul]
+    have hdz2 : ofInt K n / ofInt K 10000000 * (ofInt K n / ofInt K 10000000 - twoK K) ≠ 0 := by
+      intro h; apply hdz; rw [← hden, h, zero_mul]
+    rw [div_eq_div_iff hdz2 hdz]
+    apply mul_right_cancel hd2
+    have hL : (ofInt K n / ofInt K 10000000 * (ofInt K n / ofInt K 10000000) - twoK K) *
+        ofInt K (n * (n - 2 * 10000000)) * (ofInt K 10000000 * ofInt K 10000000) =
+        ((ofInt K n / ofInt K 10000000 * (ofInt K n / ofInt K 10000000) - twoK K) *
+          (ofInt K 10000000 * ofInt K 10000000)) * ofInt K (n * (n - 2 * 10000000)) := by ac_rfl
+    have hR : ofInt K (n * n - 2 * 10000000 * 10000000) *
+        (ofInt K n / ofInt K 10000000 * (ofInt K n / ofInt K 10000000 - twoK K)) *
+        (ofInt K 10000000 * ofInt K 10000000) =
+        ofInt K (n * n - 2 * 10000000 * 10000000) *
+        ((ofInt K n / ofInt K 10000000 * (ofInt K n / ofInt K 10000000 - twoK K)) *
+          (ofInt K 10000000 * ofInt K 10000000)) := by ac_rfl
+    rw [hL, hR, hnum, hden]
+  have hqL_lt : qL < genus0Q h_hi := by
+    have hd1 : ofInt K (14287686 * (14287686 - 2 * 10000000)) ≠ (0 : K) := by
+      intro h; have h2 := congrArg (fun t => -t) h; rw [← ofInt_neg, neg_zero] at h2
+      exact ne_of_gt (ofInt_pos (K := K) (by decide : (0 : Int) < -(14287686 * (14287686 - 2 * 10000000)))) h2
+    rw [hq_eval 14287686 hd1]
+    have hflip : ofInt K (14287686 * 14287686 - 2 * 10000000 * 10000000) /
+        ofInt K (14287686 * (14287686 - 2 * 10000000)) =
+        ofInt K (-(14287686 * 14287686 - 2 * 10000000 * 10000000)) /
+        ofInt K (-(14287686 * (14287686 - 2 * 10000000))) := by
+      have hd2 : ofInt K (-(14287686 * (14287686 - 2 * 10000000))) ≠ (0 : K) :=
+        ne_of_gt (ofInt_pos (by decide))
+      rw [div_eq_div_iff hd1 hd2, ofInt_neg, ofInt_neg, mul_neg, neg_mul]
+    rw [hflip]
+    have hqL_eq : qL = ofInt K (-50701) / ofInt K 1000000 := by
+      simp only [qL, ofInt_neg, neg_div (ne_of_gt h1m)]; rfl
+    rw [hqL_eq, div_lt_div_iff (ofInt_pos (by decide)) (ofInt_pos (by decide)), ← ofInt_mul, ← ofInt_mul]
+    exact ofInt_lt_of_lt (by decide)
+  have hqR_gt : genus0Q h_lo < qR := by
+    have hd1 : ofInt K (14287685 * (14287685 - 2 * 10000000)) ≠ (0 : K) := by
+      intro h; have h2 := congrArg (fun t => -t) h; rw [← ofInt_neg, neg_zero] at h2
+      exact ne_of_gt (ofInt_pos (K := K) (by decide : (0 : Int) < -(14287685 * (14287685 - 2 * 10000000)))) h2
+    rw [hq_eval 14287685 hd1]
+    have hflip : ofInt K (14287685 * 14287685 - 2 * 10000000 * 10000000) /
+        ofInt K (14287685 * (14287685 - 2 * 10000000)) =
+        ofInt K (-(14287685 * 14287685 - 2 * 10000000 * 10000000)) /
+        ofInt K (-(14287685 * (14287685 - 2 * 10000000))) := by
+      have hd2 : ofInt K (-(14287685 * (14287685 - 2 * 10000000))) ≠ (0 : K) :=
+        ne_of_gt (ofInt_pos (by decide))
+      rw [div_eq_div_iff hd1 hd2, ofInt_neg, ofInt_neg, mul_neg, neg_mul]
+    rw [hflip]
+    have hqR_eq : qR = ofInt K (-507) / ofInt K 10000 := by
+      simp only [qR, ofInt_neg, neg_div (ne_of_gt h10k)]; rfl
+    rw [hqR_eq, div_lt_div_iff (ofInt_pos (by decide)) (ofInt_pos (by decide)), ← ofInt_mul, ← ofInt_mul]
+    exact ofInt_lt_of_lt (by decide)
+  -- Endpoint signs via evalIPoly_scaled_eq + pure-kernel `decide +kernel`:
+  have hP_lo_neg : evalIPoly K poly_P_cross h_lo < 0 := by
+    have hsc := evalIPoly_scaled_eq (K := K) poly_P_cross 14287685 10000000 (by decide)
+    have hneg : 0 < -(ofInt K (ipolyEvalScaled poly_P_cross 14287685 10000000)) := by
+      rw [← ofInt_neg]; exact ofInt_pos (by decide +kernel)
+    rw [← hsc, ← mul_neg] at hneg
+    have hp := pos_of_mul_pos_left (kpow_pos h10m (poly_P_cross.length - 1)) hneg
+    exact sub_pos.mp (by rw [zero_sub]; exact hp)
+  have hP_hi_pos : 0 < evalIPoly K poly_P_cross h_hi := by
+    have hsc := evalIPoly_scaled_eq (K := K) poly_P_cross 14287686 10000000 (by decide)
+    have hpos : 0 < ofInt K (ipolyEvalScaled poly_P_cross 14287686 10000000) := ofInt_pos (by decide +kernel)
+    rw [← hsc] at hpos
+    exact pos_of_mul_pos_left (kpow_pos h10m (poly_P_cross.length - 1)) hpos
+  exact ⟨⟨h_in1, h_in2, h_in3⟩, ⟨hqL_lt, hq_anti, hqR_gt⟩, ⟨hP_lo_neg, hP_hi_pos⟩⟩
+
+/-- Every positive genus-0 point `(q, h1)` with `q ∈ [q_L, q_R]` satisfies `h1 ∈ (10/7, 143/100)`. -/
+theorem genus0_h1_in_mono_interval {K : Type u} [OrderedField K] {q h1 : K}
+    (hqL : -(ofNat K 50701 / ofNat K 1000000) ≤ q)
+    (hqR : q ≤ -(ofNat K 507 / ofNat K 10000))
+    (hh1_pos : 0 < h1)
+    (hcurve : (1 - q) * (h1 * h1) + twoK K * q * h1 - twoK K = 0) :
+    ofInt K 1000 / ofInt K 700 ≤ h1 ∧ h1 ≤ ofInt K 1001 / ofInt K 700 := by
+  have h1m : (0 : K) < ofNat K 1000000 := ofNat_pos (by omega)
+  have h10k : (0 : K) < ofNat K 10000 := ofNat_pos (by omega)
+  have h700 : (0 : K) < ofInt K 700 := ofInt_pos (by decide)
+  have hq_neg : q < 0 := by
+    have hR0 : -(ofNat K 507 / ofNat K 10000) < 0 :=
+      sub_pos.mp (by rw [zero_sub, neg_neg]; exact div_pos (ofNat_pos (by omega)) h10k)
+    exact lt_of_le_of_lt hqR hR0
+  have h1mq_pos : 0 < 1 - q := by
+    rw [OrderedField.sub_eq_add_neg]
+    have hnq : 0 < -q := by
+      have h := sub_pos.mpr hq_neg; rw [zero_sub] at h; exact h
+    exact add_pos OrderedField.zero_lt_one hnq
+  -- Strict monotonicity of f_q(x) = (1-q)x^2 + 2qx - 2 for x ≥ 1 (since 2(1-q) + 2q = 2 > 0!):
+  have hf_mono : ∀ a b : K, 0 < a → a < b → 1 ≤ b →
+      (1 - q) * (a * a) + twoK K * q * a - twoK K <
+      (1 - q) * (b * b) + twoK K * q * b - twoK K := by
+    intro a b ha hab hb1
+    have hdiff : ((1 - q) * (b * b) + twoK K * q * b - twoK K) -
+        ((1 - q) * (a * a) + twoK K * q * a - twoK K) =
+        (b - a) * ((1 - q) * (b + a) + twoK K * q) := by
+      let c : K := 1 - q
+      change (c * (b * b) + twoK K * q * b - twoK K) - (c * (a * a) + twoK K * q * a - twoK K) =
+          (b - a) * (c * (b + a) + twoK K * q)
+      simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib, neg_mul, neg_add, neg_neg]
+      have c1 : -(twoK K) + twoK K = 0 := neg_add_cancel _
+      have c2 : c * (b * a) + -(c * (b * a)) = 0 := OrderedField.add_neg_cancel _
+      have m1 : b * (c * b) = c * (b * b) := by ac_rfl
+      have m2 : b * (c * a) = c * (b * a) := by ac_rfl
+      have m3 : a * (c * b) = c * (b * a) := by ac_rfl
+      have m4 : a * (c * a) = c * (a * a) := by ac_rfl
+      have m5 : b * (twoK K * q) = twoK K * q * b := by ac_rfl
+      have m6 : a * (twoK K * q) = twoK K * q * a := by ac_rfl
+      rw [m1, m2, m3, m4, m5, m6]
+      have hL : c * (b * b) + twoK K * q * b + -(twoK K) + (-(c * (a * a)) + -(twoK K * q * a) + twoK K) =
+          (c * (b * b) + -(c * (a * a)) + twoK K * q * b + -(twoK K * q * a)) + (-(twoK K) + twoK K) := by ac_rfl
+      have hR : c * (b * b) + -(c * (b * a)) + (c * (b * a) + -(c * (a * a))) +
+          (twoK K * q * b + -(twoK K * q * a)) =
+          (c * (b * b) + -(c * (a * a)) + twoK K * q * b + -(twoK K * q * a)) +
+          (c * (b * a) + -(c * (b * a))) := by ac_rfl
+      rw [hL, hR, c1, c2, add_zero]
+    have hq_ge : -(1 / twoK K) < q := by
+      have h1 : -(1 / twoK K) < -(ofNat K 50701 / ofNat K 1000000) := by
+        have hp : ofNat K 50701 / ofNat K 1000000 < 1 / twoK K := by
+          rw [div_lt_div_iff h1m twoK_pos, OrderedField.one_mul, ← ofNat_two_eq_twoK, ← ofNat_mul]
+          exact ofInt_lt_of_lt (K := K) (by decide : (Int.ofNat (50701 * 2) : Int) < Int.ofNat 1000000)
+        have hsub := sub_pos.mpr hp
+        exact sub_pos.mp (by simp only [OrderedField.sub_eq_add_neg, neg_neg, OrderedField.add_comm] at hsub ⊢; exact hsub)
+      exact lt_of_lt_of_le h1 hqL
+    have hba1 : 1 < b + a := by have h := add_lt_add_of_le_of_lt hb1 ha; rw [add_zero] at h; exact h
+    have hfac_pos : 0 < (1 - q) * (b + a) + twoK K * q := by
+      have h1 := mul_lt_mul_of_pos_left hba1 h1mq_pos; rw [mul_one] at h1
+      have h2 : 0 < (1 - q) + twoK K * q := by
+        have heq : (1 - q) + twoK K * q = 1 + q := by
+          unfold twoK; simp only [OrderedField.sub_eq_add_neg, right_distrib, OrderedField.one_mul]
+          have hc : -q + q = 0 := neg_add_cancel _
+          have hre : 1 + -q + (q + q) = 1 + q + (-q + q) := by ac_rfl
+          rw [hre, hc, add_zero]
+        rw [heq]
+        have h3 : -(1 : K) < q := lt_trans (by
+          have hp : (1 / twoK K : K) < 1 := by
+            have h1' : (1 : K) = twoK K / twoK K := by
+              apply mul_right_cancel (ne_of_gt twoK_pos); rw [div_mul_cancel _ (ne_of_gt twoK_pos), OrderedField.one_mul]
+            conv => rhs; rw [h1']
+            rw [div_lt_div_iff twoK_pos twoK_pos, OrderedField.one_mul]
+            have hlt12 : (1 : K) < twoK K := by
+              unfold twoK
+              have h := add_lt_add_of_le_of_lt (OrderedField.le_refl (1 : K)) OrderedField.zero_lt_one
+              rw [add_zero] at h; exact h
+            have hm := mul_lt_mul_of_pos_right hlt12 twoK_pos
+            rw [OrderedField.one_mul] at hm; exact hm
+          have hs := sub_pos.mpr hp
+          exact sub_pos.mp (by simp only [OrderedField.sub_eq_add_neg, neg_neg, OrderedField.add_comm] at hs ⊢; exact hs)) hq_ge
+        have h4 := sub_pos.mpr h3; rw [OrderedField.sub_eq_add_neg, neg_neg, OrderedField.add_comm] at h4; exact h4
+      exact lt_trans h2 (add_lt_add_of_lt_of_le h1 (OrderedField.le_refl _))
+    exact sub_pos.mp (by rw [hdiff]; exact OrderedField.mul_pos (sub_pos.mpr hab) hfac_pos)
+  -- At x_lo = 1000/700 = 10/7: (1-q)x^2 + 2qx - 2 = (x^2 - 2) - q*x*(x - 2) = 2/49 + q*(40/49) < 0 since q ≤ -507/10000 < -1/20!
+  have hxlo_lt0 : (1 - q) * ((ofInt K 1000 / ofInt K 700) * (ofInt K 1000 / ofInt K 700)) +
+      twoK K * q * (ofInt K 1000 / ofInt K 700) - twoK K < 0 := by
+    have hsplit : (1 - q) * ((ofInt K 1000 / ofInt K 700) * (ofInt K 1000 / ofInt K 700)) +
+        twoK K * q * (ofInt K 1000 / ofInt K 700) - twoK K =
+        ((ofInt K 1000 / ofInt K 700) * (ofInt K 1000 / ofInt K 700) - twoK K) +
+        q * ((ofInt K 1000 / ofInt K 700) * (twoK K - ofInt K 1000 / ofInt K 700)) := by
+      simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+                 OrderedField.one_mul, mul_neg, neg_mul]; ac_rfl
+    rw [hsplit]
+    have hfac_pos : (0 : K) < (ofInt K 1000 / ofInt K 700) * (twoK K - ofInt K 1000 / ofInt K 700) := by
+      apply OrderedField.mul_pos (div_pos (ofInt_pos (by decide)) h700)
+      apply sub_pos.mpr
+      have h2 : twoK K = ofInt K 1400 / ofInt K 700 := by
+        apply mul_right_cancel (ne_of_gt h700); rw [div_mul_cancel _ (ne_of_gt h700), ← ofNat_two_eq_twoK]
+        show ofInt K 2 * ofInt K 700 = ofInt K 1400; rw [← ofInt_mul]; rfl
+      rw [h2, div_lt_div_iff h700 h700, ← ofInt_mul, ← ofInt_mul]; exact ofInt_lt_of_lt (by decide)
+    have hle := OrderedField.add_le_add_left (mul_le_mul_of_nonneg_right hqR (le_of_lt hfac_pos))
+      ((ofInt K 1000 / ofInt K 700) * (ofInt K 1000 / ofInt K 700) - twoK K)
+    apply lt_of_le_of_lt hle
+    have hscale : (0 : K) < ofInt K 700 * ofInt K 700 * ofInt K 10000 :=
+      OrderedField.mul_pos (OrderedField.mul_pos h700 h700) (ofInt_pos (by decide))
+    have hneg : 0 < -((((ofInt K 1000 / ofInt K 700) * (ofInt K 1000 / ofInt K 700) - twoK K) +
+        -(ofNat K 507 / ofNat K 10000) *
+          ((ofInt K 1000 / ofInt K 700) * (twoK K - ofInt K 1000 / ofInt K 700))) *
+        (ofInt K 700 * ofInt K 700 * ofInt K 10000)) := by
+      rw [right_distrib, right_distrib_sub]
+      have t1 : (ofInt K 1000 / ofInt K 700) * (ofInt K 1000 / ofInt K 700) *
+          (ofInt K 700 * ofInt K 700 * ofInt K 10000) = ofInt K (1000 * 1000 * 10000) := by
+        have ha : (ofInt K 1000 / ofInt K 700) * (ofInt K 1000 / ofInt K 700) *
+            (ofInt K 700 * ofInt K 700 * ofInt K 10000) =
+            ((ofInt K 1000 / ofInt K 700) * ofInt K 700) * ((ofInt K 1000 / ofInt K 700) * ofInt K 700) *
+            ofInt K 10000 := by ac_rfl
+        rw [ha, div_mul_cancel _ (ne_of_gt h700), ← ofInt_mul, ← ofInt_mul]
+      have t2 : twoK K * (ofInt K 700 * ofInt K 700 * ofInt K 10000) = ofInt K (2 * (700 * 700 * 10000)) := by
+        rw [← ofNat_two_eq_twoK]
+        show ofInt K 2 * (ofInt K 700 * ofInt K 700 * ofInt K 10000) = _
+        rw [← ofInt_mul, ← ofInt_mul, ← ofInt_mul]
+      have t3 : -(ofNat K 507 / ofNat K 10000) *
+          ((ofInt K 1000 / ofInt K 700) * (twoK K - ofInt K 1000 / ofInt K 700)) *
+          (ofInt K 700 * ofInt K 700 * ofInt K 10000) = ofInt K ((-507) * (1000 * (2 * 700 - 1000))) := by
+        have ha : -(ofNat K 507 / ofNat K 10000) *
+            ((ofInt K 1000 / ofInt K 700) * (twoK K - ofInt K 1000 / ofInt K 700)) *
+            (ofInt K 700 * ofInt K 700 * ofInt K 10000) =
+            (-(ofNat K 507 / ofNat K 10000) * ofNat K 10000) *
+            (((ofInt K 1000 / ofInt K 700) * ofInt K 700) *
+             ((twoK K - ofInt K 1000 / ofInt K 700) * ofInt K 700)) := by
+          show _ = (-(ofNat K 507 / ofNat K 10000) * ofInt K 10000) * _; ac_rfl
+        rw [ha, neg_mul, div_mul_cancel _ (ne_of_gt h10k), div_mul_cancel _ (ne_of_gt h700),
+            right_distrib_sub, div_mul_cancel _ (ne_of_gt h700), ← ofNat_two_eq_twoK]
+        show -(ofInt K 507) * (ofInt K 1000 * (ofInt K 2 * ofInt K 700 - ofInt K 1000)) = _
+        rw [← ofInt_neg, ← ofInt_mul, ← ofInt_sub, ← ofInt_mul, ← ofInt_mul]
+      rw [t1, t2, t3, ← ofInt_sub, ← ofInt_add, ← ofInt_neg]
+      exact ofInt_pos (by decide)
+    rw [← neg_mul] at hneg
+    have hp := pos_of_mul_pos_left hscale (by rw [OrderedField.mul_comm]; exact hneg)
+    exact sub_pos.mp (by rw [zero_sub]; exact hp)
+  -- At x_hi = 1001/700: (1-q)x^2 + 2qx - 2 > 0 since q ≥ -50701/1000000 > q(1001/700)!
+  have hxhi_gt0 : 0 < (1 - q) * ((ofInt K 1001 / ofInt K 700) * (ofInt K 1001 / ofInt K 700)) +
+      twoK K * q * (ofInt K 1001 / ofInt K 700) - twoK K := by
+    have hsplit : (1 - q) * ((ofInt K 1001 / ofInt K 700) * (ofInt K 1001 / ofInt K 700)) +
+        twoK K * q * (ofInt K 1001 / ofInt K 700) - twoK K =
+        ((ofInt K 1001 / ofInt K 700) * (ofInt K 1001 / ofInt K 700) - twoK K) +
+        q * ((ofInt K 1001 / ofInt K 700) * (twoK K - ofInt K 1001 / ofInt K 700)) := by
+      simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+                 OrderedField.one_mul, mul_neg, neg_mul]; ac_rfl
+    rw [hsplit]
+    have hfac_pos : (0 : K) < (ofInt K 1001 / ofInt K 700) * (twoK K - ofInt K 1001 / ofInt K 700) := by
+      apply OrderedField.mul_pos (div_pos (ofInt_pos (by decide)) h700)
+      apply sub_pos.mpr
+      have h2 : twoK K = ofInt K 1400 / ofInt K 700 := by
+        apply mul_right_cancel (ne_of_gt h700); rw [div_mul_cancel _ (ne_of_gt h700), ← ofNat_two_eq_twoK]
+        show ofInt K 2 * ofInt K 700 = ofInt K 1400; rw [← ofInt_mul]; rfl
+      rw [h2, div_lt_div_iff h700 h700, ← ofInt_mul, ← ofInt_mul]; exact ofInt_lt_of_lt (by decide)
+    have hge := OrderedField.add_le_add_left (mul_le_mul_of_nonneg_right hqL (le_of_lt hfac_pos))
+      ((ofInt K 1001 / ofInt K 700) * (ofInt K 1001 / ofInt K 700) - twoK K)
+    apply lt_of_lt_of_le _ hge
+    have hscale : (0 : K) < ofInt K 700 * ofInt K 700 * ofInt K 1000000 :=
+      OrderedField.mul_pos (OrderedField.mul_pos h700 h700) (ofInt_pos (by decide))
+    apply pos_of_mul_pos_left hscale
+    rw [OrderedField.mul_comm, right_distrib, right_distrib_sub]
+    have t1 : (ofInt K 1001 / ofInt K 700) * (ofInt K 1001 / ofInt K 700) *
+        (ofInt K 700 * ofInt K 700 * ofInt K 1000000) = ofInt K (1001 * 1001 * 1000000) := by
+      have ha : (ofInt K 1001 / ofInt K 700) * (ofInt K 1001 / ofInt K 700) *
+          (ofInt K 700 * ofInt K 700 * ofInt K 1000000) =
+          ((ofInt K 1001 / ofInt K 700) * ofInt K 700) * ((ofInt K 1001 / ofInt K 700) * ofInt K 700) *
+          ofInt K 1000000 := by ac_rfl
+      rw [ha, div_mul_cancel _ (ne_of_gt h700), ← ofInt_mul, ← ofInt_mul]
+    have t2 : twoK K * (ofInt K 700 * ofInt K 700 * ofInt K 1000000) = ofInt K (2 * (700 * 700 * 1000000)) := by
+      rw [← ofNat_two_eq_twoK]
+      show ofInt K 2 * (ofInt K 700 * ofInt K 700 * ofInt K 1000000) = _
+      rw [← ofInt_mul, ← ofInt_mul, ← ofInt_mul]
+    have t3 : -(ofNat K 50701 / ofNat K 1000000) *
+        ((ofInt K 1001 / ofInt K 700) * (twoK K - ofInt K 1001 / ofInt K 700)) *
+        (ofInt K 700 * ofInt K 700 * ofInt K 1000000) = ofInt K ((-50701) * (1001 * (2 * 700 - 1001))) := by
+      have ha : -(ofNat K 50701 / ofNat K 1000000) *
+          ((ofInt K 1001 / ofInt K 700) * (twoK K - ofInt K 1001 / ofInt K 700)) *
+          (ofInt K 700 * ofInt K 700 * ofInt K 1000000) =
+          (-(ofNat K 50701 / ofNat K 1000000) * ofNat K 1000000) *
+          (((ofInt K 1001 / ofInt K 700) * ofInt K 700) *
+           ((twoK K - ofInt K 1001 / ofInt K 700) * ofInt K 700)) := by
+        show _ = (-(ofNat K 50701 / ofNat K 1000000) * ofInt K 1000000) * _; ac_rfl
+      rw [ha, neg_mul, div_mul_cancel _ (ne_of_gt h1m), div_mul_cancel _ (ne_of_gt h700),
+          right_distrib_sub, div_mul_cancel _ (ne_of_gt h700), ← ofNat_two_eq_twoK]
+      show -(ofInt K 50701) * (ofInt K 1001 * (ofInt K 2 * ofInt K 700 - ofInt K 1001)) = _
+      rw [← ofInt_neg, ← ofInt_mul, ← ofInt_sub, ← ofInt_mul, ← ofInt_mul]
+    rw [t1, t2, t3, ← ofInt_sub, ← ofInt_add]
+    exact ofInt_pos (by decide)
+  have hlo_ge1 : (1 : K) ≤ ofInt K 1000 / ofInt K 700 := by
+    have h1 : (1 : K) = ofInt K 700 / ofInt K 700 := by
+      apply mul_right_cancel (ne_of_gt h700); rw [div_mul_cancel _ (ne_of_gt h700), OrderedField.one_mul]
+    rw [h1, div_le_div_iff h700 h700, ← ofInt_mul, ← ofInt_mul]; exact ofInt_le_of_le (by decide)
+  have hhi_ge1 : (1 : K) ≤ ofInt K 1001 / ofInt K 700 := by
+    have h1 : (1 : K) = ofInt K 700 / ofInt K 700 := by
+      apply mul_right_cancel (ne_of_gt h700); rw [div_mul_cancel _ (ne_of_gt h700), OrderedField.one_mul]
+    rw [h1, div_le_div_iff h700 h700, ← ofInt_mul, ← ofInt_mul]; exact ofInt_le_of_le (by decide)
+  constructor
+  · rcases OrderedField.le_total (ofInt K 1000 / ofInt K 700) h1 with hle | hge
+    · exact hle
+    · exfalso
+      by_cases heq : h1 = ofInt K 1000 / ofInt K 700
+      · rw [heq] at hcurve; exact ne_of_lt hxlo_lt0 hcurve
+      · have hlt : h1 < ofInt K 1000 / ofInt K 700 :=
+          (OrderedField.lt_iff_le_not_le _ _).mpr ⟨hge, fun h2 => heq (OrderedField.le_antisymm hge h2)⟩
+        have hm := hf_mono h1 (ofInt K 1000 / ofInt K 700) hh1_pos hlt hlo_ge1
+        rw [hcurve] at hm; exact lt_irrefl 0 (lt_trans hm hxlo_lt0)
+  · rcases OrderedField.le_total h1 (ofInt K 1001 / ofInt K 700) with hle | hge
+    · exact hle
+    · exfalso
+      by_cases heq : h1 = ofInt K 1001 / ofInt K 700
+      · rw [heq] at hcurve; exact ne_of_gt hxhi_gt0 hcurve
+      · have hlt : ofInt K 1001 / ofInt K 700 < h1 :=
+          (OrderedField.lt_iff_le_not_le _ _).mpr ⟨hge, fun h2 => heq (OrderedField.le_antisymm h2 hge)⟩
+        have hm := hf_mono (ofInt K 1001 / ofInt K 700) h1
+          (div_pos (ofInt_pos (by decide)) h700) hlt (OrderedField.le_trans hhi_ge1 hge)
+        rw [hcurve] at hm; exact lt_irrefl 0 (lt_trans hxhi_gt0 hm)
+
+/-- **Uniqueness of the Phase-Transition Crossing Root over EVERY `[OrderedField K]` (ZERO IVT needed!)**:
+    At most ONE `h1 ∈ [10/7, 143/100]` satisfies `P_cross(h1) = 0`, and hence at most ONE
+    `q ∈ [q_L, q_R]` is a crossing root! -/
+theorem phase_transition_crossing_unique {K : Type u} [OrderedField K]
+    {h1 h1' : K}
+    (h1_lo : ofInt K 1000 / ofInt K 700 ≤ h1) (h1_hi : h1 ≤ ofInt K 1001 / ofInt K 700)
+    (h1'_lo : ofInt K 1000 / ofInt K 700 ≤ h1') (h1'_hi : h1' ≤ ofInt K 1001 / ofInt K 700)
+    (hz1 : evalIPoly K poly_P_cross h1 = 0) (hz2 : evalIPoly K poly_P_cross h1' = 0) :
+    h1 = h1' := by
+  rcases OrderedField.le_total h1 h1' with hle | hge
+  · by_cases heq : h1 = h1'
+    · exact heq
+    · exfalso
+      have hlt : h1 < h1' := (OrderedField.lt_iff_le_not_le _ _).mpr ⟨hle, fun h2 => heq (OrderedField.le_antisymm hle h2)⟩
+      have hm := phase_P_cross_strictMono h1_lo hlt h1'_hi
+      rw [hz1, hz2] at hm; exact lt_irrefl 0 hm
+  · by_cases heq : h1' = h1
+    · exact heq.symm
+    · exfalso
+      have hlt : h1' < h1 := (OrderedField.lt_iff_le_not_le _ _).mpr ⟨hge, fun h2 => heq (OrderedField.le_antisymm hge h2)⟩
+      have hm := phase_P_cross_strictMono h1'_lo hlt h1_hi
+      rw [hz1, hz2] at hm; exact lt_irrefl 0 hm
+
+/-- **Exact Existence & Uniqueness (`∃!`) of the Phase-Transition Crossing Root `q_crit^(2) ∈ (-0.050701, -0.050700)`**:
+    Under the explicit pure-kernel `IVTProperty K` hypothesis (zero custom Lean `axiom` keywords!),
+    proves there exists a UNIQUE crossing point `q_crit^(2) ∈ [q_L, q_R]` (strictly in `(q_L, q_R)`)
+    whose genus-0 branch point `h1` satisfies `P_cross(h1) = 0`, together with certified Bernstein
+    positivity `P_cross'(h1) > 0` and strict monotonicity across the entire interval `[10/7, 143/100]`. -/
+theorem phase_transition_crossing_exists_unique {K : Type u} [OrderedField K]
+    (hivt : IVTProperty K) :
+    let qL : K := -(ofNat K 50701 / ofNat K 1000000)
+    let qR : K := -(ofNat K 507 / ofNat K 10000)
+    ∃ q_crit : K,
+      (qL < q_crit ∧ q_crit < qR) ∧
+      (∃ h1 : K, 0 < h1 ∧
+        (1 - q_crit) * (h1 * h1) + twoK K * q_crit * h1 - twoK K = 0 ∧
+        evalIPoly K poly_P_cross h1 = 0 ∧
+        0 < evalIPoly K poly_dP_cross h1) ∧
+      (∀ q' : K, qL ≤ q' → q' ≤ qR →
+        (∃ h1' : K, 0 < h1' ∧
+          (1 - q') * (h1' * h1') + twoK K * q' * h1' - twoK K = 0 ∧
+          evalIPoly K poly_P_cross h1' = 0) →
+        q' = q_crit) := by
+  intro qL qR
+  obtain ⟨⟨h_in1, h_in2, h_in3⟩, ⟨hqL_lt, _, hqR_gt⟩, ⟨hP_lo, hP_hi⟩⟩ := phase_P_cross_inner_endpoints (K := K)
+  obtain ⟨r, hr_lo, hr_hi, hr_zero⟩ := hivt.poly_ivt poly_P_cross
+    (ofInt K 14287685 / ofInt K 10000000) (ofInt K 14287686 / ofInt K 10000000)
+    (le_of_lt h_in2) hP_lo hP_hi
+  have hr_m_lo : ofInt K 1000 / ofInt K 700 ≤ r := OrderedField.le_trans h_in1 (le_of_lt hr_lo)
+  have hr_m_hi : r ≤ ofInt K 1001 / ofInt K 700 := OrderedField.le_trans (le_of_lt hr_hi) h_in3
+  have h10m : (0 : K) < ofInt K 10000000 := ofInt_pos (by decide)
+  have hlo_gt1 : (1 : K) < ofInt K 14287685 / ofInt K 10000000 := by
+    have h1 : (1 : K) = ofInt K 10000000 / ofInt K 10000000 := by
+      apply mul_right_cancel (ne_of_gt h10m); rw [div_mul_cancel _ (ne_of_gt h10m), OrderedField.one_mul]
+    rw [h1, div_lt_div_iff h10m h10m, ← ofInt_mul, ← ofInt_mul]; exact ofInt_lt_of_lt (by decide)
+  have hhi_lt2 : ofInt K 14287686 / ofInt K 10000000 < twoK K := by
+    have h2 : twoK K = ofInt K 20000000 / ofInt K 10000000 := by
+      apply mul_right_cancel (ne_of_gt h10m); rw [div_mul_cancel _ (ne_of_gt h10m), ← ofNat_two_eq_twoK]
+      show ofInt K 2 * ofInt K 10000000 = ofInt K 20000000; rw [← ofInt_mul]; rfl
+    rw [h2, div_lt_div_iff h10m h10m, ← ofInt_mul, ← ofInt_mul]; exact ofInt_lt_of_lt (by decide)
+  have hr_gt1 : 1 < r := lt_trans hlo_gt1 hr_lo
+  have hr_pos : 0 < r := lt_trans OrderedField.zero_lt_one hr_gt1
+  have hr_lt2 : r < twoK K := lt_trans hr_hi hhi_lt2
+  have hqr_gt_qL : qL < genus0Q r := lt_trans hqL_lt (genus0Q_strictAnti hr_gt1 hr_hi hhi_lt2)
+  have hqr_lt_qR : genus0Q r < qR := lt_trans (genus0Q_strictAnti hlo_gt1 hr_lo hr_lt2) hqR_gt
+  have hr_ne2 : r - twoK K ≠ 0 := by
+    intro h; have h2 := congrArg (fun t => -t) h
+    simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, neg_zero] at h2
+    rw [OrderedField.add_comm, ← OrderedField.sub_eq_add_neg] at h2
+    exact ne_of_gt (sub_pos.mpr hr_lt2) h2
+  have hcurve_r : (1 - genus0Q r) * (r * r) + twoK K * genus0Q r * r - twoK K = 0 :=
+    (genus0Q_eq_iff (ne_of_gt hr_pos) hr_ne2).mp rfl
+  refine ⟨genus0Q r, ⟨hqr_gt_qL, hqr_lt_qR⟩,
+    ⟨r, hr_pos, hcurve_r, hr_zero, phase_dP_cross_pos hr_m_lo hr_m_hi⟩, ?_⟩
+  intro q' hq'_lo hq'_hi ⟨h1', hh1'_pos, hcurve', hzero'⟩
+  obtain ⟨hm_lo, hm_hi⟩ := genus0_h1_in_mono_interval hq'_lo hq'_hi hh1'_pos hcurve'
+  have hh1'_eq : h1' = r := phase_transition_crossing_unique hm_lo hm_hi hr_m_lo hr_m_hi hzero' hr_zero
+  subst hh1'_eq
+  exact ((genus0Q_eq_iff (ne_of_gt hr_pos) hr_ne2).mpr hcurve').symm
 
 end ExactLimitsAndSeparation
 

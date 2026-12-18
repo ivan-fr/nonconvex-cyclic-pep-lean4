@@ -1,4 +1,4 @@
-# NonconvexCyclicPEP (`v1.1.0`)
+# NonconvexCyclicPEP (`v1.2.0`)
 
 **Pure-Kernel Lean 4.37.0 Formalization & Four-Chain Zero-Float Verification of Periodic Cyclic Stepsizes, Hypoconvex Phase Transitions, and Zero-Gap Heavy-Ball Dominance on $(\mu, L)$-Smooth Nonconvex Functions**
 
@@ -8,19 +8,19 @@
 
 ---
 
-## Machine-Checked Pure-Kernel Theorems (Lean 4.37.0, 273 Audited Theorems)
+## Machine-Checked Pure-Kernel Theorems (Lean 4.37.0, 965 Declarations / 347 Audited Theorems)
 
-All results below are proved end-to-end inside pure-kernel Lean 4.37.0 (zero Mathlib, axioms strictly in `{propext, Classical.choice, Quot.sound}`), connecting explicit algorithm parameters to concrete trajectory bounds on $\mathcal{F}_{q, 1}$:
+All results below are proved end-to-end inside pure-kernel Lean 4.37.0 (zero Mathlib, axioms strictly in `{propext, Classical.choice, Quot.sound}`), with **strictly bounded finite-horizon hypotheses (`∀ k ≤ N`)** (0 unbounded `hgmin` quantifiers anywhere in `lean/`) and explicit **`finMin` trajectory guarantees** connecting explicit algorithm parameters to concrete bounds on $\min_{0 \le k \le N} \|\nabla f(x_k)\|^2$:
 
 1. **Exact Finite-Horizon GD Upper-Envelope Comparison (`SmoothClass.lean`, `Main.lean`):**
    - Formalizes the exact finite-horizon counterexample $f(x) = x^2/2$ ($q = -1$, $h = 19/10$, $N = 1$, $x_0 = 1$) giving $100/81 < 1 + c_{\mathrm{GD}}(-1, 19/10) = 13705/10000$, plus the $h \ge 2$ failure to decrease on $f(x) = x^2/2$.
    - Aligns with Rotaru–Glineur–Patrinos (2026, Thm 2.4 & Prop 2.15): $1 + N c_{\mathrm{GD}}(q, h)$ is an exact **upper envelope** on the worst-case constant-GD denominator $D_N^{\mathrm{GD}}(q, h)$ for $0 < h < 2$ (tight for $0 < h \le 1$, strictly larger on $1 < h < 2$). Therefore, beating $1 + N c_{\mathrm{GD}}(q, h)$ strictly beats $D_N^{\mathrm{GD}}(q, h)$ at finite $N$.
 
-2. **Exact Genus-0 Period-2 Curve, Cubic Separation & Phase-Transition Enclosure (`Genus0Period2.lean`):**
+2. **Exact Genus-0 Period-2 Curve, Cubic Separation & Phase-Transition Crossing ($\exists!$) (`Genus0Period2.lean`, `Main.lean`):**
    - For period-2 cyclic GD ($T=2$) on $\mathcal{F}_{q, 1}$ ($q = \mu/L \le 0$), the $3 \times 3$ periodic Lyapunov Gram matrix collapses identically to rank $0$ ($S = \mathrm{diag}(0, S_{11}, 0) \equiv 0$) on the genus-0 rational curve $(1-q)h_1^2 + 2qh_1 - 2 = 0$.
    - Smooth-convex limit: $c_1^{(2),\star}(0) = 2 + 2\sqrt{2} > 48284/10000 > 4$ (`+20.71%`).
    - Exact cubic number-field separation at $q = -1/20$ ($h_1^\star = 10/7$): unique roots of `27 t^3 + 333 t^2 - 3960 t + 6736 = 0` and `19 u^3 + 301 u^2 - 1520 u + 1600 = 0` strictly separated across `27825/10000`.
-   - Certified rational enclosure of the genus-0 crossing: $q_{\mathrm{crit}}^{(2)} \in (-0.050701, -0.050700)$ (`q_crit_period2_left_bound`, `q_crit_period2_right_bound`, `main_period2_phase_transition_enclosure`).
+   - Complete algebraic phase-transition crossing bridge: $3\times 3$ Bézout resultant between minimal cubics $F_{P2}(h_1, c)$ and $F_{\mathrm{GD}}(q(h_1), c)$ factors cleanly into the irreducible degree-41 crossing polynomial $P_{\mathrm{cross}}(h_1)$, whose derivative $P'_{\mathrm{cross}}(h_1) > 0$ on $[10/7, 143/100]$ is certified by a single rational Bernstein leaf; exact shifted-polynomial strict monotonicity proves uniqueness over every ordered field, and an explicit `IVTProperty` structure hypothesis (zero custom axioms) yields $\exists!\, q_{\mathrm{crit}}^{(2)} \in (-0.050701, -0.050700)$ (`phase_transition_crossing_exists_unique`, `main_period2_phase_transition_crossing_exists_unique`), independently verified across all 4 chains via `data/phase_transition_certificate.json`.
 
 3. **Continuum Theorem I — End-to-End Period-2 Cyclic GD Trajectory Dominance on ALL $q \in [-0.050176, 0)$ (`ContinuumPeriod2GD.lean`, `Main.lean`):**
    - All **13/13** exact univariate polynomials are **kernel-reconstructed directly** from $(h_0(s), h_1(s), t_0(s))$ and certified via exact rational Bernstein bases + order-2 Regime-1 blow-up on $(0, 7/4000] \cup [7/4000, 28/125]$, proving concrete trajectory stationarity bounds with strict slope dominance over every admissible constant-stepsize GD $h \in (0, 2/(1+q))$ for all $q \in [-0.050176, 0)$ (leaving a disclosed $5.25 \times 10^{-4}$ micro-gap to $q_{\mathrm{crit}}^{(2)}$).
@@ -48,21 +48,21 @@ Clearly separated from the machine-checked theorems above, primal-SDP searches a
 
 | Chain | Implementation | Scope Verified | Command |
 | :--- | :--- | :--- | :--- |
-| **1. Lean 4.37.0** | `lean/NonconvexCyclicPEP/` (11 files, 877 theorems/lemmas, 0 Mathlib) | End-to-end trajectory theorems, 97-poly kernel reconstruction, Genus-0 enclosure, cubic sep, 22/22 discrete certs ($N_0^{\mathrm{al}}$ & $N_0^{\mathrm{all}}$), 273 `#print axioms` strictly in `{propext, Classical.choice, Quot.sound}` | `cd lean && lake build && lake env lean NonconvexCyclicPEP/Audit.lean` |
-| **2. Strict ISO C99** | `c99/verify_cyclic_pep.c` (`-std=c99 -O2 -Wall -Wextra -Werror -fsanitize=undefined`, 0 floats) | Base-$2^{30}$ BigInt/BigRat: 22/22 discrete certs ($LDL^\top$, $N_0^{\mathrm{al}}$, $N_0^{\mathrm{all}}$), full $\mathbb{Q}[s]/\mathbb{Q}[u]$ reconstruction of 97/97 continuum polys (100 Bernstein leaves), cubic sep | `cc -std=c99 -O2 -Wall -Wextra -Werror -fsanitize=undefined c99/verify_cyclic_pep.c -o /tmp/verify_cyclic_pep && /tmp/verify_cyclic_pep data` |
-| **3. Julia Base** | `julia/verify_cyclic_pep.jl` (stdlib `Rational{BigInt}`, 0 packages, 0 floats) | 22/22 discrete certs ($N_0^{\mathrm{al}}$, $N_0^{\mathrm{all}}$), full $\mathbb{Q}[s]/\mathbb{Q}[u]$ reconstruction of 97/97 continuum polys, cubic sep, Lean sync | `julia --startup-file=no julia/verify_cyclic_pep.jl data` |
-| **4. Python AST Zero-Float** | `python/verify_cyclic_pep.py` & `test_negative_verifiers.py` (0 floats, 0 `/`, 0 `float()`) | Self-AST audit, `data/SHA256SUMS.txt` 23-file bijection, 22/22 discrete, 97/97 reconstructed continuum polys, exact Lean coeff sync (`--check-lean`), `--check-paper`, + **49/49 negative tamper suite** (incl. recomputed-SHA256 $\alpha = -100$ across all 3 chains + Lean coeff tamper) | `python3 python/verify_cyclic_pep.py --check-lean --check-paper && python3 python/test_negative_verifiers.py --chains python,c99,julia --c99-bin /tmp/verify_cyclic_pep` |
+| **1. Lean 4.37.0** | `lean/NonconvexCyclicPEP/` (11 files, 965 theorems/lemmas, 0 Mathlib) | Strictly finite-horizon `finMin` trajectory theorems, 97-poly kernel reconstruction, degree-41 Bézout crossing + Bernstein $P'_{\mathrm{cross}} > 0$ + `IVTProperty` $\exists!$, cubic sep, 22/22 discrete certs ($N_0^{\mathrm{al}}$ & $N_0^{\mathrm{all}}$), 347 `#print axioms` strictly in `{propext, Classical.choice, Quot.sound}` | `cd lean && lake build && lake env lean NonconvexCyclicPEP/Audit.lean` |
+| **2. Strict ISO C99** | `c99/verify_cyclic_pep.c` (`-std=c99 -O2 -Wall -Wextra -Werror -fsanitize=undefined`, 0 floats) | Base-$2^{30}$ BigInt/BigRat: 22/22 discrete certs ($LDL^\top$, $N_0^{\mathrm{al}}$, $N_0^{\mathrm{all}}$), full $\mathbb{Q}[s]/\mathbb{Q}[u]$ reconstruction of 97/97 continuum polys (100 Bernstein leaves), degree-41 phase-transition crossing cert (Bézout + 1-leaf Bernstein $P'_{\mathrm{cross}} > 0$ + $Q_{\mathrm{shift}}$), cubic sep | `cc -std=c99 -O2 -Wall -Wextra -Werror -fsanitize=undefined c99/verify_cyclic_pep.c -o /tmp/verify_cyclic_pep && /tmp/verify_cyclic_pep data` |
+| **3. Julia Base** | `julia/verify_cyclic_pep.jl` (stdlib `Rational{BigInt}`, 0 packages, 0 floats) | 22/22 discrete certs ($N_0^{\mathrm{al}}$, $N_0^{\mathrm{all}}$), full $\mathbb{Q}[s]/\mathbb{Q}[u]$ reconstruction of 97/97 continuum polys, degree-41 phase-transition crossing cert, cubic sep, Lean sync | `julia --startup-file=no julia/verify_cyclic_pep.jl data` |
+| **4. Python AST Zero-Float** | `python/verify_cyclic_pep.py` & `test_negative_verifiers.py` (0 floats, 0 `/`, 0 `float()`) | Self-AST audit, `data/SHA256SUMS.txt` 24-file bijection, 22/22 discrete, 97/97 reconstructed continuum polys, degree-41 phase-transition crossing cert, exact Lean coeff + zero-unbounded-`hgmin` sync (`--check-lean`), `--check-paper`, + **55/55 negative tamper suite** (incl. phase-transition polynomial & Bernstein tampers, recomputed-SHA256 $\alpha = -100$ across all 3 chains, + Lean coeff tamper) | `python3 python/verify_cyclic_pep.py --check-lean --check-paper && python3 python/test_negative_verifiers.py --chains python,c99,julia --c99-bin /tmp/verify_cyclic_pep` |
 
 ---
 
 ## Repository Layout
 
 ```text
-├── data/                     # 22 exact-rational discrete JSON certs + continuum_certificates.json + SHA256SUMS.txt
-├── lean/                     # Pure-kernel Lean 4.37.0 library (zero Mathlib, 11 modules, 877 theorems/lemmas)
-├── c99/                      # Strict ISO C99 zero-float arbitrary-precision verifier (with Q[s]/Q[u] reconstruction)
-├── julia/                    # Pure-stdlib Julia Rational{BigInt} verifier (with Q[s]/Q[u] reconstruction)
-├── python/                   # AST-audited zero-float Python verifier & 49/49 negative tamper suite
+├── data/                     # 22 discrete JSON certs + continuum_certificates.json + phase_transition_certificate.json + SHA256SUMS.txt
+├── lean/                     # Pure-kernel Lean 4.37.0 library (zero Mathlib, 11 modules, 965 theorems/lemmas, 347 audited)
+├── c99/                      # Strict ISO C99 zero-float arbitrary-precision verifier (continuum + phase-transition reconstruction)
+├── julia/                    # Pure-stdlib Julia Rational{BigInt} verifier (continuum + phase-transition reconstruction)
+├── python/                   # AST-audited zero-float Python verifier & 55/55 negative tamper suite
 ├── paper/                    # Publication-grade LaTeX manuscript, 3 vector PDF figures, and compiled PDF
 ├── .github/workflows/ci.yml  # 5-job GitHub Actions CI (Lean, C99, Julia, Python, LaTeX)
 ├── CITATION.cff

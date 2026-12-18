@@ -1,6 +1,6 @@
 #!/usr/bin/env julia
 #=
-Independent Zero-Float Exact-Rational Verifier (Chain 3) for NonconvexCyclicPEP v1.1.0.
+Independent Zero-Float Exact-Rational Verifier (Chain 3) for NonconvexCyclicPEP v1.2.0.
 
 Uses strictly Julia Base stdlib (`BigInt`, `Rational{BigInt}`), ZERO external packages,
 and ZERO floating-point arithmetic. Independently verifies:
@@ -10,7 +10,9 @@ and ZERO floating-point arithmetic. Independently verifies:
   2. All 97 continuum polynomials across Continuum Theorem I (13 polys on q in [-0.050176, 0))
      and Continuum Theorem II (84 polys across 4 abutting patches covering q in [-1, 0) with 0 gap),
      including algebraic identities, 100 exact Bernstein leaves, and both order-2 Regime-1 blow-ups.
-  3. Exact genus-0 period-2 curve & cubic number-field separation at q = -1/20.
+  3. Exact genus-0 period-2 curve, cubic number-field separation at q = -1/20, AND complete
+     algebraic phase-transition crossing certificate (3x3 Bezout resultant, degree-41 P_cross,
+     1-leaf Bernstein positivity of dP_cross, shifted Q_shift strict monotonicity, endpoint signs).
   4. Exact Lean 4 source constant synchronization (when run on full repository).
 =#
 
@@ -502,6 +504,31 @@ function poly_eval(p::Vector{Rational{BigInt}}, x::Rational{BigInt})
     return acc
 end
 
+function poly_deriv(p::Vector{Rational{BigInt}})
+    length(p) <= 1 && return [R0]
+    return poly_trim([Rational{BigInt}(k) * p[k + 1] for k in 1:(length(p) - 1)])
+end
+
+function poly_comp(p::Vector{Rational{BigInt}}, q_poly::Vector{Rational{BigInt}})
+    acc = [R0]
+    for i in length(p):-1:1
+        acc = poly_add(poly_mul(acc, q_poly), [p[i]])
+    end
+    return acc
+end
+
+function poly_bezout3(a, b)
+    a3, a2, a1, a0 = a
+    b3, b2, b1, b0 = b
+    m00 = poly_sub(poly_mul(a3, b2), poly_mul(a2, b3))
+    m01 = poly_sub(poly_mul(a3, b1), poly_mul(a1, b3))
+    m02 = poly_sub(poly_mul(a3, b0), poly_mul(a0, b3))
+    m11 = poly_add(poly_sub(poly_mul(a3, b0), poly_mul(a0, b3)), poly_sub(poly_mul(a2, b1), poly_mul(a1, b2)))
+    m12 = poly_sub(poly_mul(a2, b0), poly_mul(a0, b2))
+    m22 = poly_sub(poly_mul(a1, b0), poly_mul(a0, b1))
+    return poly_det3(m00, m01, m02, m11, m12, m22)
+end
+
 function bernstein_on_interval(coeffs::Vector{Rational{BigInt}}, lo::Rational{BigInt}, hi::Rational{BigInt})
     d = length(coeffs) - 1
     h = hi - lo
@@ -835,9 +862,109 @@ function verify_cubic_separation()
     ), "cubic_sep_q_m1_20")
 end
 
-function verify_lean_sync(repo_root::String, certs::Vector{Dict{String, Any}})
+const CANONICAL_F_P2 = Dict(
+    "c3" => [864, -3456, 5040, -2560, -1072, 1888, -832, 128],
+    "c2" => [1296, -5328, 9264, -8688, 4204, -76, -1308, 852, -243, 27],
+    "c1" => [1152, -4224, 7008, -6976, 4528, -1888, 456, -48],
+    "c0" => [256, -1280, 2688, -3072, 2064, -816, 176, -16],
+)
+
+const CANONICAL_F_GD_H1 = Dict(
+    "c3" => [16, 48, -8, -104, 0, 88, -16, -24, 8],
+    "c2" => [-16, -160, 256, -64, -28, 16, -56, 52, -13],
+    "c1" => [0, 128, -64, -192, 224, -160, 144, -80, 16],
+    "c0" => [0, 0, -256, 768, -832, 384, -64],
+)
+
+genus0_q(h1::Rational{BigInt}) = (h1 * h1 - R2) // (h1 * (h1 - R2))
+
+function verify_phase_transition(phase::Dict{String, Any})
+    q_L = parse_q(phase["q_L"])
+    q_R = parse_q(phase["q_R"])
+    @assert q_L == Rational{BigInt}(-50701, 1000000) && q_R == Rational{BigInt}(-507, 10000)
+    h_lo = parse_q(phase["h1_inner_lo"])
+    h_hi = parse_q(phase["h1_inner_hi"])
+    A = BigInt(phase["h1_mono_A"])
+    B = BigInt(phase["h1_mono_B"])
+    L = BigInt(phase["h1_mono_L"])
+    @assert A == 1000 && B == 1001 && L == 700
+    lo_m = Rational{BigInt}(A, L)
+    hi_m = Rational{BigInt}(B, L)
+    @assert lo_m < h_lo < h_hi < hi_m
+
+    q_m_lo = genus0_q(lo_m)
+    q_m_hi = genus0_q(hi_m)
+    q_i_lo = genus0_q(h_lo)
+    q_i_hi = genus0_q(h_hi)
+    @assert q_m_hi < q_L < q_i_hi < q_i_lo < q_R < q_m_lo
+
+    ep = phase["endpoint_evals"]
+    @assert parse_q(ep["q_at_h1_inner_lo"]) == q_i_lo && parse_q(ep["q_at_h1_inner_hi"]) == q_i_hi
+
+    fp2 = Vector{Vector{Rational{BigInt}}}()
+    fgd = Vector{Vector{Rational{BigInt}}}()
+    for k in ("c3", "c2", "c1", "c0")
+        p2_k = poly_trim([parse_q(c) for c in phase["F_p2_coeffs_in_c"][k]])
+        gd_k = poly_trim([parse_q(c) for c in phase["F_gd_h1_coeffs_in_c"][k]])
+        @assert p2_k == poly_trim([Rational{BigInt}(c) for c in CANONICAL_F_P2[k]]) "F_p2.$k mismatch"
+        @assert gd_k == poly_trim([Rational{BigInt}(c) for c in CANONICAL_F_GD_H1[k]]) "F_gd_h1.$k mismatch"
+        push!(fp2, p2_k)
+        push!(fgd, gd_k)
+    end
+
+    P_cross = poly_trim([parse_q(c) for c in phase["P_cross_coeffs"]])
+    dP_cross = poly_trim([parse_q(c) for c in phase["dP_cross_coeffs"]])
+    @assert length(P_cross) - 1 == 41 && length(dP_cross) - 1 == 40
+
+    # 1. Exact 3x3 Bezout resultant factorization
+    bez = poly_bezout3(fp2, fgd)
+    h_m1 = [-R1, R1]
+    h_m2 = [-R2, R1]
+    h2_m2 = [-R2, R0, R1]
+    fac = [Rational{BigInt}(-2048)]
+    for _ in 1:2; fac = poly_mul(fac, h_m1); end
+    for _ in 1:4; fac = poly_mul(fac, h_m2); end
+    fac = poly_mul(fac, h2_m2)
+    @assert bez == poly_mul(fac, P_cross) "Bezout 3x3 factorization mismatch"
+
+    # 2. Formal derivative
+    @assert dP_cross == poly_deriv(P_cross) "dP_cross != deriv(P_cross)"
+
+    # 3. Opposite endpoint signs
+    @assert poly_eval(P_cross, h_lo) < R0 && poly_eval(P_cross, h_hi) > R0 "P_cross sign change failed"
+    @assert Int(ep["P_cross_at_h1_inner_lo_sign"]) == -1 && Int(ep["P_cross_at_h1_inner_hi_sign"]) == 1
+
+    # 4. 1-leaf Bernstein positivity of dP_cross on [10/7, 143/100]
+    lf = phase["dP_bernstein_leaf"]
+    @assert BigInt(lf["A"]) == A && BigInt(lf["B"]) == B && BigInt(lf["L"]) == L
+    S_b = parse_q(lf["S"])
+    @assert S_b > R0
+    bs_rec = [parse_q(x) for x in lf["bs"]]
+    bern_calc = bernstein_on_interval(dP_cross, lo_m, hi_m)
+    @assert length(bs_rec) == length(bern_calc)
+    for j in 1:length(bern_calc)
+        @assert bs_rec[j] == S_b * bern_calc[j] "dP Bernstein coeff $j mismatch"
+        @assert bs_rec[j] > R0 "dP Bernstein coeff $j non-positive"
+    end
+
+    # 5. Shifted Q_shift strict monotonicity
+    S_mono = parse_q(phase["Q_shift_S"])
+    @assert S_mono > R0
+    Q_shift = poly_trim([parse_q(c) for c in phase["Q_shift_coeffs"]])
+    @assert poly_comp(Q_shift, [Rational{BigInt}(-A), Rational{BigInt}(L)]) == poly_scale(S_mono, P_cross) "Q_shift identity mismatch"
+    tail = R0
+    for k in 2:(length(Q_shift) - 1)
+        tail += Rational{BigInt}(k) * abs(Q_shift[k + 1])
+    end
+    @assert Q_shift[2] > tail "Q_shift strict monotonicity failed"
+
+    return length(P_cross) - 1, length(bs_rec)
+end
+
+function verify_lean_sync(repo_root::String, certs::Vector{Dict{String, Any}}, phase::Dict{String, Any})
     gd_src = read(joinpath(repo_root, "lean", "NonconvexCyclicPEP", "DiscreteGD.lean"), String)
     hb_src = read(joinpath(repo_root, "lean", "NonconvexCyclicPEP", "DiscreteHB.lean"), String)
+    g0_src = read(joinpath(repo_root, "lean", "NonconvexCyclicPEP", "Genus0Period2.lean"), String)
     for cert in certs
         name = String(cert["name"])
         src = startswith(String(cert["kind"]), "periodic_gd") ? gd_src : hb_src
@@ -849,6 +976,10 @@ function verify_lean_sync(repo_root::String, certs::Vector{Dict{String, Any}})
             @assert occursin("def N0 : Nat := $N0", src) "Lean N0 mismatch for $name"
         end
     end
+    p_str = join(phase["P_cross_coeffs"], ", ")
+    @assert occursin("def poly_P_cross : List Int := [$p_str]", g0_src) "Lean poly_P_cross mismatch"
+    dp_str = join(phase["dP_cross_coeffs"], ", ")
+    @assert occursin("def poly_dP_cross : List Int := [$dp_str]", g0_src) "Lean poly_dP_cross mismatch"
 end
 
 function main()
@@ -868,6 +999,12 @@ function main()
         println("OK single continuum: $n_p polys, $n_l leaves")
         flush(stdout)
         return
+    elseif length(ARGS) >= 2 && ARGS[1] == "--single-phase"
+        phase = parse_json_file(ARGS[2])
+        deg_p, n_bs = verify_phase_transition(phase)
+        println("OK single phase-transition: deg=$deg_p, $n_bs Bernstein > 0")
+        flush(stdout)
+        return
     end
 
     repo_root = abspath(joinpath(@__DIR__, ".."))
@@ -879,7 +1016,7 @@ function main()
     n_hb = 0
     n_direct = 0
     for f in files
-        f == "continuum_certificates.json" && continue
+        (f == "continuum_certificates.json" || f == "phase_transition_certificate.json") && continue
         cert = parse_json_file(joinpath(data_dir, f))
         push!(certs, cert)
         if startswith(String(cert["kind"]), "periodic_gd")
@@ -897,9 +1034,11 @@ function main()
     cont = parse_json_file(joinpath(data_dir, "continuum_certificates.json"))
     n_polys, n_leaves = verify_continuum_all(cont)
     verify_cubic_separation()
-    verify_lean_sync(repo_root, certs)
+    phase = parse_json_file(joinpath(data_dir, "phase_transition_certificate.json"))
+    deg_p, n_bs = verify_phase_transition(phase)
+    verify_lean_sync(repo_root, certs, phase)
 
-    println("PASS [Julia Rational{BigInt} Chain 3]: Discrete ($n_gd GD + $n_hb HB = 22/22, $n_direct/14 direct-init) | Continuum ($n_polys/97 polys, $n_leaves/100 Bernstein leaves, 0-gap) | Cubic sep OK | Lean sync OK")
+    println("PASS [Julia Rational{BigInt} Chain 3]: Discrete ($n_gd GD + $n_hb HB = 22/22, $n_direct/14 direct-init) | Continuum ($n_polys/97 polys, $n_leaves/100 Bernstein leaves, 0-gap) | Phase-transition (deg $deg_p, $n_bs Bernstein > 0) | Cubic sep OK | Lean sync OK")
     flush(stdout)
 end
 
