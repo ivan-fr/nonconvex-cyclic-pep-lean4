@@ -1,0 +1,40 @@
+# Lean / Lake build outputs
+lean/.lake/
+.lake/
+
+# Compiled binaries & object files
+c99/verify_cyclic_pep
+*.o
+*.out
+*.so
+*.dylib
+*.exe
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# LaTeX build intermediates
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+paper/*.toc
+paper/*.bbl
+paper/*.blg
+
+# OS / editor artifacts
+.DS_Store
+*.swp
+*.swo
+
+# Private local discovery / search artifacts (never commit)
+rust/
+engine/
+private/
+search/
+scratch/
+*.local.*

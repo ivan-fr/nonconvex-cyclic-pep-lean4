@@ -1,0 +1,135 @@
+name: Four-Chain Zero-Float Verification & LaTeX Build (v1.0.0)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  lean:
+    name: Pure-Kernel Lean 4.37.0 (Zero Mathlib) & 161-Theorem Axiom Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan and Lean 4.37.0
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build NonconvexCyclicPEP library (zero Mathlib, zero warnings)
+        working-directory: lean
+        run: lake build
+      - name: Strict multi-line axiom whitelist & nested-comment forbidden-token audit
+        working-directory: lean
+        run: |
+          lake env lean NonconvexCyclicPEP/Audit.lean | tee /tmp/axioms.out
+          python3 - <<'PY'
+          import pathlib, re
+
+          out = pathlib.Path("/tmp/axioms.out").read_text(encoding="utf-8")
+          assert "warning:" not in out and "error:" not in out, f"Warnings/errors in Audit.lean:\n{out[:600]}"
+          entries = re.findall(
+              r"'([^']+)'\s+(?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)",
+              out,
+              flags=re.S,
+          )
+          assert len(entries) == 161, f"Expected 161 audited theorems, got {len(entries)}"
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for name, raw in entries:
+              axioms = {a.strip() for a in raw.split(",") if a.strip()}
+              extra = axioms - allowed
+              assert not extra, f"Forbidden axioms in {name}: {extra}"
+
+          def strip_comments(src: str) -> str:
+              res, i, n, depth = [], 0, len(src), 0
+              while i < n:
+                  if depth == 0 and src[i:i+2] == "--":
+                      while i < n and src[i] != "\n":
+                          i += 1
+                  elif src[i:i+2] == "/-":
+                      depth += 1
+                      i += 2
+                  elif depth > 0 and src[i:i+2] == "-/":
+                      depth -= 1
+                      i += 2
+                  elif depth == 0:
+                      res.append(src[i])
+                      i += 1
+                  else:
+                      i += 1
+              return "".join(res)
+
+          forbidden = [
+              "sorry", "admit", "axiom ", "native_decide", "bv_decide",
+              "unsafe", "implemented_by", "maxHeartbeats", "maxRecDepth",
+          ]
+          for p in sorted(pathlib.Path(".").rglob("*.lean")):
+              if ".lake" in p.parts:
+                  continue
+              code = strip_comments(p.read_text(encoding="utf-8"))
+              for tok in forbidden:
+                  assert tok not in code, f"Forbidden Lean token {tok!r} in {p}"
+          print(f"PASS [Lean 4.37.0 Audit]: {len(entries)}/161 theorems strictly in {sorted(allowed)}, 0 forbidden tokens.")
+          PY
+
+  c99:
+    name: Strict ISO C99 Zero-Float Verifier & 10/10 Negative Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile with strict ISO C99 flags (zero warnings, zero floats)
+        run: gcc -std=c99 -O2 -Wall -Wextra -Werror c99/verify_cyclic_pep.c -o /tmp/verify_cyclic_pep
+      - name: Verify all 22 discrete certs, 97 continuum polys, and cubic separation
+        run: /tmp/verify_cyclic_pep data
+      - name: Run 10/10 C99 negative tamper regression tests
+        run: python3 python/test_negative_verifiers.py --chains c99 --c99-bin /tmp/verify_cyclic_pep
+
+  julia:
+    name: Pure-Stdlib Julia Rational{BigInt} Verifier & 10/10 Negative Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.11"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify all 22 discrete certs, 97 continuum polys, cubic sep, and Lean sync
+        run: julia --startup-file=no julia/verify_cyclic_pep.jl data
+      - name: Run 10/10 Julia negative tamper regression tests
+        run: python3 python/test_negative_verifiers.py --chains julia
+
+  python:
+    name: AST-Audited Zero-Float Python Verifier, Sync & 10/10 Negative Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify AST zero-float, SHA256SUMS, 22 discrete, 97 continuum, Lean & Paper sync
+        run: python3 python/verify_cyclic_pep.py --check-lean --check-paper
+      - name: Run 10/10 Python negative tamper regression tests
+        run: python3 python/test_negative_verifiers.py --chains python
+
+  latex:
+    name: LaTeX Manuscript Build (pdflatex)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install TeX Live
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended lmodern
+      - name: Compile paper/Nonconvex_Cyclic_PEP_Lean4.tex (two passes)
+        working-directory: paper
+        run: |
+          pdflatex -interaction=nonstopmode -halt-on-error Nonconvex_Cyclic_PEP_Lean4.tex
+          pdflatex -interaction=nonstopmode -halt-on-error Nonconvex_Cyclic_PEP_Lean4.tex
+          test -s Nonconvex_Cyclic_PEP_Lean4.pdf

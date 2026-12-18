@@ -1,0 +1,6 @@
+name = "NonconvexCyclicPEP"
+version = "1.0.0"
+defaultTargets = ["NonconvexCyclicPEP"]
+
+[[lean_lib]]
+name = "NonconvexCyclicPEP"
