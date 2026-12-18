@@ -42,6 +42,19 @@ theorem S_psd {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E] (z : F
 theorem slope_beats_all_gd {K : Type u} [OrderedField K] :
     ∀ h : K, 0 < h → (1 + q.toField K) * h < twoK K → gdOptSlope (q.toField K) h < c1.toField K :=
   gdDomRat_sound check_beats_gd
+
+theorem trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
+    (hlb : DescentLB f g f_star)
+    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    (hgd : ∀ (m : Nat) (k : Fin steps.length),
+      x (m * steps.length + k.val + 1) =
+        x (m * steps.length + k.val) -
+          InnerSpace.smul (QRat.toField K (qVecGet steps k.val)) (g (x (m * steps.length + k.val))))
+    (hgmin : ∀ n : Nat, gmin ≤ nsq (g (x n))) (M_blk : Nat) :
+    (1 + twoK K * pVal.toField K + c1.toField K * ofNat K (M_blk * steps.length)) * gmin ≤
+      twoK K * ((f (x 0) - f_star) + pVal.toField K * nsq (g (x 0))) :=
+  periodicGD_trajectory_with_lb check_assembly check_psd hlb hinterp hgd hgmin M_blk
 end cyclic_gd_T2_q_m1_100
 
 namespace cyclic_gd_T2_q_m1_20
@@ -74,6 +87,19 @@ theorem S_psd {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E] (z : F
 theorem slope_beats_all_gd {K : Type u} [OrderedField K] :
     ∀ h : K, 0 < h → (1 + q.toField K) * h < twoK K → gdOptSlope (q.toField K) h < c1.toField K :=
   gdDomRat_sound check_beats_gd
+
+theorem trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
+    (hlb : DescentLB f g f_star)
+    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    (hgd : ∀ (m : Nat) (k : Fin steps.length),
+      x (m * steps.length + k.val + 1) =
+        x (m * steps.length + k.val) -
+          InnerSpace.smul (QRat.toField K (qVecGet steps k.val)) (g (x (m * steps.length + k.val))))
+    (hgmin : ∀ n : Nat, gmin ≤ nsq (g (x n))) (M_blk : Nat) :
+    (1 + twoK K * pVal.toField K + c1.toField K * ofNat K (M_blk * steps.length)) * gmin ≤
+      twoK K * ((f (x 0) - f_star) + pVal.toField K * nsq (g (x 0))) :=
+  periodicGD_trajectory_with_lb check_assembly check_psd hlb hinterp hgd hgmin M_blk
 end cyclic_gd_T2_q_m1_20
 
 namespace cyclic_gd_T2_q_m1_50
@@ -106,6 +132,19 @@ theorem S_psd {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E] (z : F
 theorem slope_beats_all_gd {K : Type u} [OrderedField K] :
     ∀ h : K, 0 < h → (1 + q.toField K) * h < twoK K → gdOptSlope (q.toField K) h < c1.toField K :=
   gdDomRat_sound check_beats_gd
+
+theorem trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
+    (hlb : DescentLB f g f_star)
+    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    (hgd : ∀ (m : Nat) (k : Fin steps.length),
+      x (m * steps.length + k.val + 1) =
+        x (m * steps.length + k.val) -
+          InnerSpace.smul (QRat.toField K (qVecGet steps k.val)) (g (x (m * steps.length + k.val))))
+    (hgmin : ∀ n : Nat, gmin ≤ nsq (g (x n))) (M_blk : Nat) :
+    (1 + twoK K * pVal.toField K + c1.toField K * ofNat K (M_blk * steps.length)) * gmin ≤
+      twoK K * ((f (x 0) - f_star) + pVal.toField K * nsq (g (x 0))) :=
+  periodicGD_trajectory_with_lb check_assembly check_psd hlb hinterp hgd hgmin M_blk
 end cyclic_gd_T2_q_m1_50
 
 namespace cyclic_gd_T3_q_m1_100
@@ -138,6 +177,19 @@ theorem S_psd {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E] (z : F
 theorem slope_beats_all_gd {K : Type u} [OrderedField K] :
     ∀ h : K, 0 < h → (1 + q.toField K) * h < twoK K → gdOptSlope (q.toField K) h < c1.toField K :=
   gdDomRat_sound check_beats_gd
+
+theorem trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
+    (hlb : DescentLB f g f_star)
+    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    (hgd : ∀ (m : Nat) (k : Fin steps.length),
+      x (m * steps.length + k.val + 1) =
+        x (m * steps.length + k.val) -
+          InnerSpace.smul (QRat.toField K (qVecGet steps k.val)) (g (x (m * steps.length + k.val))))
+    (hgmin : ∀ n : Nat, gmin ≤ nsq (g (x n))) (M_blk : Nat) :
+    (1 + twoK K * pVal.toField K + c1.toField K * ofNat K (M_blk * steps.length)) * gmin ≤
+      twoK K * ((f (x 0) - f_star) + pVal.toField K * nsq (g (x 0))) :=
+  periodicGD_trajectory_with_lb check_assembly check_psd hlb hinterp hgd hgmin M_blk
 end cyclic_gd_T3_q_m1_100
 
 namespace cyclic_gd_T3_q_m1_50
@@ -170,6 +222,19 @@ theorem S_psd {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E] (z : F
 theorem slope_beats_all_gd {K : Type u} [OrderedField K] :
     ∀ h : K, 0 < h → (1 + q.toField K) * h < twoK K → gdOptSlope (q.toField K) h < c1.toField K :=
   gdDomRat_sound check_beats_gd
+
+theorem trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
+    (hlb : DescentLB f g f_star)
+    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    (hgd : ∀ (m : Nat) (k : Fin steps.length),
+      x (m * steps.length + k.val + 1) =
+        x (m * steps.length + k.val) -
+          InnerSpace.smul (QRat.toField K (qVecGet steps k.val)) (g (x (m * steps.length + k.val))))
+    (hgmin : ∀ n : Nat, gmin ≤ nsq (g (x n))) (M_blk : Nat) :
+    (1 + twoK K * pVal.toField K + c1.toField K * ofNat K (M_blk * steps.length)) * gmin ≤
+      twoK K * ((f (x 0) - f_star) + pVal.toField K * nsq (g (x 0))) :=
+  periodicGD_trajectory_with_lb check_assembly check_psd hlb hinterp hgd hgmin M_blk
 end cyclic_gd_T3_q_m1_50
 
 namespace cyclic_gd_T4_q_m1_100
@@ -202,6 +267,19 @@ theorem S_psd {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E] (z : F
 theorem slope_beats_all_gd {K : Type u} [OrderedField K] :
     ∀ h : K, 0 < h → (1 + q.toField K) * h < twoK K → gdOptSlope (q.toField K) h < c1.toField K :=
   gdDomRat_sound check_beats_gd
+
+theorem trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
+    (hlb : DescentLB f g f_star)
+    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    (hgd : ∀ (m : Nat) (k : Fin steps.length),
+      x (m * steps.length + k.val + 1) =
+        x (m * steps.length + k.val) -
+          InnerSpace.smul (QRat.toField K (qVecGet steps k.val)) (g (x (m * steps.length + k.val))))
+    (hgmin : ∀ n : Nat, gmin ≤ nsq (g (x n))) (M_blk : Nat) :
+    (1 + twoK K * pVal.toField K + c1.toField K * ofNat K (M_blk * steps.length)) * gmin ≤
+      twoK K * ((f (x 0) - f_star) + pVal.toField K * nsq (g (x 0))) :=
+  periodicGD_trajectory_with_lb check_assembly check_psd hlb hinterp hgd hgmin M_blk
 end cyclic_gd_T4_q_m1_100
 
 end NonconvexCyclicPEP.DiscreteGD

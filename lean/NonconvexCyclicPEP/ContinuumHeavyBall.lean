@@ -24,6 +24,1132 @@ private theorem zero_div_one_eq_zero {K : Type u} [OrderedField K] :
   apply mul_right_cancel (ne_of_gt h1)
   rw [div_mul_cancel _ (ne_of_gt h1), zero_mul, ofInt_zero]
 
+/-! ## Generic Pure-Kernel 1-Step Heavy-Ball Symbolic Matrix Reconstruction & Trajectory Engine -/
+
+/-- Exact Lyapunov potential `Φ(k) = cf*(f(x_k) - f_star) + (1 - cf)*(f(x_{k+1}) - f_star) + u_k^T P u_k`
+    for a 1-step Heavy-Ball continuum certificate. -/
+def hb1ContPot {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    (cf P0 P1 P2 P3 P4 P5 : K) (f : E → K) (g : E → E) (x : Nat → E) (f_star : K) (k : Nat) : K :=
+  cf * (f (x k) - f_star) + (1 - cf) * (f (x (k + 1)) - f_star) +
+  quad3 P0 P1 P2 P3 P4 P5 (x (k + 1) - x k) (g (x k)) (g (x (k + 1)))
+
+/-- Exact closed-form symmetric entries of `2 * S_sc(q, α, β, P, λ, v)` for 1-step Heavy-Ball. -/
+def hb1S2_00 {K : Type u} [OrderedField K] (q b P0 l0 l1 l2 l3 l5 : K) : K :=
+  twoK K * (1 - q) * (1 - b * b) * P0 + q * (l0 + l1 + (b * b) * (l2 + l3) + ((b + 1) * (b + 1)) * l5)
+def hb1S2_01 {K : Type u} [OrderedField K] (q b P1 l0 l1 l5 : K) : K :=
+  twoK K * (1 - q) * P1 + q * l0 + l1 + (b + 1) * l5
+def hb1S2_02 {K : Type u} [OrderedField K] (q a b P0 P1 P2 l0 l1 l2 l3 l5 : K) : K :=
+  twoK K * (1 - q) * (a * b * P0 - b * P1 + P2) - l0 - q * l1 +
+  q * b * (1 - a) * l2 + b * (1 - q * a) * l3 - q * a * (b + 1) * l5
+def hb1S2_03 {K : Type u} [OrderedField K] (q b P2 l2 l3 l5 : K) : K :=
+  -(twoK K * (1 - q) * b * P2) - b * l2 - q * b * l3 - q * (b + 1) * l5
+def hb1S2_11 {K : Type u} [OrderedField K] (q P3 v0 l0 l1 l5 : K) : K :=
+  twoK K * (1 - q) * (P3 - v0) + l0 + l1 + l5
+def hb1S2_12 {K : Type u} [OrderedField K] (q a P4 l0 l1 l5 : K) : K :=
+  twoK K * (1 - q) * P4 - a * l5 - l0 - l1
+def hb1S2_13 {K : Type u} [OrderedField K] (l5 : K) : K := -l5
+def hb1S2_22 {K : Type u} [OrderedField K] (q a P0 P1 P3 P5 v1 l0 l1 l2 l3 l5 : K) : K :=
+  twoK K * (1 - q) * (-(a * a) * P0 + twoK K * a * P1 - P3 + P5 - v1) +
+  l0 + l1 + (q * (a * a) - twoK K * q * a + 1) * l2 +
+  (q * (a * a) - twoK K * a + 1) * l3 + q * (a * a) * l5
+def hb1S2_23 {K : Type u} [OrderedField K] (q a P2 P4 l2 l3 l5 : K) : K :=
+  twoK K * (1 - q) * (a * P2 - P4) + (a - 1) * l2 + (q * a - 1) * l3 + q * a * l5
+def hb1S2_33 {K : Type u} [OrderedField K] (q P5 v2 l2 l3 l5 : K) : K :=
+  twoK K * (1 - q) * (-P5 - v2) + l2 + l3 + l5
+
+/-- Pure-kernel 1-step Heavy-Ball trajectory drop + telescoping theorem for ANY `[OrderedField K]`
+    and `[InnerSpace K E]`! Connects `P ≻ 0` (`sylvester3_nonneg`), `2*S_sc ≻ 0` (`sylvester4_nonneg`),
+    exact `f`-balance, `SmoothHypoconvexInterp q`, and `DescentLB` directly to:
+      `(1 + c1 * ofNat K M) * gmin ≤ twoK K * Φ(0)`. -/
+theorem hb1_continuum_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {q a b cf P0 P1 P2 P3 P4 P5 l0 l1 l2 l3 l5 v0 v1 v2 c1 : K}
+    (hq1 : 0 < 1 - q)
+    (hcf0 : 0 ≤ cf) (hcf1 : cf ≤ 1)
+    (hl0 : 0 ≤ l0) (hl1 : 0 ≤ l1) (hl2 : 0 ≤ l2) (hl3 : 0 ≤ l3) (hl5 : 0 ≤ l5)
+    (hv0 : 0 ≤ v0) (hv1 : 0 ≤ v1) (hv2 : 0 ≤ v2)
+    (hc1_eq : c1 = twoK K * (v0 + v1 + v2))
+    (hfb0 : l0 - l1 - l5 = cf)
+    (hfb1 : l2 = 1 - l0 + l1 + l3 + twoK K * l5)
+    (hP1 : 0 < P0)
+    (hP2 : 0 < P0 * P3 - P1 * P1)
+    (hP3 : 0 < det3 P0 P1 P2 P3 P4 P5)
+    (hS1 : 0 < hb1S2_00 q b P0 l0 l1 l2 l3 l5)
+    (hS2 : 0 < hb1S2_00 q b P0 l0 l1 l2 l3 l5 * hb1S2_11 q P3 v0 l0 l1 l5 -
+               hb1S2_01 q b P1 l0 l1 l5 * hb1S2_01 q b P1 l0 l1 l5)
+    (hS3 : 0 < det3 (hb1S2_00 q b P0 l0 l1 l2 l3 l5) (hb1S2_01 q b P1 l0 l1 l5)
+                    (hb1S2_02 q a b P0 P1 P2 l0 l1 l2 l3 l5) (hb1S2_11 q P3 v0 l0 l1 l5)
+                    (hb1S2_12 q a P4 l0 l1 l5) (hb1S2_22 q a P0 P1 P3 P5 v1 l0 l1 l2 l3 l5))
+    (hS4 : 0 < det4 (hb1S2_00 q b P0 l0 l1 l2 l3 l5) (hb1S2_01 q b P1 l0 l1 l5)
+                    (hb1S2_02 q a b P0 P1 P2 l0 l1 l2 l3 l5) (hb1S2_03 q b P2 l2 l3 l5)
+                    (hb1S2_11 q P3 v0 l0 l1 l5) (hb1S2_12 q a P4 l0 l1 l5) (hb1S2_13 l5)
+                    (hb1S2_22 q a P0 P1 P3 P5 v1 l0 l1 l2 l3 l5) (hb1S2_23 q a P2 P4 l2 l3 l5)
+                    (hb1S2_33 q P5 v2 l2 l3 l5))
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
+    (hlb : DescentLB f g f_star)
+    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp q f g (x i) (x j))
+    (hhb : ∀ k : Nat, x (k + 2) - x (k + 1) =
+      InnerSpace.smul (-a) (g (x (k + 1))) + InnerSpace.smul b (x (k + 1) - x k))
+    (hgmin : ∀ k : Nat, gmin ≤ nsq (g (x k)))
+    (M : Nat) :
+    (1 + c1 * ofNat K M) * gmin ≤
+      twoK K * hb1ContPot cf P0 P1 P2 P3 P4 P5 f g x f_star 0 := by
+  let V := hb1ContPot cf P0 P1 P2 P3 P4 P5 f g x f_star
+  have h2q : 0 < twoK K * (1 - q) := OrderedField.mul_pos twoK_pos hq1
+  have h2q_ne : twoK K * (1 - q) ≠ 0 := ne_of_gt h2q
+  have hq1_ne : 1 - q ≠ 0 := ne_of_gt hq1
+  -- 1. V k ≥ (1/2) * gmin for all k (from P ≻ 0 via sylvester3_nonneg + DescentLB):
+  have hV_lb : ∀ k : Nat, (1 / twoK K) * gmin ≤ V k := by
+    intro k
+    unfold V hb1ContPot
+    have hPnn := sylvester3_nonneg hP1 hP2 (le_of_lt hP3) (x (k + 1) - x k) (g (x k)) (g (x (k + 1)))
+    have h1 := mul_le_mul_of_nonneg_left
+      (OrderedField.le_trans (mul_le_mul_of_nonneg_left (hgmin k) (div_nonneg (le_of_lt OrderedField.zero_lt_one) twoK_pos)) (hlb (x k))) hcf0
+    have h2 := mul_le_mul_of_nonneg_left
+      (OrderedField.le_trans (mul_le_mul_of_nonneg_left (hgmin (k + 1)) (div_nonneg (le_of_lt OrderedField.zero_lt_one) twoK_pos)) (hlb (x (k + 1)))) (sub_nonneg.mpr hcf1)
+    have h12 := add_le_add h1 h2
+    have hlhs : cf * ((1 / twoK K) * gmin) + (1 - cf) * ((1 / twoK K) * gmin) = (1 / twoK K) * gmin := by
+      rw [← right_distrib, OrderedField.sub_eq_add_neg]
+      have hc : cf + (1 + -cf) = 1 := by
+        have hre : cf + (1 + -cf) = 1 + (cf + -cf) := by ac_rfl
+        rw [hre, OrderedField.add_neg_cancel, add_zero]
+      rw [hc, OrderedField.one_mul]
+    rw [hlhs] at h12
+    have h3 := add_le_add h12 hPnn
+    rw [add_zero] at h3; exact h3
+  -- 2. Per-step drop: (v0 + v1 + v2) * gmin ≤ V k - V (k + 1) for every k:
+  have hstep : ∀ k : Nat, (v0 + v1 + v2) * gmin ≤ V k - V (k + 1) := by
+    intro k
+    let d0 : E := x (k + 1) - x k
+    let g0 : E := g (x k)
+    let g1 : E := g (x (k + 1))
+    let g2 : E := g (x (k + 2))
+    let d1 : E := x (k + 2) - x (k + 1)
+    have hd1_eq : d1 = InnerSpace.smul (-a) g1 + InnerSpace.smul b d0 := hhb k
+    -- 2*(1-q)*interpQuad helper for any pair (u_dx, u_dg, u_gj):
+    have h2q_iq : ∀ (xi xj gi gj : E),
+        twoK K * (1 - q) * interpQuad q xi xj gi gj =
+          -(twoK K * (1 - q)) * InnerSpace.ip gj (xi - xj) - nsq (gi - gj) -
+          q * nsq (xi - xj) + twoK K * q * InnerSpace.ip (gi - gj) (xi - xj) := by
+      intro xi xj gi gj; unfold interpQuad
+      have t1 : twoK K * (1 - q) * -(InnerSpace.ip gj (xi - xj)) = -(twoK K * (1 - q)) * InnerSpace.ip gj (xi - xj) := by
+        rw [mul_neg, neg_mul]
+      have t2 : twoK K * (1 - q) * (1 / (twoK K * (1 - q)) * nsq (gi - gj)) = nsq (gi - gj) := by
+        rw [← OrderedField.mul_assoc, mul_div_cancel 1 h2q_ne, OrderedField.one_mul]
+      have t3 : twoK K * (1 - q) * (q / (twoK K * (1 - q)) * nsq (xi - xj)) = q * nsq (xi - xj) := by
+        rw [← OrderedField.mul_assoc, mul_div_cancel q h2q_ne]
+      have t4 : twoK K * (1 - q) * (q / (1 - q) * InnerSpace.ip (gi - gj) (xi - xj)) =
+          twoK K * q * InnerSpace.ip (gi - gj) (xi - xj) := by
+        have ha : twoK K * (1 - q) * (q / (1 - q) * InnerSpace.ip (gi - gj) (xi - xj)) =
+            twoK K * ((1 - q) * (q / (1 - q))) * InnerSpace.ip (gi - gj) (xi - xj) := by ac_rfl
+        rw [ha, mul_div_cancel q hq1_ne]
+      rw [OrderedField.left_distrib, left_distrib_sub, left_distrib_sub, t1, t2, t3, t4]
+    -- Inner-product coordinates of dx for all 5 pairs:
+    have hip_x01 : ∀ w : E, InnerSpace.ip (x k - x (k + 1)) w = -(InnerSpace.ip d0 w) := by
+      intro w; simp only [d0, ip_sub_left, OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+    have hip_x12 : ∀ w : E, InnerSpace.ip (x (k + 1) - x (k + 2)) w =
+        a * InnerSpace.ip g1 w - b * InnerSpace.ip d0 w := by
+      intro w
+      have h1 : InnerSpace.ip (x (k + 1) - x (k + 2)) w = -(InnerSpace.ip d1 w) := by
+        simp only [d1, ip_sub_left, OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+      rw [h1, hd1_eq, InnerSpace.ip_add_left, InnerSpace.ip_smul_left, InnerSpace.ip_smul_left,
+          neg_mul, neg_add, neg_neg, OrderedField.sub_eq_add_neg]
+    have hip_x21 : ∀ w : E, InnerSpace.ip (x (k + 2) - x (k + 1)) w =
+        b * InnerSpace.ip d0 w - a * InnerSpace.ip g1 w := by
+      intro w; change InnerSpace.ip d1 w = _
+      rw [hd1_eq, InnerSpace.ip_add_left, InnerSpace.ip_smul_left, InnerSpace.ip_smul_left,
+          neg_mul, OrderedField.add_comm, ← OrderedField.sub_eq_add_neg]
+    have hip_x20 : ∀ w : E, InnerSpace.ip (x (k + 2) - x k) w =
+        (b + 1) * InnerSpace.ip d0 w - a * InnerSpace.ip g1 w := by
+      intro w
+      have htele : InnerSpace.ip (x (k + 2) - x k) w = InnerSpace.ip d1 w + InnerSpace.ip d0 w := by
+        simp only [d1, d0, ip_sub_left, OrderedField.sub_eq_add_neg]
+        have hc : -(InnerSpace.ip (x (k + 1)) w) + InnerSpace.ip (x (k + 1)) w = 0 := neg_add_cancel _
+        have hre : InnerSpace.ip (x (k + 2)) w + -(InnerSpace.ip (x (k + 1)) w) +
+            (InnerSpace.ip (x (k + 1)) w + -(InnerSpace.ip (x k) w)) =
+            (InnerSpace.ip (x (k + 2)) w + -(InnerSpace.ip (x k) w)) +
+            (-(InnerSpace.ip (x (k + 1)) w) + InnerSpace.ip (x (k + 1)) w) := by ac_rfl
+        rw [hre, hc, add_zero]
+      rw [htele, hd1_eq, InnerSpace.ip_add_left, InnerSpace.ip_smul_left, InnerSpace.ip_smul_left,
+          right_distrib, OrderedField.one_mul, neg_mul, OrderedField.sub_eq_add_neg]; ac_rfl
+    have hip_r : ∀ (u : E) (f_w : E → K), (∀ w, InnerSpace.ip u w = f_w w) →
+        ∀ w, InnerSpace.ip w u = f_w w := by
+      intro u fw h w; rw [InnerSpace.ip_comm, h w]
+    -- Helper lemmas for cancelling additive inverse pairs cleanly without hand-typing expanded LHS:
+    have cancel_rhs : ∀ {A B C : K}, A = B + C → C = 0 → A = B := by
+      intro A B C h hC; rw [h, hC, add_zero]
+    have cancel_both : ∀ {A B C D : K}, A + C = B + D → C = 0 → D = 0 → A = B := by
+      intro A B C D h hC hD; rw [hC, hD, add_zero, add_zero] at h; exact h
+    -- Expand all 5 scaled interpolation quadratics in the basis (d0, g0, g1, g2):
+    have hQ01_ev : twoK K * (1 - q) * interpQuad q (x k) (x (k + 1)) g0 g1 =
+        twoK K * (1 - q) * InnerSpace.ip d0 g1 - (nsq g0 - twoK K * InnerSpace.ip g0 g1 + nsq g1) -
+        q * nsq d0 + twoK K * q * (InnerSpace.ip d0 g1 - InnerSpace.ip d0 g0) := by
+      rw [h2q_iq, hip_r _ _ hip_x01 g1]
+      have hnsq_d : nsq (x k - x (k + 1)) = nsq d0 := by
+        unfold nsq; rw [hip_x01, hip_r _ _ hip_x01, neg_neg]
+      have hnsq_g : nsq (g0 - g1) = nsq g0 - twoK K * InnerSpace.ip g0 g1 + nsq g1 := by
+        unfold nsq; rw [ip_sub_left, ip_sub_right, ip_sub_right, InnerSpace.ip_comm g1 g0]
+        unfold twoK; simp only [OrderedField.sub_eq_add_neg, right_distrib, OrderedField.one_mul, neg_add, neg_neg]; ac_rfl
+      have hdg_dx : InnerSpace.ip (g0 - g1) (x k - x (k + 1)) = InnerSpace.ip d0 g1 - InnerSpace.ip d0 g0 := by
+        rw [hip_r _ _ hip_x01, ip_sub_right, InnerSpace.ip_comm d0 g0, InnerSpace.ip_comm d0 g1]
+        simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+      rw [hnsq_d, hnsq_g, hdg_dx, mul_neg, neg_mul, neg_neg]
+    have hQ10_ev : twoK K * (1 - q) * interpQuad q (x (k + 1)) (x k) g1 g0 =
+        -(twoK K * (1 - q)) * InnerSpace.ip d0 g0 - (nsq g0 - twoK K * InnerSpace.ip g0 g1 + nsq g1) -
+        q * nsq d0 + twoK K * q * (InnerSpace.ip d0 g1 - InnerSpace.ip d0 g0) := by
+      rw [h2q_iq]; change _ = _
+      have hnsq_g : nsq (g1 - g0) = nsq g0 - twoK K * InnerSpace.ip g0 g1 + nsq g1 := by
+        unfold nsq; rw [ip_sub_left, ip_sub_right, ip_sub_right, InnerSpace.ip_comm g1 g0]
+        unfold twoK; simp only [OrderedField.sub_eq_add_neg, right_distrib, OrderedField.one_mul, neg_add, neg_neg]; ac_rfl
+      have hdg_dx : InnerSpace.ip (g1 - g0) d0 = InnerSpace.ip d0 g1 - InnerSpace.ip d0 g0 := by
+        rw [ip_sub_left, InnerSpace.ip_comm g1 d0, InnerSpace.ip_comm g0 d0]
+      rw [InnerSpace.ip_comm g0 d0, hnsq_g, hdg_dx]
+    have hQ12_ev : twoK K * (1 - q) * interpQuad q (x (k + 1)) (x (k + 2)) g1 g2 =
+        -(twoK K * (1 - q)) * (a * InnerSpace.ip g1 g2 - b * InnerSpace.ip d0 g2) -
+        (nsq g1 - twoK K * InnerSpace.ip g1 g2 + nsq g2) -
+        q * (a * a * nsq g1 - twoK K * a * b * InnerSpace.ip d0 g1 + b * b * nsq d0) +
+        twoK K * q * (a * nsq g1 - b * InnerSpace.ip d0 g1 - a * InnerSpace.ip g1 g2 + b * InnerSpace.ip d0 g2) := by
+      rw [h2q_iq, hip_r _ _ hip_x12 g2]
+      have hnsq_g : nsq (g1 - g2) = nsq g1 - twoK K * InnerSpace.ip g1 g2 + nsq g2 := by
+        unfold nsq; rw [ip_sub_left, ip_sub_right, ip_sub_right, InnerSpace.ip_comm g2 g1]
+        unfold twoK; simp only [OrderedField.sub_eq_add_neg, right_distrib, OrderedField.one_mul, neg_add, neg_neg]; ac_rfl
+      have hnsq_d : nsq (x (k + 1) - x (k + 2)) = a * a * nsq g1 - twoK K * a * b * InnerSpace.ip d0 g1 + b * b * nsq d0 := by
+        unfold nsq; rw [hip_x12, hip_r _ _ hip_x12 g1, hip_r _ _ hip_x12 d0, InnerSpace.ip_comm g1 d0]
+        unfold twoK; simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+          OrderedField.one_mul, mul_neg, neg_add, neg_neg]; ac_rfl
+      have hdg_dx : InnerSpace.ip (g1 - g2) (x (k + 1) - x (k + 2)) =
+          a * nsq g1 - b * InnerSpace.ip d0 g1 - a * InnerSpace.ip g1 g2 + b * InnerSpace.ip d0 g2 := by
+        rw [hip_r _ _ hip_x12, ip_sub_right, ip_sub_right]
+        unfold nsq; simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg, neg_add, neg_neg]; ac_rfl
+      rw [hnsq_g, hnsq_d, hdg_dx]
+    have hQ21_ev : twoK K * (1 - q) * interpQuad q (x (k + 2)) (x (k + 1)) g2 g1 =
+        -(twoK K * (1 - q)) * (b * InnerSpace.ip d0 g1 - a * nsq g1) -
+        (nsq g1 - twoK K * InnerSpace.ip g1 g2 + nsq g2) -
+        q * (a * a * nsq g1 - twoK K * a * b * InnerSpace.ip d0 g1 + b * b * nsq d0) +
+        twoK K * q * (b * InnerSpace.ip d0 g2 - a * InnerSpace.ip g1 g2 - b * InnerSpace.ip d0 g1 + a * nsq g1) := by
+      rw [h2q_iq, hip_r _ _ hip_x21 g1]
+      have hnsq_g : nsq (g2 - g1) = nsq g1 - twoK K * InnerSpace.ip g1 g2 + nsq g2 := by
+        unfold nsq; rw [ip_sub_left, ip_sub_right, ip_sub_right, InnerSpace.ip_comm g2 g1]
+        unfold twoK; simp only [OrderedField.sub_eq_add_neg, right_distrib, OrderedField.one_mul, neg_add, neg_neg]; ac_rfl
+      have hnsq_d : nsq (x (k + 2) - x (k + 1)) = a * a * nsq g1 - twoK K * a * b * InnerSpace.ip d0 g1 + b * b * nsq d0 := by
+        unfold nsq; rw [hip_x21, hip_r _ _ hip_x21 d0, hip_r _ _ hip_x21 g1, InnerSpace.ip_comm g1 d0]
+        unfold twoK; simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+          OrderedField.one_mul, mul_neg, neg_add, neg_neg]; ac_rfl
+      have hdg_dx : InnerSpace.ip (g2 - g1) (x (k + 2) - x (k + 1)) =
+          b * InnerSpace.ip d0 g2 - a * InnerSpace.ip g1 g2 - b * InnerSpace.ip d0 g1 + a * nsq g1 := by
+        rw [hip_r _ _ hip_x21, ip_sub_right, ip_sub_right]
+        unfold nsq; simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg, neg_add, neg_neg]; ac_rfl
+      rw [hnsq_g, hnsq_d, hdg_dx]; unfold nsq; rfl
+    have hQ20_ev : twoK K * (1 - q) * interpQuad q (x (k + 2)) (x k) g2 g0 =
+        -(twoK K * (1 - q)) * ((b + 1) * InnerSpace.ip d0 g0 - a * InnerSpace.ip g0 g1) -
+        (nsq g0 - twoK K * InnerSpace.ip g0 g2 + nsq g2) -
+        q * ((b + 1) * (b + 1) * nsq d0 - twoK K * a * (b + 1) * InnerSpace.ip d0 g1 + a * a * nsq g1) +
+        twoK K * q * ((b + 1) * InnerSpace.ip d0 g2 - a * InnerSpace.ip g1 g2 - (b + 1) * InnerSpace.ip d0 g0 + a * InnerSpace.ip g0 g1) := by
+      rw [h2q_iq, hip_r _ _ hip_x20 g0]
+      have hnsq_g : nsq (g2 - g0) = nsq g0 - twoK K * InnerSpace.ip g0 g2 + nsq g2 := by
+        unfold nsq; rw [ip_sub_left, ip_sub_right, ip_sub_right, InnerSpace.ip_comm g2 g0]
+        unfold twoK; simp only [OrderedField.sub_eq_add_neg, right_distrib, OrderedField.one_mul, neg_add, neg_neg]; ac_rfl
+      have hnsq_d : nsq (x (k + 2) - x k) =
+          (b + 1) * (b + 1) * nsq d0 - twoK K * a * (b + 1) * InnerSpace.ip d0 g1 + a * a * nsq g1 := by
+        unfold nsq; rw [hip_x20, hip_r _ _ hip_x20 d0, hip_r _ _ hip_x20 g1, InnerSpace.ip_comm g1 d0]
+        unfold twoK; simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+          OrderedField.one_mul, mul_one, mul_neg, neg_add, neg_neg]; ac_rfl
+      have hdg_dx : InnerSpace.ip (g2 - g0) (x (k + 2) - x k) =
+          (b + 1) * InnerSpace.ip d0 g2 - a * InnerSpace.ip g1 g2 - (b + 1) * InnerSpace.ip d0 g0 + a * InnerSpace.ip g0 g1 := by
+        rw [hip_r _ _ hip_x20, ip_sub_right, ip_sub_right, InnerSpace.ip_comm g1 g0]
+        simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg, neg_add, neg_neg]; ac_rfl
+      rw [hnsq_g, hnsq_d, hdg_dx, InnerSpace.ip_comm g1 g0]
+    -- Expand quad3 P (d1, g1, g2) in the basis (d0, g0, g1, g2):
+    have hP1_ev : quad3 P0 P1 P2 P3 P4 P5 d1 g1 g2 =
+        P0 * (b * b * nsq d0 - twoK K * a * b * InnerSpace.ip d0 g1 + a * a * nsq g1) +
+        twoK K * P1 * (b * InnerSpace.ip d0 g1 - a * nsq g1) +
+        twoK K * P2 * (b * InnerSpace.ip d0 g2 - a * InnerSpace.ip g1 g2) +
+        P3 * nsq g1 + twoK K * P4 * InnerSpace.ip g1 g2 + P5 * nsq g2 := by
+      unfold quad3
+      have hnd1 : nsq d1 = b * b * nsq d0 - twoK K * a * b * InnerSpace.ip d0 g1 + a * a * nsq g1 := by
+        unfold nsq; rw [hip_x21, hip_r _ _ hip_x21 d0, hip_r _ _ hip_x21 g1, InnerSpace.ip_comm g1 d0]
+        unfold twoK; simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+          OrderedField.one_mul, mul_neg, neg_add, neg_neg]; ac_rfl
+      rw [hnd1, hip_x21 g1, hip_x21 g2]; unfold nsq; rfl
+    -- Nonnegative sum of 2*(1-q)*∑ l_r Q_r + quad4 (2*S_sc) (d0, g0, g1, g2) ≥ 0:
+    have hS4_nn := sylvester4_nonneg hS1 hS2 hS3 (le_of_lt hS4) d0 g0 g1 g2
+    have hQ_nn : 0 ≤
+        l0 * (twoK K * (1 - q) * (f (x k) - f (x (k + 1)) + interpQuad q (x k) (x (k + 1)) g0 g1)) +
+        l1 * (twoK K * (1 - q) * (f (x (k + 1)) - f (x k) + interpQuad q (x (k + 1)) (x k) g1 g0)) +
+        l2 * (twoK K * (1 - q) * (f (x (k + 1)) - f (x (k + 2)) + interpQuad q (x (k + 1)) (x (k + 2)) g1 g2)) +
+        l3 * (twoK K * (1 - q) * (f (x (k + 2)) - f (x (k + 1)) + interpQuad q (x (k + 2)) (x (k + 1)) g2 g1)) +
+        l5 * (twoK K * (1 - q) * (f (x (k + 2)) - f (x k) + interpQuad q (x (k + 2)) (x k) g2 g0)) :=
+      add_nonneg (add_nonneg (add_nonneg (add_nonneg
+        (OrderedField.mul_nonneg hl0 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp k (k + 1))))
+        (OrderedField.mul_nonneg hl1 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp (k + 1) k))))
+        (OrderedField.mul_nonneg hl2 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp (k + 1) (k + 2)))))
+        (OrderedField.mul_nonneg hl3 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp (k + 2) (k + 1)))))
+        (OrderedField.mul_nonneg hl5 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp (k + 2) k)))
+    have htot := add_nonneg hQ_nn hS4_nn
+    -- Exact f-balance identity:
+    have hf_bal :
+        l0 * (f (x k) - f (x (k + 1))) + l1 * (f (x (k + 1)) - f (x k)) +
+        l2 * (f (x (k + 1)) - f (x (k + 2))) + l3 * (f (x (k + 2)) - f (x (k + 1))) +
+        l5 * (f (x (k + 2)) - f (x k)) =
+        (cf * (f (x k) - f_star) + (1 - cf) * (f (x (k + 1)) - f_star)) -
+        (cf * (f (x (k + 1)) - f_star) + (1 - cf) * (f (x (k + 2)) - f_star)) := by
+      rw [← hfb0, hfb1]; unfold twoK
+      apply cancel_both
+        (C := (l0 * f_star + -(l0 * f_star)) + (l0 * f_star + -(l0 * f_star)) +
+              (l1 * f_star + -(l1 * f_star)) + (l1 * f_star + -(l1 * f_star)) +
+              (l5 * f_star + -(l5 * f_star)) + (l5 * f_star + -(l5 * f_star)) +
+              (f_star + -f_star))
+        (D := (l3 * f (x (k + 1)) + -(l3 * f (x (k + 1)))) +
+              (l3 * f (x (k + 2)) + -(l3 * f (x (k + 2)))) +
+              (l5 * f (x (k + 2)) + -(l5 * f (x (k + 2)))))
+      · simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+          OrderedField.one_mul, mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+      · simp only [OrderedField.add_neg_cancel, add_zero]
+      · simp only [OrderedField.add_neg_cancel, add_zero]
+    -- Exact quadratic identity: 2*(1-q)*(U0^T P U0 - U1^T P U1 - v0‖g0‖² - v1‖g1‖² - v2‖g2‖²)
+    --   == ∑ l_r*(2*(1-q)*Q_r) + quad4 (2*S_sc) (d0, g0, g1, g2)!
+    have hquad_id :
+        l0 * (twoK K * (1 - q) * interpQuad q (x k) (x (k + 1)) g0 g1) +
+        l1 * (twoK K * (1 - q) * interpQuad q (x (k + 1)) (x k) g1 g0) +
+        l2 * (twoK K * (1 - q) * interpQuad q (x (k + 1)) (x (k + 2)) g1 g2) +
+        l3 * (twoK K * (1 - q) * interpQuad q (x (k + 2)) (x (k + 1)) g2 g1) +
+        l5 * (twoK K * (1 - q) * interpQuad q (x (k + 2)) (x k) g2 g0) +
+        quad4 (hb1S2_00 q b P0 l0 l1 l2 l3 l5) (hb1S2_01 q b P1 l0 l1 l5)
+              (hb1S2_02 q a b P0 P1 P2 l0 l1 l2 l3 l5) (hb1S2_03 q b P2 l2 l3 l5)
+              (hb1S2_11 q P3 v0 l0 l1 l5) (hb1S2_12 q a P4 l0 l1 l5) (hb1S2_13 l5)
+              (hb1S2_22 q a P0 P1 P3 P5 v1 l0 l1 l2 l3 l5) (hb1S2_23 q a P2 P4 l2 l3 l5)
+              (hb1S2_33 q P5 v2 l2 l3 l5) d0 g0 g1 g2 =
+        twoK K * (1 - q) * (quad3 P0 P1 P2 P3 P4 P5 d0 g0 g1 - quad3 P0 P1 P2 P3 P4 P5 d1 g1 g2 -
+          (v0 * nsq g0 + v1 * nsq g1 + v2 * nsq g2)) := by
+      rw [hQ01_ev, hQ10_ev, hQ12_ev, hQ21_ev, hQ20_ev, hP1_ev]
+      unfold quad4 quad3 hb1S2_00 hb1S2_01 hb1S2_02 hb1S2_03 hb1S2_11 hb1S2_12 hb1S2_13 hb1S2_22 hb1S2_23 hb1S2_33
+      have c00 :
+          l0 * (-q) + l1 * (-q) + l2 * (-(q * (b * b))) + l3 * (-(q * (b * b))) + l5 * (-(q * ((b + 1) * (b + 1)))) +
+            (twoK K * (1 - q) * (1 - b * b) * P0 + q * (l0 + l1 + b * b * (l2 + l3) + (b + 1) * (b + 1) * l5)) =
+          twoK K * (1 - q) * (P0 - P0 * (b * b)) := by
+        apply cancel_rhs (C := (q * l0 + -(q * l0)) + (q * l1 + -(q * l1)) +
+          (q * b * b * l2 + -(q * b * b * l2)) + (q * b * b * l3 + -(q * b * b * l3)) +
+          (q * (b + 1) * (b + 1) * l5 + -(q * (b + 1) * (b + 1) * l5)))
+        · simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+            mul_one, OrderedField.one_mul, mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+        · simp only [OrderedField.add_neg_cancel, add_zero]
+      have c01 :
+          l0 * (-(twoK K * q)) + l1 * (-(twoK K * (1 - q)) - twoK K * q) +
+            l5 * (-(twoK K * (1 - q) * (b + 1)) - twoK K * q * (b + 1)) +
+            twoK K * (twoK K * (1 - q) * P1 + q * l0 + l1 + (b + 1) * l5) =
+          twoK K * (1 - q) * (twoK K * P1) := by
+        apply cancel_rhs (C := (twoK K * q * l0 + -(twoK K * q * l0)) + (twoK K * l1 + -(twoK K * l1)) +
+          (twoK K * q * l1 + -(twoK K * q * l1)) + (twoK K * (b + 1) * l5 + -(twoK K * (b + 1) * l5)) +
+          (twoK K * q * (b + 1) * l5 + -(twoK K * q * (b + 1) * l5)))
+        · simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+            mul_one, OrderedField.one_mul, mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+        · simp only [OrderedField.add_neg_cancel, add_zero]
+      have c02 :
+          l0 * (twoK K * (1 - q) + twoK K * q) + l1 * (twoK K * q) +
+            l2 * (twoK K * q * a * b - twoK K * q * b) +
+            l3 * (-(twoK K * (1 - q) * b) + twoK K * q * a * b - twoK K * q * b) +
+            l5 * (twoK K * q * a * (b + 1)) +
+            twoK K * (twoK K * (1 - q) * (a * b * P0 - b * P1 + P2) - l0 - q * l1 +
+              q * b * (1 - a) * l2 + b * (1 - q * a) * l3 - q * a * (b + 1) * l5) =
+          twoK K * (1 - q) * (twoK K * P2 + twoK K * a * b * P0 - twoK K * b * P1) := by
+        apply cancel_rhs (C := (twoK K * l0 + -(twoK K * l0)) + (twoK K * q * l0 + -(twoK K * q * l0)) +
+          (twoK K * q * l1 + -(twoK K * q * l1)) + (twoK K * q * a * b * l2 + -(twoK K * q * a * b * l2)) +
+          (twoK K * q * b * l2 + -(twoK K * q * b * l2)) + (twoK K * b * l3 + -(twoK K * b * l3)) +
+          (twoK K * q * b * l3 + -(twoK K * q * b * l3)) + (twoK K * q * a * b * l3 + -(twoK K * q * a * b * l3)) +
+          (twoK K * q * a * (b + 1) * l5 + -(twoK K * q * a * (b + 1) * l5)))
+        · simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+            mul_one, mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+        · simp only [OrderedField.add_neg_cancel, add_zero]
+      have c03 :
+          l2 * (twoK K * (1 - q) * b + twoK K * q * b) + l3 * (twoK K * q * b) +
+            l5 * (twoK K * q * (b + 1)) +
+            twoK K * (-(twoK K * (1 - q) * b * P2) - b * l2 - q * b * l3 - q * (b + 1) * l5) =
+          twoK K * (1 - q) * (-(twoK K * P2 * b)) := by
+        apply cancel_rhs (C := (twoK K * b * l2 + -(twoK K * b * l2)) +
+          (twoK K * q * b * l2 + -(twoK K * q * b * l2)) + (twoK K * q * b * l3 + -(twoK K * q * b * l3)) +
+          (twoK K * q * (b + 1) * l5 + -(twoK K * q * (b + 1) * l5)))
+        · simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+            mul_one, mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+        · simp only [OrderedField.add_neg_cancel, add_zero]
+      have c11 :
+          l0 * (-1) + l1 * (-1) + l5 * (-1) + (twoK K * (1 - q) * (P3 - v0) + l0 + l1 + l5) =
+          twoK K * (1 - q) * (P3 - v0) := by
+        apply cancel_rhs (C := (l0 + -l0) + (l1 + -l1) + (l5 + -l5))
+        · simp only [OrderedField.sub_eq_add_neg, mul_neg, mul_one]; ac_rfl
+        · simp only [OrderedField.add_neg_cancel, add_zero]
+      have c12 :
+          l0 * twoK K + l1 * twoK K + l5 * (twoK K * (1 - q) * a + twoK K * q * a) +
+            twoK K * (twoK K * (1 - q) * P4 - a * l5 - l0 - l1) =
+          twoK K * (1 - q) * (twoK K * P4) := by
+        apply cancel_rhs (C := (twoK K * l0 + -(twoK K * l0)) + (twoK K * l1 + -(twoK K * l1)) +
+          (twoK K * a * l5 + -(twoK K * a * l5)) + (twoK K * q * a * l5 + -(twoK K * q * a * l5)))
+        · simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+            mul_one, mul_neg, neg_mul]; ac_rfl
+        · simp only [OrderedField.add_neg_cancel, add_zero]
+      have c13 : l5 * twoK K + twoK K * (-l5) = 0 := by
+        rw [mul_neg, OrderedField.mul_comm l5 (twoK K)]; exact OrderedField.add_neg_cancel _
+      have c22 :
+          l0 * (-1) + l1 * (-1) + l2 * (-1 - q * (a * a) + twoK K * q * a) +
+            l3 * (twoK K * (1 - q) * a - 1 - q * (a * a) + twoK K * q * a) +
+            l5 * (-(q * (a * a))) +
+            (twoK K * (1 - q) * (-(a * a) * P0 + twoK K * a * P1 - P3 + P5 - v1) +
+              l0 + l1 + (q * (a * a) - twoK K * q * a + 1) * l2 +
+              (q * (a * a) - twoK K * a + 1) * l3 + q * (a * a) * l5) =
+          twoK K * (1 - q) * (P5 - P0 * (a * a) + twoK K * P1 * a - P3 - v1) := by
+        apply cancel_rhs (C := (l0 + -l0) + (l1 + -l1) + (l2 + -l2) +
+          (q * a * a * l2 + -(q * a * a * l2)) + (twoK K * q * a * l2 + -(twoK K * q * a * l2)) +
+          (l3 + -l3) + (q * a * a * l3 + -(q * a * a * l3)) +
+          (twoK K * a * l3 + -(twoK K * a * l3)) + (twoK K * q * a * l3 + -(twoK K * q * a * l3)) +
+          (q * a * a * l5 + -(q * a * a * l5)))
+        · simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+            mul_one, OrderedField.one_mul, mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+        · simp only [OrderedField.add_neg_cancel, add_zero]
+      have c23 :
+          l2 * (-(twoK K * (1 - q) * a) + twoK K - twoK K * q * a) +
+            l3 * (twoK K - twoK K * q * a) + l5 * (-(twoK K * q * a)) +
+            twoK K * (twoK K * (1 - q) * (a * P2 - P4) + (a - 1) * l2 + (q * a - 1) * l3 + q * a * l5) =
+          twoK K * (1 - q) * (twoK K * P2 * a - twoK K * P4) := by
+        apply cancel_rhs (C := (twoK K * l2 + -(twoK K * l2)) + (twoK K * a * l2 + -(twoK K * a * l2)) +
+          (twoK K * q * a * l2 + -(twoK K * q * a * l2)) + (twoK K * l3 + -(twoK K * l3)) +
+          (twoK K * q * a * l3 + -(twoK K * q * a * l3)) + (twoK K * q * a * l5 + -(twoK K * q * a * l5)))
+        · simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+            mul_one, OrderedField.one_mul, mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+        · simp only [OrderedField.add_neg_cancel, add_zero]
+      have c33 :
+          l2 * (-1) + l3 * (-1) + l5 * (-1) + (twoK K * (1 - q) * (-P5 - v2) + l2 + l3 + l5) =
+          twoK K * (1 - q) * (-P5 - v2) := by
+        apply cancel_rhs (C := (l2 + -l2) + (l3 + -l3) + (l5 + -l5))
+        · simp only [OrderedField.sub_eq_add_neg, mul_neg, mul_one]; ac_rfl
+        · simp only [OrderedField.add_neg_cancel, add_zero]
+      -- Combine via transitivity along the 10-term Gram basis!
+      calc
+        _ = (l0 * (-q) + l1 * (-q) + l2 * (-(q * (b * b))) + l3 * (-(q * (b * b))) + l5 * (-(q * ((b + 1) * (b + 1)))) +
+              (twoK K * (1 - q) * (1 - b * b) * P0 + q * (l0 + l1 + b * b * (l2 + l3) + (b + 1) * (b + 1) * l5))) * nsq d0 +
+            (l0 * (-(twoK K * q)) + l1 * (-(twoK K * (1 - q)) - twoK K * q) +
+              l5 * (-(twoK K * (1 - q) * (b + 1)) - twoK K * q * (b + 1)) +
+              twoK K * (twoK K * (1 - q) * P1 + q * l0 + l1 + (b + 1) * l5)) * InnerSpace.ip d0 g0 +
+            (l0 * (twoK K * (1 - q) + twoK K * q) + l1 * (twoK K * q) +
+              l2 * (twoK K * q * a * b - twoK K * q * b) +
+              l3 * (-(twoK K * (1 - q) * b) + twoK K * q * a * b - twoK K * q * b) +
+              l5 * (twoK K * q * a * (b + 1)) +
+              twoK K * (twoK K * (1 - q) * (a * b * P0 - b * P1 + P2) - l0 - q * l1 +
+                q * b * (1 - a) * l2 + b * (1 - q * a) * l3 - q * a * (b + 1) * l5)) * InnerSpace.ip d0 g1 +
+            (l2 * (twoK K * (1 - q) * b + twoK K * q * b) + l3 * (twoK K * q * b) +
+              l5 * (twoK K * q * (b + 1)) +
+              twoK K * (-(twoK K * (1 - q) * b * P2) - b * l2 - q * b * l3 - q * (b + 1) * l5)) * InnerSpace.ip d0 g2 +
+            (l0 * (-1) + l1 * (-1) + l5 * (-1) + (twoK K * (1 - q) * (P3 - v0) + l0 + l1 + l5)) * nsq g0 +
+            (l0 * twoK K + l1 * twoK K + l5 * (twoK K * (1 - q) * a + twoK K * q * a) +
+              twoK K * (twoK K * (1 - q) * P4 - a * l5 - l0 - l1)) * InnerSpace.ip g0 g1 +
+            (l5 * twoK K + twoK K * (-l5)) * InnerSpace.ip g0 g2 +
+            (l0 * (-1) + l1 * (-1) + l2 * (-1 - q * (a * a) + twoK K * q * a) +
+              l3 * (twoK K * (1 - q) * a - 1 - q * (a * a) + twoK K * q * a) +
+              l5 * (-(q * (a * a))) +
+              (twoK K * (1 - q) * (-(a * a) * P0 + twoK K * a * P1 - P3 + P5 - v1) +
+                l0 + l1 + (q * (a * a) - twoK K * q * a + 1) * l2 +
+                (q * (a * a) - twoK K * a + 1) * l3 + q * (a * a) * l5)) * nsq g1 +
+            (l2 * (-(twoK K * (1 - q) * a) + twoK K - twoK K * q * a) +
+              l3 * (twoK K - twoK K * q * a) + l5 * (-(twoK K * q * a)) +
+              twoK K * (twoK K * (1 - q) * (a * P2 - P4) + (a - 1) * l2 + (q * a - 1) * l3 + q * a * l5)) * InnerSpace.ip g1 g2 +
+            (l2 * (-1) + l3 * (-1) + l5 * (-1) + (twoK K * (1 - q) * (-P5 - v2) + l2 + l3 + l5)) * nsq g2 := by
+          simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+            mul_one, OrderedField.one_mul, mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+        _ = (twoK K * (1 - q) * (P0 - P0 * (b * b))) * nsq d0 +
+            (twoK K * (1 - q) * (twoK K * P1)) * InnerSpace.ip d0 g0 +
+            (twoK K * (1 - q) * (twoK K * P2 + twoK K * a * b * P0 - twoK K * b * P1)) * InnerSpace.ip d0 g1 +
+            (twoK K * (1 - q) * (-(twoK K * P2 * b))) * InnerSpace.ip d0 g2 +
+            (twoK K * (1 - q) * (P3 - v0)) * nsq g0 +
+            (twoK K * (1 - q) * (twoK K * P4)) * InnerSpace.ip g0 g1 +
+            0 * InnerSpace.ip g0 g2 +
+            (twoK K * (1 - q) * (P5 - P0 * (a * a) + twoK K * P1 * a - P3 - v1)) * nsq g1 +
+            (twoK K * (1 - q) * (twoK K * P2 * a - twoK K * P4)) * InnerSpace.ip g1 g2 +
+            (twoK K * (1 - q) * (-P5 - v2)) * nsq g2 := by
+          rw [c00, c01, c02, c03, c11, c12, c13, c22, c23, c33]
+        _ = _ := by
+          rw [zero_mul]
+          simp only [add_zero, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+            mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+    -- Combine hf_bal, hquad_id, and htot:
+    have hsplit_tot :
+        l0 * (twoK K * (1 - q) * (f (x k) - f (x (k + 1)) + interpQuad q (x k) (x (k + 1)) g0 g1)) +
+        l1 * (twoK K * (1 - q) * (f (x (k + 1)) - f (x k) + interpQuad q (x (k + 1)) (x k) g1 g0)) +
+        l2 * (twoK K * (1 - q) * (f (x (k + 1)) - f (x (k + 2)) + interpQuad q (x (k + 1)) (x (k + 2)) g1 g2)) +
+        l3 * (twoK K * (1 - q) * (f (x (k + 2)) - f (x (k + 1)) + interpQuad q (x (k + 2)) (x (k + 1)) g2 g1)) +
+        l5 * (twoK K * (1 - q) * (f (x (k + 2)) - f (x k) + interpQuad q (x (k + 2)) (x k) g2 g0)) +
+        quad4 (hb1S2_00 q b P0 l0 l1 l2 l3 l5) (hb1S2_01 q b P1 l0 l1 l5)
+              (hb1S2_02 q a b P0 P1 P2 l0 l1 l2 l3 l5) (hb1S2_03 q b P2 l2 l3 l5)
+              (hb1S2_11 q P3 v0 l0 l1 l5) (hb1S2_12 q a P4 l0 l1 l5) (hb1S2_13 l5)
+              (hb1S2_22 q a P0 P1 P3 P5 v1 l0 l1 l2 l3 l5) (hb1S2_23 q a P2 P4 l2 l3 l5)
+              (hb1S2_33 q P5 v2 l2 l3 l5) d0 g0 g1 g2 =
+        twoK K * (1 - q) * ((V k - V (k + 1)) - (v0 * nsq g0 + v1 * nsq g1 + v2 * nsq g2)) := by
+      have hd_f : ∀ (l fdiff iq : K), l * (twoK K * (1 - q) * (fdiff + iq)) =
+          twoK K * (1 - q) * (l * fdiff) + l * (twoK K * (1 - q) * iq) := by
+        intro l fdiff iq; rw [OrderedField.left_distrib, OrderedField.left_distrib]; ac_rfl
+      rw [hd_f, hd_f, hd_f, hd_f, hd_f]
+      have hre :
+          twoK K * (1 - q) * (l0 * (f (x k) - f (x (k + 1)))) + l0 * (twoK K * (1 - q) * interpQuad q (x k) (x (k + 1)) g0 g1) +
+          (twoK K * (1 - q) * (l1 * (f (x (k + 1)) - f (x k))) + l1 * (twoK K * (1 - q) * interpQuad q (x (k + 1)) (x k) g1 g0)) +
+          (twoK K * (1 - q) * (l2 * (f (x (k + 1)) - f (x (k + 2)))) + l2 * (twoK K * (1 - q) * interpQuad q (x (k + 1)) (x (k + 2)) g1 g2)) +
+          (twoK K * (1 - q) * (l3 * (f (x (k + 2)) - f (x (k + 1)))) + l3 * (twoK K * (1 - q) * interpQuad q (x (k + 2)) (x (k + 1)) g2 g1)) +
+          (twoK K * (1 - q) * (l5 * (f (x (k + 2)) - f (x k))) + l5 * (twoK K * (1 - q) * interpQuad q (x (k + 2)) (x k) g2 g0)) +
+          quad4 (hb1S2_00 q b P0 l0 l1 l2 l3 l5) (hb1S2_01 q b P1 l0 l1 l5)
+                (hb1S2_02 q a b P0 P1 P2 l0 l1 l2 l3 l5) (hb1S2_03 q b P2 l2 l3 l5)
+                (hb1S2_11 q P3 v0 l0 l1 l5) (hb1S2_12 q a P4 l0 l1 l5) (hb1S2_13 l5)
+                (hb1S2_22 q a P0 P1 P3 P5 v1 l0 l1 l2 l3 l5) (hb1S2_23 q a P2 P4 l2 l3 l5)
+                (hb1S2_33 q P5 v2 l2 l3 l5) d0 g0 g1 g2 =
+          twoK K * (1 - q) *
+            (l0 * (f (x k) - f (x (k + 1))) + l1 * (f (x (k + 1)) - f (x k)) +
+             l2 * (f (x (k + 1)) - f (x (k + 2))) + l3 * (f (x (k + 2)) - f (x (k + 1))) +
+             l5 * (f (x (k + 2)) - f (x k))) +
+          (l0 * (twoK K * (1 - q) * interpQuad q (x k) (x (k + 1)) g0 g1) +
+           l1 * (twoK K * (1 - q) * interpQuad q (x (k + 1)) (x k) g1 g0) +
+           l2 * (twoK K * (1 - q) * interpQuad q (x (k + 1)) (x (k + 2)) g1 g2) +
+           l3 * (twoK K * (1 - q) * interpQuad q (x (k + 2)) (x (k + 1)) g2 g1) +
+           l5 * (twoK K * (1 - q) * interpQuad q (x (k + 2)) (x k) g2 g0) +
+           quad4 (hb1S2_00 q b P0 l0 l1 l2 l3 l5) (hb1S2_01 q b P1 l0 l1 l5)
+                 (hb1S2_02 q a b P0 P1 P2 l0 l1 l2 l3 l5) (hb1S2_03 q b P2 l2 l3 l5)
+                 (hb1S2_11 q P3 v0 l0 l1 l5) (hb1S2_12 q a P4 l0 l1 l5) (hb1S2_13 l5)
+                 (hb1S2_22 q a P0 P1 P3 P5 v1 l0 l1 l2 l3 l5) (hb1S2_23 q a P2 P4 l2 l3 l5)
+                 (hb1S2_33 q P5 v2 l2 l3 l5) d0 g0 g1 g2) := by
+        simp only [OrderedField.left_distrib]; ac_rfl
+      rw [hre, hf_bal, hquad_id, ← OrderedField.left_distrib]
+      apply congrArg (fun t => twoK K * (1 - q) * t)
+      unfold V hb1ContPot
+      simp only [d0, d1, g0, g1, g2, OrderedField.sub_eq_add_neg, neg_add]; ac_rfl
+    rw [hsplit_tot] at htot
+    have hdrop := sub_nonneg.mp (nonneg_of_mul_nonneg_left h2q htot)
+    have hlb_v : (v0 + v1 + v2) * gmin ≤ v0 * nsq g0 + v1 * nsq g1 + v2 * nsq g2 := by
+      rw [right_distrib, right_distrib]
+      exact add_le_add (add_le_add (mul_le_mul_of_nonneg_left (hgmin k) hv0)
+        (mul_le_mul_of_nonneg_left (hgmin (k + 1)) hv1))
+        (mul_le_mul_of_nonneg_left (hgmin (k + 2)) hv2)
+    exact OrderedField.le_trans hlb_v hdrop
+  -- 3. Telescope across M steps!
+  have htele := potential_telescope hstep M
+  have hcomb := add_le_add (hV_lb M) htele
+  have hrhs : V M + (V 0 - V M) = V 0 := by rw [OrderedField.add_comm, sub_add_cancel]
+  rw [hrhs] at hcomb
+  have hsc := mul_le_mul_of_nonneg_left hcomb (le_of_lt twoK_pos)
+  have hlhs : twoK K * ((1 / twoK K) * gmin + ofNat K M * ((v0 + v1 + v2) * gmin)) =
+      (1 + c1 * ofNat K M) * gmin := by
+    rw [OrderedField.left_distrib, ← OrderedField.mul_assoc (twoK K) (1 / twoK K),
+        mul_div_cancel 1 (ne_of_gt twoK_pos), OrderedField.one_mul, hc1_eq]
+    conv => rhs; rw [right_distrib, OrderedField.one_mul]
+    have ha : twoK K * (ofNat K M * ((v0 + v1 + v2) * gmin)) =
+        twoK K * (v0 + v1 + v2) * ofNat K M * gmin := by ac_rfl
+    rw [ha]
+  rw [hlhs] at hsc; exact hsc
+
+/-! ### Pure-`Int` Symbolic Reconstruction of `P` and `2*S_sc` Leading Minors from `(α(u), β(u), P(u), λ(u), v(u))` -/
+
+def ipolyDet2 (a00 a01 a11 : List Int) : List Int :=
+  ipolySub (ipolyMul a00 a11) (ipolyMul a01 a01)
+
+def ipolyDet3 (p00 p01 p02 p11 p12 p22 : List Int) : List Int :=
+  ipolyAdd
+    (ipolySub
+      (ipolyMul p00 (ipolySub (ipolyMul p11 p22) (ipolyMul p12 p12)))
+      (ipolyMul p01 (ipolySub (ipolyMul p01 p22) (ipolyMul p12 p02))))
+    (ipolyMul p02 (ipolySub (ipolyMul p01 p12) (ipolyMul p11 p02)))
+
+def ipolyDet4 (s00 s01 s02 s03 s11 s12 s13 s22 s23 s33 : List Int) : List Int :=
+  let c0 := ipolyAdd (ipolySub (ipolyMul s11 (ipolySub (ipolyMul s22 s33) (ipolyMul s23 s23)))
+    (ipolyMul s12 (ipolySub (ipolyMul s12 s33) (ipolyMul s23 s13))))
+    (ipolyMul s13 (ipolySub (ipolyMul s12 s23) (ipolyMul s22 s13)))
+  let c1 := ipolyAdd (ipolySub (ipolyMul s01 (ipolySub (ipolyMul s22 s33) (ipolyMul s23 s23)))
+    (ipolyMul s12 (ipolySub (ipolyMul s02 s33) (ipolyMul s23 s03))))
+    (ipolyMul s13 (ipolySub (ipolyMul s02 s23) (ipolyMul s22 s03)))
+  let c2 := ipolyAdd (ipolySub (ipolyMul s01 (ipolySub (ipolyMul s12 s33) (ipolyMul s23 s13)))
+    (ipolyMul s11 (ipolySub (ipolyMul s02 s33) (ipolyMul s23 s03))))
+    (ipolyMul s13 (ipolySub (ipolyMul s02 s13) (ipolyMul s12 s03)))
+  let c3 := ipolyAdd (ipolySub (ipolyMul s01 (ipolySub (ipolyMul s12 s23) (ipolyMul s22 s13)))
+    (ipolyMul s11 (ipolySub (ipolyMul s02 s23) (ipolyMul s22 s03))))
+    (ipolyMul s12 (ipolySub (ipolyMul s02 s13) (ipolyMul s12 s03)))
+  ipolySub (ipolyAdd (ipolySub (ipolyMul s00 c0) (ipolyMul s01 c1)) (ipolyMul s02 c2)) (ipolyMul s03 c3)
+
+private theorem evalIPoly_ipolyDet2 {K : Type u} [OrderedField K] (a00 a01 a11 : List Int) (x : K) :
+    evalIPoly K (ipolyDet2 a00 a01 a11) x =
+      evalIPoly K a00 x * evalIPoly K a11 x - evalIPoly K a01 x * evalIPoly K a01 x := by
+  simp only [ipolyDet2, evalIPoly_sub, evalIPoly_mul]
+
+private theorem evalIPoly_ipolyDet3 {K : Type u} [OrderedField K] (p00 p01 p02 p11 p12 p22 : List Int) (x : K) :
+    evalIPoly K (ipolyDet3 p00 p01 p02 p11 p12 p22) x =
+      det3 (evalIPoly K p00 x) (evalIPoly K p01 x) (evalIPoly K p02 x)
+           (evalIPoly K p11 x) (evalIPoly K p12 x) (evalIPoly K p22 x) := by
+  simp only [ipolyDet3, det3, evalIPoly_add, evalIPoly_sub, evalIPoly_mul]
+
+private theorem evalIPoly_ipolyDet4 {K : Type u} [OrderedField K]
+    (s00 s01 s02 s03 s11 s12 s13 s22 s23 s33 : List Int) (x : K) :
+    evalIPoly K (ipolyDet4 s00 s01 s02 s03 s11 s12 s13 s22 s23 s33) x =
+      det4 (evalIPoly K s00 x) (evalIPoly K s01 x) (evalIPoly K s02 x) (evalIPoly K s03 x)
+           (evalIPoly K s11 x) (evalIPoly K s12 x) (evalIPoly K s13 x)
+           (evalIPoly K s22 x) (evalIPoly K s23 x) (evalIPoly K s33 x) := by
+  simp only [ipolyDet4, det4, evalIPoly_add, evalIPoly_sub, evalIPoly_mul]
+
+private theorem det2_scale {K : Type u} [OrderedField K] (C a00 a01 a11 : K) :
+    (C * a00) * (C * a11) - (C * a01) * (C * a01) = (C * C) * (a00 * a11 - a01 * a01) := by
+  simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg]; ac_rfl
+
+private theorem det3_scale {K : Type u} [OrderedField K] (C p00 p01 p02 p11 p12 p22 : K) :
+    det3 (C * p00) (C * p01) (C * p02) (C * p11) (C * p12) (C * p22) =
+      (C * C * C) * det3 p00 p01 p02 p11 p12 p22 := by
+  simp only [det3, OrderedField.sub_eq_add_neg, OrderedField.left_distrib,
+    mul_neg, neg_add, neg_neg]; ac_rfl
+
+private theorem det4_scale {K : Type u} [OrderedField K] (C s00 s01 s02 s03 s11 s12 s13 s22 s23 s33 : K) :
+    det4 (C * s00) (C * s01) (C * s02) (C * s03) (C * s11) (C * s12) (C * s13) (C * s22) (C * s23) (C * s33) =
+      (C * C * C * C) * det4 s00 s01 s02 s03 s11 s12 s13 s22 s23 s33 := by
+  simp only [det4, OrderedField.sub_eq_add_neg, OrderedField.left_distrib,
+    mul_neg, neg_add, neg_neg]; ac_rfl
+
+/-- Exact pure-`Int` specification of one Heavy-Ball continuum patch on `s = sLoNum / sLoDen + u`. -/
+structure HB1PatchData where
+  sLoNum : Int
+  sLoDen : Int
+  alphaDen : Int
+  alphaPoly : List Int
+  betaDen : Int
+  betaPoly : List Int
+  P0Den : Int
+  P0Poly : List Int
+  P1Den : Int
+  P1Poly : List Int
+  P2Den : Int
+  P2Poly : List Int
+  P3Den : Int
+  P3Poly : List Int
+  P4Den : Int
+  P4Poly : List Int
+  P5Den : Int
+  P5Poly : List Int
+  den_lam0 : Int
+  poly_lam0 : List Int
+  den_lam1 : Int
+  poly_lam1 : List Int
+  den_lam2 : Int
+  poly_lam2 : List Int
+  den_lam3 : Int
+  poly_lam3 : List Int
+  den_lam5 : Int
+  poly_lam5 : List Int
+  den_v0 : Int
+  poly_v0 : List Int
+  den_v1 : Int
+  poly_v1 : List Int
+  den_v2 : Int
+  poly_v2 : List Int
+  den_cf : Int
+  poly_cf : List Int
+  den_one_minus_cf : Int
+  poly_one_minus_cf : List Int
+  c1Den : Int
+  c1Poly : List Int
+  den_P_d1 : Int
+  poly_P_d1 : List Int
+  den_P_d2 : Int
+  poly_P_d2 : List Int
+  den_P_d3 : Int
+  poly_P_d3 : List Int
+  den_S_d1 : Int
+  poly_S_d1 : List Int
+  den_S_d2 : Int
+  poly_S_d2 : List Int
+  den_S_d3 : Int
+  poly_S_d3 : List Int
+  den_S_d4 : Int
+  poly_S_d4 : List Int
+  L_P : Int
+  L_plv : Int
+  L_fb : Int
+  L_c1 : Int
+
+/-- Exact scaled integer-polynomial entries of `(2 * S_sc) * (sLoDen² * alphaDen² * betaDen² * L_plv)`. -/
+def hb1PatchS2Polys (d : HB1PatchData) :
+    List Int × List Int × List Int × List Int × List Int × List Int × List Int × List Int × List Int × List Int :=
+  let sP : List Int := [d.sLoNum, d.sLoDen]
+  let qS := ipolyNeg (ipolyMul sP sP)
+  let Ds2 := d.sLoDen * d.sLoDen
+  let omqS := ipolySub [Ds2] qS
+  let Da := d.alphaDen; let Da2 := Da * Da
+  let Db := d.betaDen; let Db2 := Db * Db
+  let aP := d.alphaPoly; let bP := d.betaPoly
+  let P0L := ipolyScale (d.L_plv / d.P0Den) d.P0Poly
+  let P1L := ipolyScale (d.L_plv / d.P1Den) d.P1Poly
+  let P2L := ipolyScale (d.L_plv / d.P2Den) d.P2Poly
+  let P3L := ipolyScale (d.L_plv / d.P3Den) d.P3Poly
+  let P4L := ipolyScale (d.L_plv / d.P4Den) d.P4Poly
+  let P5L := ipolyScale (d.L_plv / d.P5Den) d.P5Poly
+  let l0L := ipolyScale (d.L_plv / d.den_lam0) d.poly_lam0
+  let l1L := ipolyScale (d.L_plv / d.den_lam1) d.poly_lam1
+  let l2L := ipolyScale (d.L_plv / d.den_lam2) d.poly_lam2
+  let l3L := ipolyScale (d.L_plv / d.den_lam3) d.poly_lam3
+  let l5L := ipolyScale (d.L_plv / d.den_lam5) d.poly_lam5
+  let v0L := ipolyScale (d.L_plv / d.den_v0) d.poly_v0
+  let v1L := ipolyScale (d.L_plv / d.den_v1) d.poly_v1
+  let v2L := ipolyScale (d.L_plv / d.den_v2) d.poly_v2
+  let bSq := ipolyMul bP bP
+  let bpDb := ipolyAdd bP [Db]
+  let bpDbSq := ipolyMul bpDb bpDb
+  let aSq := ipolyMul aP aP
+  let s00 := ipolyAdd
+    (ipolyScale (2 * Da2) (ipolyMul omqS (ipolyMul (ipolySub [Db2] bSq) P0L)))
+    (ipolyScale Da2 (ipolyMul qS (ipolyAdd
+      (ipolyAdd (ipolyScale Db2 (ipolyAdd l0L l1L)) (ipolyMul bSq (ipolyAdd l2L l3L)))
+      (ipolyMul bpDbSq l5L))))
+  let s01 := ipolyAdd
+    (ipolyAdd (ipolyScale (2 * Da2 * Db2) (ipolyMul omqS P1L))
+      (ipolyScale (Da2 * Db2) (ipolyAdd (ipolyMul qS l0L) (ipolyScale Ds2 l1L))))
+    (ipolyScale (Ds2 * Da2 * Db) (ipolyMul bpDb l5L))
+  let s02 := ipolySub
+    (ipolyAdd
+      (ipolyAdd
+        (ipolySub
+          (ipolySub
+            (ipolyScale 2 (ipolyMul omqS (ipolyAdd
+              (ipolySub (ipolyScale (Da * Db) (ipolyMul (ipolyMul aP bP) P0L))
+                        (ipolyScale (Da2 * Db) (ipolyMul bP P1L)))
+              (ipolyScale (Da2 * Db2) P2L))))
+            (ipolyScale (Ds2 * Da2 * Db2) l0L))
+          (ipolyScale (Da2 * Db2) (ipolyMul qS l1L)))
+        (ipolyScale (Da * Db) (ipolyMul (ipolyMul qS bP) (ipolyMul (ipolySub [Da] aP) l2L))))
+      (ipolyScale Db (ipolyMul bP (ipolyMul (ipolySub [Ds2 * Da2] (ipolyScale Da (ipolyMul qS aP))) l3L))))
+    (ipolyScale (Da * Db) (ipolyMul (ipolyMul qS aP) (ipolyMul bpDb l5L)))
+  let s03 := ipolySub
+    (ipolySub
+      (ipolySub
+        (ipolyScale (-(2 * Da2 * Db)) (ipolyMul omqS (ipolyMul bP P2L)))
+        (ipolyScale (Ds2 * Da2 * Db) (ipolyMul bP l2L)))
+      (ipolyScale (Da2 * Db) (ipolyMul qS (ipolyMul bP l3L))))
+    (ipolyScale (Da2 * Db) (ipolyMul qS (ipolyMul bpDb l5L)))
+  let s11 := ipolyAdd
+    (ipolyScale (2 * Da2 * Db2) (ipolyMul omqS (ipolySub P3L v0L)))
+    (ipolyScale (Ds2 * Da2 * Db2) (ipolyAdd (ipolyAdd l0L l1L) l5L))
+  let s12 := ipolySub
+    (ipolySub
+      (ipolyScale (2 * Da2 * Db2) (ipolyMul omqS P4L))
+      (ipolyScale (Ds2 * Da * Db2) (ipolyMul aP l5L)))
+    (ipolyScale (Ds2 * Da2 * Db2) (ipolyAdd l0L l1L))
+  let s13 := ipolyScale (-(Ds2 * Da2 * Db2)) l5L
+  let s22 := ipolyAdd
+    (ipolyAdd
+      (ipolyAdd
+        (ipolyAdd
+          (ipolyScale (2 * Db2) (ipolyMul omqS (ipolyAdd
+            (ipolyAdd (ipolyNeg (ipolyMul aSq P0L)) (ipolyScale (2 * Da) (ipolyMul aP P1L)))
+            (ipolyScale Da2 (ipolySub (ipolySub P5L P3L) v1L)))))
+          (ipolyScale (Ds2 * Da2 * Db2) (ipolyAdd l0L l1L)))
+        (ipolyScale Db2 (ipolyMul (ipolyAdd (ipolySub (ipolyMul qS aSq) (ipolyScale (2 * Da) (ipolyMul qS aP))) [Ds2 * Da2]) l2L)))
+      (ipolyScale Db2 (ipolyMul (ipolyAdd (ipolySub (ipolyMul qS aSq) (ipolyScale (2 * Ds2 * Da) aP)) [Ds2 * Da2]) l3L)))
+    (ipolyScale Db2 (ipolyMul (ipolyMul qS aSq) l5L))
+  let s23 := ipolyAdd
+    (ipolyAdd
+      (ipolyAdd
+        (ipolyScale (2 * Da * Db2) (ipolyMul omqS (ipolySub (ipolyMul aP P2L) (ipolyScale Da P4L))))
+        (ipolyScale (Ds2 * Da * Db2) (ipolyMul (ipolySub aP [Da]) l2L)))
+      (ipolyScale (Da * Db2) (ipolyMul (ipolySub (ipolyMul qS aP) [Ds2 * Da]) l3L)))
+    (ipolyScale (Da * Db2) (ipolyMul (ipolyMul qS aP) l5L))
+  let s33 := ipolyAdd
+    (ipolyScale (2 * Da2 * Db2) (ipolyMul omqS (ipolySub (ipolyNeg P5L) v2L)))
+    (ipolyScale (Ds2 * Da2 * Db2) (ipolyAdd (ipolyAdd l2L l3L) l5L))
+  (s00, s01, s02, s03, s11, s12, s13, s22, s23, s33)
+
+/-- Decidable pure-`Int` checker verifying that EVERY polynomial in a Heavy-Ball continuum patch
+    (`P_d1..P_d3`, `S_d1..S_d4`, `cf`, `one_minus_cf`, `lam2`, `c1`) is **exact-algebraically
+    reconstructed** from `(α(u), β(u), q = -(sLo + u)², P(u), λ(u), v(u))`! -/
+def hb1PatchReconstructOk (d : HB1PatchData) : Bool :=
+  let divOk := fun (L D : Int) => (0 < D) && ((L / D) * D == L)
+  let densPos := (0 < d.sLoDen) && (0 < d.alphaDen) && (0 < d.betaDen) &&
+    (0 < d.L_P) && (0 < d.L_plv) && (0 < d.L_fb) && (0 < d.L_c1)
+  let PDiv := divOk d.L_P d.P0Den && divOk d.L_P d.P1Den && divOk d.L_P d.P2Den &&
+    divOk d.L_P d.P3Den && divOk d.L_P d.P4Den && divOk d.L_P d.P5Den &&
+    divOk d.L_P d.den_P_d1 && divOk (d.L_P * d.L_P) d.den_P_d2 &&
+    divOk (d.L_P * d.L_P * d.L_P) d.den_P_d3
+  let C := (d.sLoDen * d.sLoDen) * (d.alphaDen * d.alphaDen) * (d.betaDen * d.betaDen) * d.L_plv
+  let S_den := 2 * C
+  let SDiv := divOk d.L_plv d.P0Den && divOk d.L_plv d.P1Den && divOk d.L_plv d.P2Den &&
+    divOk d.L_plv d.P3Den && divOk d.L_plv d.P4Den && divOk d.L_plv d.P5Den &&
+    divOk d.L_plv d.den_lam0 && divOk d.L_plv d.den_lam1 && divOk d.L_plv d.den_lam2 &&
+    divOk d.L_plv d.den_lam3 && divOk d.L_plv d.den_lam5 &&
+    divOk d.L_plv d.den_v0 && divOk d.L_plv d.den_v1 && divOk d.L_plv d.den_v2 &&
+    divOk S_den d.den_S_d1 && divOk (S_den * S_den) d.den_S_d2 &&
+    divOk (S_den * S_den * S_den) d.den_S_d3 && divOk (S_den * S_den * S_den * S_den) d.den_S_d4
+  let fbDiv := divOk d.L_fb d.den_lam0 && divOk d.L_fb d.den_lam1 && divOk d.L_fb d.den_lam2 &&
+    divOk d.L_fb d.den_lam3 && divOk d.L_fb d.den_lam5 &&
+    divOk d.L_fb d.den_cf && divOk d.L_fb d.den_one_minus_cf
+  let c1Div := divOk d.L_c1 d.den_v0 && divOk d.L_c1 d.den_v1 && divOk d.L_c1 d.den_v2 &&
+    divOk d.L_c1 d.c1Den
+  -- 1. f-balance and cf + (1 - cf) = 1:
+  let l0fb := ipolyScale (d.L_fb / d.den_lam0) d.poly_lam0
+  let l1fb := ipolyScale (d.L_fb / d.den_lam1) d.poly_lam1
+  let l2fb := ipolyScale (d.L_fb / d.den_lam2) d.poly_lam2
+  let l3fb := ipolyScale (d.L_fb / d.den_lam3) d.poly_lam3
+  let l5fb := ipolyScale (d.L_fb / d.den_lam5) d.poly_lam5
+  let cffb := ipolyScale (d.L_fb / d.den_cf) d.poly_cf
+  let omcffb := ipolyScale (d.L_fb / d.den_one_minus_cf) d.poly_one_minus_cf
+  let fbOk :=
+    ipolyEq cffb (ipolySub (ipolySub l0fb l1fb) l5fb) &&
+    ipolyEq (ipolyAdd cffb omcffb) [d.L_fb] &&
+    ipolyEq l2fb (ipolyAdd (ipolyAdd (ipolyAdd (ipolySub [d.L_fb] l0fb) l1fb) l3fb) (ipolyScale 2 l5fb))
+  -- 2. c1 = 2 * (v0 + v1 + v2):
+  let v0c := ipolyScale (d.L_c1 / d.den_v0) d.poly_v0
+  let v1c := ipolyScale (d.L_c1 / d.den_v1) d.poly_v1
+  let v2c := ipolyScale (d.L_c1 / d.den_v2) d.poly_v2
+  let c1c := ipolyScale (d.L_c1 / d.c1Den) d.c1Poly
+  let c1Ok := ipolyEq c1c (ipolyScale 2 (ipolyAdd (ipolyAdd v0c v1c) v2c))
+  -- 3. P_d1, P_d2, P_d3 reconstructed from P0..P5:
+  let p0 := ipolyScale (d.L_P / d.P0Den) d.P0Poly
+  let p1 := ipolyScale (d.L_P / d.P1Den) d.P1Poly
+  let p2 := ipolyScale (d.L_P / d.P2Den) d.P2Poly
+  let p3 := ipolyScale (d.L_P / d.P3Den) d.P3Poly
+  let p4 := ipolyScale (d.L_P / d.P4Den) d.P4Poly
+  let p5 := ipolyScale (d.L_P / d.P5Den) d.P5Poly
+  let POk :=
+    ipolyEq p0 (ipolyScale (d.L_P / d.den_P_d1) d.poly_P_d1) &&
+    ipolyEq (ipolyDet2 p0 p1 p3) (ipolyScale ((d.L_P * d.L_P) / d.den_P_d2) d.poly_P_d2) &&
+    ipolyEq (ipolyDet3 p0 p1 p2 p3 p4 p5) (ipolyScale ((d.L_P * d.L_P * d.L_P) / d.den_P_d3) d.poly_P_d3)
+  -- 4. S_d1, S_d2, S_d3, S_d4 reconstructed from (alpha, beta, q, P, lam, v):
+  let (s00, s01, s02, s03, s11, s12, s13, s22, s23, s33) := hb1PatchS2Polys d
+  let SOk :=
+    ipolyEq s00 (ipolyScale (S_den / d.den_S_d1) d.poly_S_d1) &&
+    ipolyEq (ipolyDet2 s00 s01 s11) (ipolyScale ((S_den * S_den) / d.den_S_d2) d.poly_S_d2) &&
+    ipolyEq (ipolyDet3 s00 s01 s02 s11 s12 s22) (ipolyScale ((S_den * S_den * S_den) / d.den_S_d3) d.poly_S_d3) &&
+    ipolyEq (ipolyDet4 s00 s01 s02 s03 s11 s12 s13 s22 s23 s33)
+      (ipolyScale ((S_den * S_den * S_den * S_den) / d.den_S_d4) d.poly_S_d4)
+  densPos && PDiv && SDiv && fbDiv && c1Div && fbOk && c1Ok && POk && SOk
+
+private theorem ofInt_scale_div_eq {K : Type u} [OrderedField K] {L D : Int} (p : List Int) (u : K)
+    (hD : 0 < D) (hdiv : (L / D) * D = L) :
+    evalIPoly K (ipolyScale (L / D) p) u = ofInt K L * (evalIPoly K p u / ofInt K D) := by
+  rw [evalIPoly_scale]
+  have hDpos : (0 : K) < ofInt K D := ofInt_pos hD
+  have hDne : ofInt K D ≠ 0 := ne_of_gt hDpos
+  apply mul_right_cancel hDne
+  have h1 : ofInt K (L / D) * evalIPoly K p u * ofInt K D =
+      (ofInt K (L / D) * ofInt K D) * evalIPoly K p u := by ac_rfl
+  have h2 : ofInt K L * (evalIPoly K p u / ofInt K D) * ofInt K D =
+      ofInt K L * ((evalIPoly K p u / ofInt K D) * ofInt K D) := by ac_rfl
+  rw [h1, h2, ← ofInt_mul, hdiv, div_mul_cancel _ hDne]
+
+private theorem pos_of_mul_pos_eq {K : Type u} [OrderedField K] {C x rhs : K}
+    (hC : 0 < C) (heq : C * x = rhs) (hrhs : 0 < rhs) : 0 < x := by
+  have h1 : 0 < C * x := by rw [heq]; exact hrhs
+  have hinv : 0 < 1 / C := div_pos OrderedField.zero_lt_one hC
+  have h2 := OrderedField.mul_pos hinv h1
+  have ha : (1 / C) * (C * x) = ((1 / C) * C) * x := by ac_rfl
+  rw [ha, div_mul_cancel 1 (ne_of_gt hC), OrderedField.one_mul] at h2
+  exact h2
+
+private theorem mul_left_cancel_of_ne {K : Type u} [OrderedField K] {c x y : K}
+    (hc : c ≠ 0) (h : c * x = c * y) : x = y := by
+  apply mul_right_cancel hc
+  rw [OrderedField.mul_comm x c, OrderedField.mul_comm y c]; exact h
+
+/-- **Generic Soundness Theorem for Any Heavy-Ball Continuum Patch**:
+    From `hb1PatchReconstructOk d = true` plus Bernstein positivity of the 15 Lyapunov
+    polynomials (`lam0,1,2,3,5`, `cf`, `one_minus_cf`, `v0,1,2`, `P_d1..P_d3`, `S_d1..S_d4`),
+    certifies the concrete trajectory stationarity bound on ANY Heavy-Ball trajectory in
+    ANY `[OrderedField K]` and `[InnerSpace K E]`! -/
+theorem hb1Patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    (d : HB1PatchData) (hrec : hb1PatchReconstructOk d = true)
+    {s u : K} (hs0 : 0 < s)
+    (hs_eq : s = ofInt K d.sLoNum / ofInt K d.sLoDen + u)
+    (hl0p : 0 < evalIPoly K d.poly_lam0 u) (hl1p : 0 < evalIPoly K d.poly_lam1 u)
+    (hl2p : 0 < evalIPoly K d.poly_lam2 u) (hl3p : 0 < evalIPoly K d.poly_lam3 u)
+    (hl5p : 0 < evalIPoly K d.poly_lam5 u)
+    (hcfp : 0 < evalIPoly K d.poly_cf u) (homcfp : 0 < evalIPoly K d.poly_one_minus_cf u)
+    (hv0p : 0 < evalIPoly K d.poly_v0 u) (hv1p : 0 < evalIPoly K d.poly_v1 u)
+    (hv2p : 0 < evalIPoly K d.poly_v2 u)
+    (hPd1p : 0 < evalIPoly K d.poly_P_d1 u) (hPd2p : 0 < evalIPoly K d.poly_P_d2 u)
+    (hPd3p : 0 < evalIPoly K d.poly_P_d3 u)
+    (hSd1p : 0 < evalIPoly K d.poly_S_d1 u) (hSd2p : 0 < evalIPoly K d.poly_S_d2 u)
+    (hSd3p : 0 < evalIPoly K d.poly_S_d3 u) (hSd4p : 0 < evalIPoly K d.poly_S_d4 u)
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
+    (hlb : DescentLB f g f_star)
+    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
+    (hhb : ∀ k : Nat, x (k + 2) - x (k + 1) =
+      InnerSpace.smul (-(evalIPoly K d.alphaPoly u / ofInt K d.alphaDen)) (g (x (k + 1))) +
+      InnerSpace.smul (evalIPoly K d.betaPoly u / ofInt K d.betaDen) (x (k + 1) - x k))
+    (hgmin : ∀ k : Nat, gmin ≤ nsq (g (x k)))
+    (M : Nat) :
+    (1 + (evalIPoly K d.c1Poly u / ofInt K d.c1Den) * ofNat K M) * gmin ≤
+      twoK K * hb1ContPot
+        (evalIPoly K d.poly_cf u / ofInt K d.den_cf)
+        (evalIPoly K d.P0Poly u / ofInt K d.P0Den)
+        (evalIPoly K d.P1Poly u / ofInt K d.P1Den)
+        (evalIPoly K d.P2Poly u / ofInt K d.P2Den)
+        (evalIPoly K d.P3Poly u / ofInt K d.P3Den)
+        (evalIPoly K d.P4Poly u / ofInt K d.P4Den)
+        (evalIPoly K d.P5Poly u / ofInt K d.P5Den)
+        f g x f_star 0 := by
+  unfold hb1PatchReconstructOk at hrec
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hrec
+  rcases hrec with ⟨⟨⟨⟨⟨⟨⟨⟨hdens, hPDiv⟩, hSDiv⟩, hfbDiv⟩, hc1Div⟩, hfbOk⟩, hc1Ok⟩, hPOk⟩, hSOk⟩
+  rcases hdens with ⟨⟨⟨⟨⟨⟨hsLoD_p, haD_p⟩, hbD_p⟩, hLP_p⟩, hLplv_p⟩, hLfb_p⟩, hLc1_p⟩
+  rcases hPDiv with ⟨⟨⟨⟨⟨⟨⟨⟨⟨hP0_p, hP0_dP⟩, ⟨hP1_p, hP1_dP⟩⟩, ⟨hP2_p, hP2_dP⟩⟩, ⟨hP3_p, hP3_dP⟩⟩,
+    ⟨hP4_p, hP4_dP⟩⟩, ⟨hP5_p, hP5_dP⟩⟩, ⟨hPd1_p, hPd1_dP⟩⟩, ⟨hPd2_p, hPd2_dP⟩⟩, ⟨hPd3_p, hPd3_dP⟩⟩
+  rcases hSDiv with ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨_, hP0_dS⟩, ⟨_, hP1_dS⟩⟩, ⟨_, hP2_dS⟩⟩, ⟨_, hP3_dS⟩⟩,
+    ⟨_, hP4_dS⟩⟩, ⟨_, hP5_dS⟩⟩, ⟨hl0_p, hl0_dS⟩⟩, ⟨hl1_p, hl1_dS⟩⟩, ⟨hl2_p, hl2_dS⟩⟩,
+    ⟨hl3_p, hl3_dS⟩⟩, ⟨hl5_p, hl5_dS⟩⟩, ⟨hv0_p, hv0_dS⟩⟩, ⟨hv1_p, hv1_dS⟩⟩, ⟨hv2_p, hv2_dS⟩⟩,
+    ⟨hSd1_p, hSd1_dS⟩⟩, ⟨hSd2_p, hSd2_dS⟩⟩, ⟨hSd3_p, hSd3_dS⟩⟩, ⟨hSd4_p, hSd4_dS⟩⟩
+  rcases hfbDiv with ⟨⟨⟨⟨⟨⟨⟨_, hl0_df⟩, ⟨_, hl1_df⟩⟩, ⟨_, hl2_df⟩⟩, ⟨_, hl3_df⟩⟩,
+    ⟨_, hl5_df⟩⟩, ⟨hcf_p, hcf_df⟩⟩, ⟨homcf_p, homcf_df⟩⟩
+  rcases hc1Div with ⟨⟨⟨⟨_, hv0_dc⟩, ⟨_, hv1_dc⟩⟩, ⟨_, hv2_dc⟩⟩, ⟨hc1_p, hc1_dc⟩⟩
+  rcases hfbOk with ⟨⟨hfb_cf, hfb_omcf⟩, hfb_l2⟩
+  rcases hPOk with ⟨⟨hP_id1, hP_id2⟩, hP_id3⟩
+  rcases hSOk with ⟨⟨⟨hS_id1, hS_id2⟩, hS_id3⟩, hS_id4⟩
+  -- Abbreviations in K:
+  let q : K := -(s * s)
+  let a : K := evalIPoly K d.alphaPoly u / ofInt K d.alphaDen
+  let b : K := evalIPoly K d.betaPoly u / ofInt K d.betaDen
+  let P0 : K := evalIPoly K d.P0Poly u / ofInt K d.P0Den
+  let P1 : K := evalIPoly K d.P1Poly u / ofInt K d.P1Den
+  let P2 : K := evalIPoly K d.P2Poly u / ofInt K d.P2Den
+  let P3 : K := evalIPoly K d.P3Poly u / ofInt K d.P3Den
+  let P4 : K := evalIPoly K d.P4Poly u / ofInt K d.P4Den
+  let P5 : K := evalIPoly K d.P5Poly u / ofInt K d.P5Den
+  let l0 : K := evalIPoly K d.poly_lam0 u / ofInt K d.den_lam0
+  let l1 : K := evalIPoly K d.poly_lam1 u / ofInt K d.den_lam1
+  let l2 : K := evalIPoly K d.poly_lam2 u / ofInt K d.den_lam2
+  let l3 : K := evalIPoly K d.poly_lam3 u / ofInt K d.den_lam3
+  let l5 : K := evalIPoly K d.poly_lam5 u / ofInt K d.den_lam5
+  let v0 : K := evalIPoly K d.poly_v0 u / ofInt K d.den_v0
+  let v1 : K := evalIPoly K d.poly_v1 u / ofInt K d.den_v1
+  let v2 : K := evalIPoly K d.poly_v2 u / ofInt K d.den_v2
+  let cf : K := evalIPoly K d.poly_cf u / ofInt K d.den_cf
+  let omcf : K := evalIPoly K d.poly_one_minus_cf u / ofInt K d.den_one_minus_cf
+  let c1 : K := evalIPoly K d.c1Poly u / ofInt K d.c1Den
+  -- 1 - q = 1 + s² > 0:
+  have h1mq_pos : 0 < 1 - q := by
+    change 0 < 1 - -(s * s)
+    rw [OrderedField.sub_eq_add_neg, neg_neg]
+    exact add_pos OrderedField.zero_lt_one (OrderedField.mul_pos hs0 hs0)
+  -- Nonnegativity of l_r, v_i, cf, 1 - cf:
+  have hl0_nn : 0 ≤ l0 := le_of_lt (div_pos hl0p (ofInt_pos hl0_p))
+  have hl1_nn : 0 ≤ l1 := le_of_lt (div_pos hl1p (ofInt_pos hl1_p))
+  have hl2_nn : 0 ≤ l2 := le_of_lt (div_pos hl2p (ofInt_pos hl2_p))
+  have hl3_nn : 0 ≤ l3 := le_of_lt (div_pos hl3p (ofInt_pos hl3_p))
+  have hl5_nn : 0 ≤ l5 := le_of_lt (div_pos hl5p (ofInt_pos hl5_p))
+  have hv0_nn : 0 ≤ v0 := le_of_lt (div_pos hv0p (ofInt_pos hv0_p))
+  have hv1_nn : 0 ≤ v1 := le_of_lt (div_pos hv1p (ofInt_pos hv1_p))
+  have hv2_nn : 0 ≤ v2 := le_of_lt (div_pos hv2p (ofInt_pos hv2_p))
+  have hcf_nn : 0 ≤ cf := le_of_lt (div_pos hcfp (ofInt_pos hcf_p))
+  have homcf_nn : 0 ≤ omcf := le_of_lt (div_pos homcfp (ofInt_pos homcf_p))
+  -- Exact f-balance identities from hfb_cf, hfb_omcf, hfb_l2:
+  have hLfb_pos : (0 : K) < ofInt K d.L_fb := ofInt_pos hLfb_p
+  have hLfb_ne : ofInt K d.L_fb ≠ 0 := ne_of_gt hLfb_pos
+  have hcf_eq : cf = l0 - l1 - l5 := by
+    apply mul_left_cancel_of_ne hLfb_ne
+    have h := evalIPoly_eq_of_ipolyEq (K := K) hfb_cf u
+    simp only [evalIPoly_sub] at h
+    rw [ofInt_scale_div_eq _ u hcf_p (beq_iff_eq.mp hcf_df),
+        ofInt_scale_div_eq _ u hl0_p (beq_iff_eq.mp hl0_df),
+        ofInt_scale_div_eq _ u hl1_p (beq_iff_eq.mp hl1_df),
+        ofInt_scale_div_eq _ u hl5_p (beq_iff_eq.mp hl5_df)] at h
+    rw [left_distrib_sub, left_distrib_sub]; exact h
+  have hcf_le1 : cf ≤ 1 := by
+    have hsum : cf + omcf = 1 := by
+      apply mul_left_cancel_of_ne hLfb_ne
+      have h := evalIPoly_eq_of_ipolyEq (K := K) hfb_omcf u
+      simp only [evalIPoly_add, evalIPoly_cons, evalIPoly_nil, mul_zero, add_zero] at h
+      rw [ofInt_scale_div_eq _ u hcf_p (beq_iff_eq.mp hcf_df),
+          ofInt_scale_div_eq _ u homcf_p (beq_iff_eq.mp homcf_df)] at h
+      rw [OrderedField.left_distrib, mul_one]; exact h
+    have hle := add_le_add (OrderedField.le_refl cf) homcf_nn
+    rw [add_zero, hsum] at hle; exact hle
+  have hl2_eq : l2 = 1 - l0 + l1 + l3 + twoK K * l5 := by
+    apply mul_left_cancel_of_ne hLfb_ne
+    have h := evalIPoly_eq_of_ipolyEq (K := K) hfb_l2 u
+    conv at h => rhs; rw [evalIPoly_add, evalIPoly_add, evalIPoly_add, evalIPoly_sub, evalIPoly_cons, evalIPoly_nil, mul_zero, add_zero, evalIPoly_scale (2 : Int)]
+    rw [ofInt_scale_div_eq _ u hl2_p (beq_iff_eq.mp hl2_df),
+        ofInt_scale_div_eq _ u hl0_p (beq_iff_eq.mp hl0_df),
+        ofInt_scale_div_eq _ u hl1_p (beq_iff_eq.mp hl1_df),
+        ofInt_scale_div_eq _ u hl3_p (beq_iff_eq.mp hl3_df),
+        ofInt_scale_div_eq _ u hl5_p (beq_iff_eq.mp hl5_df)] at h
+    have h2 : ofInt K 2 = twoK K := ofNat_two_eq_twoK
+    rw [h2] at h
+    simp only [OrderedField.left_distrib, left_distrib_sub, mul_one]
+    have ha : twoK K * (ofInt K d.L_fb * l5) = ofInt K d.L_fb * (twoK K * l5) := by ac_rfl
+    rw [ha] at h; exact h
+  have hc1_eq : c1 = twoK K * (v0 + v1 + v2) := by
+    have hLc1_ne : ofInt K d.L_c1 ≠ 0 := ne_of_gt (ofInt_pos hLc1_p)
+    apply mul_left_cancel_of_ne hLc1_ne
+    have h := evalIPoly_eq_of_ipolyEq (K := K) hc1Ok u
+    conv at h => rhs; rw [evalIPoly_scale, evalIPoly_add, evalIPoly_add]
+    rw [ofInt_scale_div_eq _ u hc1_p (beq_iff_eq.mp hc1_dc),
+        ofInt_scale_div_eq _ u hv0_p (beq_iff_eq.mp hv0_dc),
+        ofInt_scale_div_eq _ u hv1_p (beq_iff_eq.mp hv1_dc),
+        ofInt_scale_div_eq _ u hv2_p (beq_iff_eq.mp hv2_dc)] at h
+    have h2 : ofInt K 2 = twoK K := ofNat_two_eq_twoK
+    rw [h2] at h
+    have ha : ofInt K d.L_c1 * (twoK K * (v0 + v1 + v2)) =
+        twoK K * (ofInt K d.L_c1 * v0 + ofInt K d.L_c1 * v1 + ofInt K d.L_c1 * v2) := by
+      simp only [OrderedField.left_distrib]; ac_rfl
+    rw [ha]; exact h
+  -- Positive leading minors of P from hPOk:
+  have hLP_pos : (0 : K) < ofInt K d.L_P := ofInt_pos hLP_p
+  have hP1 : 0 < P0 := by
+    have h := evalIPoly_eq_of_ipolyEq (K := K) hP_id1 u
+    rw [ofInt_scale_div_eq _ u hP0_p (beq_iff_eq.mp hP0_dP),
+        ofInt_scale_div_eq _ u hPd1_p (beq_iff_eq.mp hPd1_dP)] at h
+    exact pos_of_mul_pos_eq hLP_pos h (OrderedField.mul_pos hLP_pos (div_pos hPd1p (ofInt_pos hPd1_p)))
+  have hP2 : 0 < P0 * P3 - P1 * P1 := by
+    have h := evalIPoly_eq_of_ipolyEq (K := K) hP_id2 u
+    rw [evalIPoly_ipolyDet2,
+        ofInt_scale_div_eq _ u hP0_p (beq_iff_eq.mp hP0_dP),
+        ofInt_scale_div_eq _ u hP1_p (beq_iff_eq.mp hP1_dP),
+        ofInt_scale_div_eq _ u hP3_p (beq_iff_eq.mp hP3_dP),
+        ofInt_scale_div_eq _ u hPd2_p (beq_iff_eq.mp hPd2_dP),
+        det2_scale, ofInt_mul] at h
+    exact pos_of_mul_pos_eq (OrderedField.mul_pos hLP_pos hLP_pos) h
+      (OrderedField.mul_pos (OrderedField.mul_pos hLP_pos hLP_pos) (div_pos hPd2p (ofInt_pos hPd2_p)))
+  have hP3 : 0 < det3 P0 P1 P2 P3 P4 P5 := by
+    have h := evalIPoly_eq_of_ipolyEq (K := K) hP_id3 u
+    rw [evalIPoly_ipolyDet3,
+        ofInt_scale_div_eq _ u hP0_p (beq_iff_eq.mp hP0_dP),
+        ofInt_scale_div_eq _ u hP1_p (beq_iff_eq.mp hP1_dP),
+        ofInt_scale_div_eq _ u hP2_p (beq_iff_eq.mp hP2_dP),
+        ofInt_scale_div_eq _ u hP3_p (beq_iff_eq.mp hP3_dP),
+        ofInt_scale_div_eq _ u hP4_p (beq_iff_eq.mp hP4_dP),
+        ofInt_scale_div_eq _ u hP5_p (beq_iff_eq.mp hP5_dP),
+        ofInt_scale_div_eq _ u hPd3_p (beq_iff_eq.mp hPd3_dP),
+        det3_scale, ofInt_mul, ofInt_mul] at h
+    exact pos_of_mul_pos_eq (OrderedField.mul_pos (OrderedField.mul_pos hLP_pos hLP_pos) hLP_pos) h
+      (OrderedField.mul_pos (OrderedField.mul_pos (OrderedField.mul_pos hLP_pos hLP_pos) hLP_pos)
+        (div_pos hPd3p (ofInt_pos hPd3_p)))
+  -- Evaluate all 10 entries of hb1PatchS2Polys d as C * hb1S2_ij!
+  let Ds : K := ofInt K d.sLoDen
+  let Da : K := ofInt K d.alphaDen
+  let Db : K := ofInt K d.betaDen
+  let L : K := ofInt K d.L_plv
+  let CK : K := (Ds * Ds) * (Da * Da) * (Db * Db) * L
+  have hDs_pos : 0 < Ds := ofInt_pos hsLoD_p
+  have hDa_pos : 0 < Da := ofInt_pos haD_p
+  have hDb_pos : 0 < Db := ofInt_pos hbD_p
+  have hL_pos : 0 < L := ofInt_pos hLplv_p
+  have hCK_pos : 0 < CK := OrderedField.mul_pos (OrderedField.mul_pos (OrderedField.mul_pos
+    (OrderedField.mul_pos hDs_pos hDs_pos) (OrderedField.mul_pos hDa_pos hDa_pos))
+    (OrderedField.mul_pos hDb_pos hDb_pos)) hL_pos
+  have hSden_pos : (0 : K) < ofInt K (2 * ((d.sLoDen * d.sLoDen) * (d.alphaDen * d.alphaDen) * (d.betaDen * d.betaDen) * d.L_plv)) := by
+    simp only [ofInt_mul]
+    exact OrderedField.mul_pos (ofInt_pos (by decide)) hCK_pos
+  have hsP_ev : evalIPoly K [d.sLoNum, d.sLoDen] u = Ds * s := by
+    simp only [evalIPoly_cons, evalIPoly_nil, mul_zero, add_zero]
+    rw [hs_eq, OrderedField.left_distrib, mul_div_cancel _ (ne_of_gt hDs_pos), OrderedField.mul_comm u Ds]
+  have hqS_ev : evalIPoly K (ipolyNeg (ipolyMul [d.sLoNum, d.sLoDen] [d.sLoNum, d.sLoDen])) u = (Ds * Ds) * q := by
+    simp only [evalIPoly_neg, evalIPoly_mul, hsP_ev, q, mul_neg]; ac_rfl
+  have homqS_ev : evalIPoly K (ipolySub [d.sLoDen * d.sLoDen] (ipolyNeg (ipolyMul [d.sLoNum, d.sLoDen] [d.sLoNum, d.sLoDen]))) u =
+      (Ds * Ds) * (1 - q) := by
+    simp only [evalIPoly_sub, evalIPoly_cons, evalIPoly_nil, mul_zero, add_zero, hqS_ev, ofInt_mul]
+    rw [left_distrib_sub, mul_one]
+  have haP_ev : evalIPoly K d.alphaPoly u = Da * a := by
+    dsimp only [a, Da]; rw [mul_div_cancel _ (ne_of_gt hDa_pos)]
+  have hbP_ev : evalIPoly K d.betaPoly u = Db * b := by
+    dsimp only [b, Db]; rw [mul_div_cancel _ (ne_of_gt hDb_pos)]
+  have h2K : ofInt K 2 = twoK K := ofNat_two_eq_twoK
+  have hP0L : evalIPoly K (ipolyScale (d.L_plv / d.P0Den) d.P0Poly) u = L * P0 := ofInt_scale_div_eq _ u hP0_p (beq_iff_eq.mp hP0_dS)
+  have hP1L : evalIPoly K (ipolyScale (d.L_plv / d.P1Den) d.P1Poly) u = L * P1 := ofInt_scale_div_eq _ u hP1_p (beq_iff_eq.mp hP1_dS)
+  have hP2L : evalIPoly K (ipolyScale (d.L_plv / d.P2Den) d.P2Poly) u = L * P2 := ofInt_scale_div_eq _ u hP2_p (beq_iff_eq.mp hP2_dS)
+  have hP3L : evalIPoly K (ipolyScale (d.L_plv / d.P3Den) d.P3Poly) u = L * P3 := ofInt_scale_div_eq _ u hP3_p (beq_iff_eq.mp hP3_dS)
+  have hP4L : evalIPoly K (ipolyScale (d.L_plv / d.P4Den) d.P4Poly) u = L * P4 := ofInt_scale_div_eq _ u hP4_p (beq_iff_eq.mp hP4_dS)
+  have hP5L : evalIPoly K (ipolyScale (d.L_plv / d.P5Den) d.P5Poly) u = L * P5 := ofInt_scale_div_eq _ u hP5_p (beq_iff_eq.mp hP5_dS)
+  have hl0L : evalIPoly K (ipolyScale (d.L_plv / d.den_lam0) d.poly_lam0) u = L * l0 := ofInt_scale_div_eq _ u hl0_p (beq_iff_eq.mp hl0_dS)
+  have hl1L : evalIPoly K (ipolyScale (d.L_plv / d.den_lam1) d.poly_lam1) u = L * l1 := ofInt_scale_div_eq _ u hl1_p (beq_iff_eq.mp hl1_dS)
+  have hl2L : evalIPoly K (ipolyScale (d.L_plv / d.den_lam2) d.poly_lam2) u = L * l2 := ofInt_scale_div_eq _ u hl2_p (beq_iff_eq.mp hl2_dS)
+  have hl3L : evalIPoly K (ipolyScale (d.L_plv / d.den_lam3) d.poly_lam3) u = L * l3 := ofInt_scale_div_eq _ u hl3_p (beq_iff_eq.mp hl3_dS)
+  have hl5L : evalIPoly K (ipolyScale (d.L_plv / d.den_lam5) d.poly_lam5) u = L * l5 := ofInt_scale_div_eq _ u hl5_p (beq_iff_eq.mp hl5_dS)
+  have hv0L : evalIPoly K (ipolyScale (d.L_plv / d.den_v0) d.poly_v0) u = L * v0 := ofInt_scale_div_eq _ u hv0_p (beq_iff_eq.mp hv0_dS)
+  have hv1L : evalIPoly K (ipolyScale (d.L_plv / d.den_v1) d.poly_v1) u = L * v1 := ofInt_scale_div_eq _ u hv1_p (beq_iff_eq.mp hv1_dS)
+  have hv2L : evalIPoly K (ipolyScale (d.L_plv / d.den_v2) d.poly_v2) u = L * v2 := ofInt_scale_div_eq _ u hv2_p (beq_iff_eq.mp hv2_dS)
+  -- Match each of the 10 reconstructed entries of hb1PatchS2Polys d with CK * hb1S2_ij:
+  have hs00_ev : evalIPoly K (hb1PatchS2Polys d).1 u = CK * hb1S2_00 q b P0 l0 l1 l2 l3 l5 := by
+    simp only [hb1PatchS2Polys, evalIPoly_add, evalIPoly_sub, evalIPoly_mul, evalIPoly_scale,
+      evalIPoly_cons, evalIPoly_nil, mul_zero, add_zero, hqS_ev, homqS_ev, hbP_ev, hP0L, hl0L, hl1L, hl2L, hl3L, hl5L,
+      ofInt_mul, h2K, hb1S2_00, CK, Ds, Da, Db, L]
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+      mul_one, OrderedField.one_mul, mul_neg, neg_mul]; ac_rfl
+  have hs01_ev : evalIPoly K (hb1PatchS2Polys d).2.1 u = CK * hb1S2_01 q b P1 l0 l1 l5 := by
+    simp only [hb1PatchS2Polys, evalIPoly_add, evalIPoly_mul, evalIPoly_scale,
+      evalIPoly_cons, evalIPoly_nil, mul_zero, add_zero, hqS_ev, homqS_ev, hbP_ev, hP1L, hl0L, hl1L, hl5L,
+      ofInt_mul, h2K, hb1S2_01, CK, Ds, Da, Db, L]
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+      mul_one, OrderedField.one_mul, mul_neg, neg_mul]; ac_rfl
+  have hs02_ev : evalIPoly K (hb1PatchS2Polys d).2.2.1 u = CK * hb1S2_02 q a b P0 P1 P2 l0 l1 l2 l3 l5 := by
+    simp only [hb1PatchS2Polys, evalIPoly_add, evalIPoly_sub, evalIPoly_mul, evalIPoly_scale,
+      evalIPoly_cons, evalIPoly_nil, mul_zero, add_zero, hqS_ev, homqS_ev, haP_ev, hbP_ev,
+      hP0L, hP1L, hP2L, hl0L, hl1L, hl2L, hl3L, hl5L, ofInt_mul, h2K, hb1S2_02, CK, Ds, Da, Db, L]
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+      mul_one, mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+  have hs03_ev : evalIPoly K (hb1PatchS2Polys d).2.2.2.1 u = CK * hb1S2_03 q b P2 l2 l3 l5 := by
+    simp only [hb1PatchS2Polys, evalIPoly_add, evalIPoly_sub, evalIPoly_mul, evalIPoly_scale,
+      evalIPoly_cons, evalIPoly_nil, mul_zero, add_zero, hqS_ev, homqS_ev, hbP_ev,
+      hP2L, hl2L, hl3L, hl5L, ofInt_neg, ofInt_mul, h2K, hb1S2_03, CK, Ds, Da, Db, L]
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+      mul_one, mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+  have hs11_ev : evalIPoly K (hb1PatchS2Polys d).2.2.2.2.1 u = CK * hb1S2_11 q P3 v0 l0 l1 l5 := by
+    simp only [hb1PatchS2Polys, evalIPoly_add, evalIPoly_sub, evalIPoly_mul, evalIPoly_scale,
+      homqS_ev, hP3L, hv0L, hl0L, hl1L, hl5L, ofInt_mul, h2K, hb1S2_11, CK, Ds, Da, Db, L]
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+      mul_one, mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+  have hs12_ev : evalIPoly K (hb1PatchS2Polys d).2.2.2.2.2.1 u = CK * hb1S2_12 q a P4 l0 l1 l5 := by
+    simp only [hb1PatchS2Polys, evalIPoly_add, evalIPoly_sub, evalIPoly_mul, evalIPoly_scale,
+      homqS_ev, haP_ev, hP4L, hl0L, hl1L, hl5L, ofInt_mul, h2K, hb1S2_12, CK, Ds, Da, Db, L]
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+      mul_one, mul_neg, neg_mul, neg_add]; ac_rfl
+  have hs13_ev : evalIPoly K (hb1PatchS2Polys d).2.2.2.2.2.2.1 u = CK * hb1S2_13 l5 := by
+    simp only [hb1PatchS2Polys, evalIPoly_scale, hl5L, ofInt_neg, ofInt_mul, hb1S2_13, CK, Ds, Da, Db, L]
+    simp only [mul_neg, neg_mul]; ac_rfl
+  have hs22_ev : evalIPoly K (hb1PatchS2Polys d).2.2.2.2.2.2.2.1 u = CK * hb1S2_22 q a P0 P1 P3 P5 v1 l0 l1 l2 l3 l5 := by
+    simp only [hb1PatchS2Polys, evalIPoly_add, evalIPoly_sub, evalIPoly_neg, evalIPoly_mul, evalIPoly_scale,
+      evalIPoly_cons, evalIPoly_nil, mul_zero, add_zero, hqS_ev, homqS_ev, haP_ev,
+      hP0L, hP1L, hP3L, hP5L, hv1L, hl0L, hl1L, hl2L, hl3L, hl5L, ofInt_mul, h2K, hb1S2_22, CK, Ds, Da, Db, L]
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+      OrderedField.one_mul, mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+  have hs23_ev : evalIPoly K (hb1PatchS2Polys d).2.2.2.2.2.2.2.2.1 u = CK * hb1S2_23 q a P2 P4 l2 l3 l5 := by
+    simp only [hb1PatchS2Polys, evalIPoly_add, evalIPoly_sub, evalIPoly_mul, evalIPoly_scale,
+      evalIPoly_cons, evalIPoly_nil, mul_zero, add_zero, hqS_ev, homqS_ev, haP_ev,
+      hP2L, hP4L, hl2L, hl3L, hl5L, ofInt_mul, h2K, hb1S2_23, CK, Ds, Da, Db, L]
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+      OrderedField.one_mul, mul_neg, neg_mul]; ac_rfl
+  have hs33_ev : evalIPoly K (hb1PatchS2Polys d).2.2.2.2.2.2.2.2.2 u = CK * hb1S2_33 q P5 v2 l2 l3 l5 := by
+    simp only [hb1PatchS2Polys, evalIPoly_add, evalIPoly_sub, evalIPoly_neg, evalIPoly_mul, evalIPoly_scale,
+      homqS_ev, hP5L, hv2L, hl2L, hl3L, hl5L, ofInt_mul, h2K, hb1S2_33, CK, Ds, Da, Db, L]
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+      mul_one, mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+  -- Positive leading minors of (2*S_sc) from hSOk:
+  have hS1 : 0 < hb1S2_00 q b P0 l0 l1 l2 l3 l5 := by
+    have h := evalIPoly_eq_of_ipolyEq (K := K) hS_id1 u
+    rw [hs00_ev, ofInt_scale_div_eq _ u hSd1_p (beq_iff_eq.mp hSd1_dS)] at h
+    exact pos_of_mul_pos_eq hCK_pos h (OrderedField.mul_pos hSden_pos (div_pos hSd1p (ofInt_pos hSd1_p)))
+  have hS2 : 0 < hb1S2_00 q b P0 l0 l1 l2 l3 l5 * hb1S2_11 q P3 v0 l0 l1 l5 -
+      hb1S2_01 q b P1 l0 l1 l5 * hb1S2_01 q b P1 l0 l1 l5 := by
+    have h := evalIPoly_eq_of_ipolyEq (K := K) hS_id2 u
+    rw [evalIPoly_ipolyDet2, hs00_ev, hs01_ev, hs11_ev, det2_scale,
+        ofInt_scale_div_eq _ u hSd2_p (beq_iff_eq.mp hSd2_dS), ofInt_mul] at h
+    exact pos_of_mul_pos_eq (OrderedField.mul_pos hCK_pos hCK_pos) h
+      (OrderedField.mul_pos (OrderedField.mul_pos hSden_pos hSden_pos) (div_pos hSd2p (ofInt_pos hSd2_p)))
+  have hS3 : 0 < det3 (hb1S2_00 q b P0 l0 l1 l2 l3 l5) (hb1S2_01 q b P1 l0 l1 l5)
+      (hb1S2_02 q a b P0 P1 P2 l0 l1 l2 l3 l5) (hb1S2_11 q P3 v0 l0 l1 l5)
+      (hb1S2_12 q a P4 l0 l1 l5) (hb1S2_22 q a P0 P1 P3 P5 v1 l0 l1 l2 l3 l5) := by
+    have h := evalIPoly_eq_of_ipolyEq (K := K) hS_id3 u
+    rw [evalIPoly_ipolyDet3, hs00_ev, hs01_ev, hs02_ev, hs11_ev, hs12_ev, hs22_ev, det3_scale,
+        ofInt_scale_div_eq _ u hSd3_p (beq_iff_eq.mp hSd3_dS), ofInt_mul, ofInt_mul] at h
+    exact pos_of_mul_pos_eq (OrderedField.mul_pos (OrderedField.mul_pos hCK_pos hCK_pos) hCK_pos) h
+      (OrderedField.mul_pos (OrderedField.mul_pos (OrderedField.mul_pos hSden_pos hSden_pos) hSden_pos)
+        (div_pos hSd3p (ofInt_pos hSd3_p)))
+  have hS4 : 0 < det4 (hb1S2_00 q b P0 l0 l1 l2 l3 l5) (hb1S2_01 q b P1 l0 l1 l5)
+      (hb1S2_02 q a b P0 P1 P2 l0 l1 l2 l3 l5) (hb1S2_03 q b P2 l2 l3 l5)
+      (hb1S2_11 q P3 v0 l0 l1 l5) (hb1S2_12 q a P4 l0 l1 l5) (hb1S2_13 l5)
+      (hb1S2_22 q a P0 P1 P3 P5 v1 l0 l1 l2 l3 l5) (hb1S2_23 q a P2 P4 l2 l3 l5)
+      (hb1S2_33 q P5 v2 l2 l3 l5) := by
+    have h := evalIPoly_eq_of_ipolyEq (K := K) hS_id4 u
+    rw [evalIPoly_ipolyDet4, hs00_ev, hs01_ev, hs02_ev, hs03_ev, hs11_ev, hs12_ev, hs13_ev,
+        hs22_ev, hs23_ev, hs33_ev, det4_scale,
+        ofInt_scale_div_eq _ u hSd4_p (beq_iff_eq.mp hSd4_dS), ofInt_mul, ofInt_mul, ofInt_mul] at h
+    exact pos_of_mul_pos_eq (OrderedField.mul_pos (OrderedField.mul_pos (OrderedField.mul_pos hCK_pos hCK_pos) hCK_pos) hCK_pos) h
+      (OrderedField.mul_pos (OrderedField.mul_pos (OrderedField.mul_pos (OrderedField.mul_pos hSden_pos hSden_pos) hSden_pos) hSden_pos)
+        (div_pos hSd4p (ofInt_pos hSd4_p)))
+  exact hb1_continuum_trajectory_with_lb h1mq_pos hcf_nn hcf_le1
+    hl0_nn hl1_nn hl2_nn hl3_nn hl5_nn hv0_nn hv1_nn hv2_nn
+    hc1_eq hcf_eq.symm hl2_eq hP1 hP2 hP3 hS1 hS2 hS3 hS4 hlb hinterp hhb hgmin M
+
 namespace Patch0
 
 def sLoNum : Int := 0
@@ -562,6 +1688,56 @@ theorem patch_beats_gd {K : Type u} [OrderedField K] {s : K}
     rw [m1, m2, m3, m4]; ac_rfl
   rw [hL_poly, hR_poly, hc1, hc2, hc0]
 
+def patchData : HB1PatchData := {
+  sLoNum := sLoNum, sLoDen := sLoDen,
+  alphaDen := alphaDen, alphaPoly := alphaPoly, betaDen := betaDen, betaPoly := betaPoly,
+  P0Den := P0Den, P0Poly := P0Poly, P1Den := P1Den, P1Poly := P1Poly,
+  P2Den := P2Den, P2Poly := P2Poly, P3Den := P3Den, P3Poly := P3Poly,
+  P4Den := P4Den, P4Poly := P4Poly, P5Den := P5Den, P5Poly := P5Poly,
+  den_lam0 := den_lam0, poly_lam0 := poly_lam0, den_lam1 := den_lam1, poly_lam1 := poly_lam1,
+  den_lam2 := den_lam2, poly_lam2 := poly_lam2, den_lam3 := den_lam3, poly_lam3 := poly_lam3,
+  den_lam5 := den_lam5, poly_lam5 := poly_lam5,
+  den_v0 := den_v0, poly_v0 := poly_v0, den_v1 := den_v1, poly_v1 := poly_v1, den_v2 := den_v2, poly_v2 := poly_v2,
+  den_cf := den_cf, poly_cf := poly_cf, den_one_minus_cf := den_one_minus_cf, poly_one_minus_cf := poly_one_minus_cf,
+  c1Den := c1Den, c1Poly := c1Poly,
+  den_P_d1 := den_P_d1, poly_P_d1 := poly_P_d1, den_P_d2 := den_P_d2, poly_P_d2 := poly_P_d2, den_P_d3 := den_P_d3, poly_P_d3 := poly_P_d3,
+  den_S_d1 := den_S_d1, poly_S_d1 := poly_S_d1, den_S_d2 := den_S_d2, poly_S_d2 := poly_S_d2,
+  den_S_d3 := den_S_d3, poly_S_d3 := poly_S_d3, den_S_d4 := den_S_d4, poly_S_d4 := poly_S_d4,
+  L_P := 37091688056409881948606842733759700,
+  L_plv := 118156290945898860483519560764127855159679803571745460211186600,
+  L_fb := 1449739326930421707710712,
+  L_c1 := 1665961666245709272
+}
+
+theorem check_reconstruct : hb1PatchReconstructOk patchData = true := by decide
+
+theorem patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {s : K} (hs0 : 0 < s) (hsHi : s ≤ ofInt K 1 / ofInt K 7)
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
+    (hlb : DescentLB f g f_star)
+    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
+    (hhb : ∀ k : Nat, x (k + 2) - x (k + 1) =
+      InnerSpace.smul (-(alphaEval s)) (g (x (k + 1))) + InnerSpace.smul (betaEval s) (x (k + 1) - x k))
+    (hgmin : ∀ k : Nat, gmin ≤ nsq (g (x k))) (M : Nat) :
+    (1 + c1Eval s * ofNat K M) * gmin ≤
+      twoK K * hb1ContPot
+        (evalIPoly K poly_cf s / ofInt K den_cf)
+        (evalIPoly K P0Poly s / ofInt K P0Den) (evalIPoly K P1Poly s / ofInt K P1Den)
+        (evalIPoly K P2Poly s / ofInt K P2Den) (evalIPoly K P3Poly s / ofInt K P3Den)
+        (evalIPoly K P4Poly s / ofInt K P4Den) (evalIPoly K P5Poly s / ofInt K P5Den)
+        f g x f_star 0 := by
+  have hs_eq : s = ofInt K patchData.sLoNum / ofInt K patchData.sLoDen + s := by
+    change s = ofInt K 0 / ofInt K 1 + s
+    rw [zero_div_one_eq_zero, OrderedField.zero_add]
+  have hu0 : 0 ≤ s := le_of_lt hs0
+  exact hb1Patch_trajectory_with_lb patchData check_reconstruct hs0 hs_eq
+    (pos_lam0 hu0 hsHi) (pos_lam1 hu0 hsHi) (pos_lam2 hu0 hsHi) (pos_lam3 hu0 hsHi) (pos_lam5 hu0 hsHi)
+    (pos_cf hu0 hsHi) (pos_one_minus_cf hu0 hsHi)
+    (pos_v0 hu0 hsHi) (pos_v1 hu0 hsHi) (pos_v2 hu0 hsHi)
+    (pos_P_d1 hu0 hsHi) (pos_P_d2 hu0 hsHi) (pos_P_d3 hu0 hsHi)
+    (pos_S_d1 hu0 hsHi) (pos_S_d2 hu0 hsHi) (pos_S_d3 hu0 hsHi) (pos_S_d4 hu0 hsHi)
+    hlb hinterp hhb hgmin M
+
 end Patch0
 
 namespace Patch1
@@ -1088,6 +2264,76 @@ theorem patch_beats_gd {K : Type u} [OrderedField K] {s : K}
       rw [ha, div_mul_cancel _ (ne_of_gt hrd), div_mul_cancel _ (ne_of_gt hpivd)]
     rw [hL, hR1, hR2]; exact hid
   exact gd_all_h_dom_cubic hq0 hb1 hr_pos hsig_pos htau_pos hr_eq hsig_eq htau_eq
+
+def patchData : HB1PatchData := {
+  sLoNum := sLoNum, sLoDen := sLoDen,
+  alphaDen := alphaDen, alphaPoly := alphaPoly, betaDen := betaDen, betaPoly := betaPoly,
+  P0Den := P0Den, P0Poly := P0Poly, P1Den := P1Den, P1Poly := P1Poly,
+  P2Den := P2Den, P2Poly := P2Poly, P3Den := P3Den, P3Poly := P3Poly,
+  P4Den := P4Den, P4Poly := P4Poly, P5Den := P5Den, P5Poly := P5Poly,
+  den_lam0 := den_lam0, poly_lam0 := poly_lam0, den_lam1 := den_lam1, poly_lam1 := poly_lam1,
+  den_lam2 := den_lam2, poly_lam2 := poly_lam2, den_lam3 := den_lam3, poly_lam3 := poly_lam3,
+  den_lam5 := den_lam5, poly_lam5 := poly_lam5,
+  den_v0 := den_v0, poly_v0 := poly_v0, den_v1 := den_v1, poly_v1 := poly_v1, den_v2 := den_v2, poly_v2 := poly_v2,
+  den_cf := den_cf, poly_cf := poly_cf, den_one_minus_cf := den_one_minus_cf, poly_one_minus_cf := poly_one_minus_cf,
+  c1Den := c1Den, c1Poly := c1Poly,
+  den_P_d1 := den_P_d1, poly_P_d1 := poly_P_d1, den_P_d2 := den_P_d2, poly_P_d2 := poly_P_d2, den_P_d3 := den_P_d3, poly_P_d3 := poly_P_d3,
+  den_S_d1 := den_S_d1, poly_S_d1 := poly_S_d1, den_S_d2 := den_S_d2, poly_S_d2 := poly_S_d2,
+  den_S_d3 := den_S_d3, poly_S_d3 := poly_S_d3, den_S_d4 := den_S_d4, poly_S_d4 := poly_S_d4,
+  L_P := 181700964200838440669539261603798800,
+  L_plv := 21353877419722396822566397536857610341307314449857683982225816248989200,
+  L_fb := 260548729809316036438637417130,
+  L_c1 := 800827840385759626440
+}
+
+theorem check_reconstruct : hb1PatchReconstructOk patchData = true := by decide
+
+theorem patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {s : K} (hsLo : ofInt K 1 / ofInt K 7 ≤ s) (hsHi : s ≤ ofInt K 1 / ofInt K 3)
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
+    (hlb : DescentLB f g f_star)
+    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
+    (hhb : ∀ k : Nat, x (k + 2) - x (k + 1) =
+      InnerSpace.smul (-(alphaEval (s - ofInt K 1 / ofInt K 7))) (g (x (k + 1))) +
+      InnerSpace.smul (betaEval (s - ofInt K 1 / ofInt K 7)) (x (k + 1) - x k))
+    (hgmin : ∀ k : Nat, gmin ≤ nsq (g (x k))) (M : Nat) :
+    (1 + c1Eval (s - ofInt K 1 / ofInt K 7) * ofNat K M) * gmin ≤
+      twoK K * hb1ContPot
+        (evalIPoly K poly_cf (s - ofInt K 1 / ofInt K 7) / ofInt K den_cf)
+        (evalIPoly K P0Poly (s - ofInt K 1 / ofInt K 7) / ofInt K P0Den)
+        (evalIPoly K P1Poly (s - ofInt K 1 / ofInt K 7) / ofInt K P1Den)
+        (evalIPoly K P2Poly (s - ofInt K 1 / ofInt K 7) / ofInt K P2Den)
+        (evalIPoly K P3Poly (s - ofInt K 1 / ofInt K 7) / ofInt K P3Den)
+        (evalIPoly K P4Poly (s - ofInt K 1 / ofInt K 7) / ofInt K P4Den)
+        (evalIPoly K P5Poly (s - ofInt K 1 / ofInt K 7) / ofInt K P5Den)
+        f g x f_star 0 := by
+  let u : K := s - ofInt K 1 / ofInt K 7
+  have hu0 : 0 ≤ u := sub_nonneg.mpr hsLo
+  have h17_pos : (0 : K) < ofInt K 1 / ofInt K 7 := div_pos (ofInt_pos (by decide)) (ofInt_pos (by decide))
+  have hs0 : 0 < s := lt_of_lt_of_le h17_pos hsLo
+  have huB : u ≤ ofInt K 4 / ofInt K 21 := by
+    have hsub : ofInt K 1 / ofInt K 3 - ofInt K 1 / ofInt K 7 = ofInt K 4 / ofInt K 21 := by
+      have h3 : ofInt K 3 ≠ (0 : K) := ne_of_gt (ofInt_pos (by decide))
+      have h7 : ofInt K 7 ≠ (0 : K) := ne_of_gt (ofInt_pos (by decide))
+      have h21 : ofInt K 21 ≠ (0 : K) := ne_of_gt (ofInt_pos (by decide))
+      apply mul_right_cancel h21
+      rw [right_distrib_sub, div_mul_cancel _ h21]
+      have f1 : ofInt K 21 = ofInt K 3 * ofInt K 7 := by rw [← ofInt_mul]; rfl
+      have f2 : ofInt K 21 = ofInt K 7 * ofInt K 3 := by rw [← ofInt_mul]; rfl
+      rw [f1, ← OrderedField.mul_assoc, div_mul_cancel _ h3]
+      rw [← f1, f2, ← OrderedField.mul_assoc, div_mul_cancel _ h7]
+      rw [← ofInt_mul, ← ofInt_mul, ← ofInt_sub]; rfl
+    rw [← hsub]; simp only [u, OrderedField.sub_eq_add_neg]; exact add_le_add hsHi (OrderedField.le_refl _)
+  have hs_eq : s = ofInt K patchData.sLoNum / ofInt K patchData.sLoDen + u := by
+    change s = ofInt K 1 / ofInt K 7 + (s - ofInt K 1 / ofInt K 7)
+    rw [OrderedField.add_comm, sub_add_cancel]
+  exact hb1Patch_trajectory_with_lb patchData check_reconstruct hs0 hs_eq
+    (pos_lam0 hu0 huB) (pos_lam1 hu0 huB) (pos_lam2 hu0 huB) (pos_lam3 hu0 huB) (pos_lam5 hu0 huB)
+    (pos_cf hu0 huB) (pos_one_minus_cf hu0 huB)
+    (pos_v0 hu0 huB) (pos_v1 hu0 huB) (pos_v2 hu0 huB)
+    (pos_P_d1 hu0 huB) (pos_P_d2 hu0 huB) (pos_P_d3 hu0 huB)
+    (pos_S_d1 hu0 huB) (pos_S_d2 hu0 huB) (pos_S_d3 hu0 huB) (pos_S_d4 hu0 huB)
+    hlb hinterp hhb hgmin M
 
 end Patch1
 
@@ -1616,6 +2862,76 @@ theorem patch_beats_gd {K : Type u} [OrderedField K] {s : K}
     rw [hL, hR1, hR2]; exact hid
   exact gd_all_h_dom_cubic hq0 hb1 hr_pos hsig_pos htau_pos hr_eq hsig_eq htau_eq
 
+def patchData : HB1PatchData := {
+  sLoNum := sLoNum, sLoDen := sLoDen,
+  alphaDen := alphaDen, alphaPoly := alphaPoly, betaDen := betaDen, betaPoly := betaPoly,
+  P0Den := P0Den, P0Poly := P0Poly, P1Den := P1Den, P1Poly := P1Poly,
+  P2Den := P2Den, P2Poly := P2Poly, P3Den := P3Den, P3Poly := P3Poly,
+  P4Den := P4Den, P4Poly := P4Poly, P5Den := P5Den, P5Poly := P5Poly,
+  den_lam0 := den_lam0, poly_lam0 := poly_lam0, den_lam1 := den_lam1, poly_lam1 := poly_lam1,
+  den_lam2 := den_lam2, poly_lam2 := poly_lam2, den_lam3 := den_lam3, poly_lam3 := poly_lam3,
+  den_lam5 := den_lam5, poly_lam5 := poly_lam5,
+  den_v0 := den_v0, poly_v0 := poly_v0, den_v1 := den_v1, poly_v1 := poly_v1, den_v2 := den_v2, poly_v2 := poly_v2,
+  den_cf := den_cf, poly_cf := poly_cf, den_one_minus_cf := den_one_minus_cf, poly_one_minus_cf := poly_one_minus_cf,
+  c1Den := c1Den, c1Poly := c1Poly,
+  den_P_d1 := den_P_d1, poly_P_d1 := poly_P_d1, den_P_d2 := den_P_d2, poly_P_d2 := poly_P_d2, den_P_d3 := den_P_d3, poly_P_d3 := poly_P_d3,
+  den_S_d1 := den_S_d1, poly_S_d1 := poly_S_d1, den_S_d2 := den_S_d2, poly_S_d2 := poly_S_d2,
+  den_S_d3 := den_S_d3, poly_S_d3 := poly_S_d3, den_S_d4 := den_S_d4, poly_S_d4 := poly_S_d4,
+  L_P := 98500667078256444166737115373106276425838660161760,
+  L_plv := 106921740379495096247473106623863570880177630784253975690132454063792884014945524173515185949931048552480,
+  L_fb := 8874119287383937727070262911729214680,
+  L_c1 := 1487111429903864672107063862292
+}
+
+theorem check_reconstruct : hb1PatchReconstructOk patchData = true := by decide
+
+theorem patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {s : K} (hsLo : ofInt K 1 / ofInt K 3 ≤ s) (hsHi : s ≤ ofInt K 7 / ofInt K 10)
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
+    (hlb : DescentLB f g f_star)
+    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
+    (hhb : ∀ k : Nat, x (k + 2) - x (k + 1) =
+      InnerSpace.smul (-(alphaEval (s - ofInt K 1 / ofInt K 3))) (g (x (k + 1))) +
+      InnerSpace.smul (betaEval (s - ofInt K 1 / ofInt K 3)) (x (k + 1) - x k))
+    (hgmin : ∀ k : Nat, gmin ≤ nsq (g (x k))) (M : Nat) :
+    (1 + c1Eval (s - ofInt K 1 / ofInt K 3) * ofNat K M) * gmin ≤
+      twoK K * hb1ContPot
+        (evalIPoly K poly_cf (s - ofInt K 1 / ofInt K 3) / ofInt K den_cf)
+        (evalIPoly K P0Poly (s - ofInt K 1 / ofInt K 3) / ofInt K P0Den)
+        (evalIPoly K P1Poly (s - ofInt K 1 / ofInt K 3) / ofInt K P1Den)
+        (evalIPoly K P2Poly (s - ofInt K 1 / ofInt K 3) / ofInt K P2Den)
+        (evalIPoly K P3Poly (s - ofInt K 1 / ofInt K 3) / ofInt K P3Den)
+        (evalIPoly K P4Poly (s - ofInt K 1 / ofInt K 3) / ofInt K P4Den)
+        (evalIPoly K P5Poly (s - ofInt K 1 / ofInt K 3) / ofInt K P5Den)
+        f g x f_star 0 := by
+  let u : K := s - ofInt K 1 / ofInt K 3
+  have hu0 : 0 ≤ u := sub_nonneg.mpr hsLo
+  have h13_pos : (0 : K) < ofInt K 1 / ofInt K 3 := div_pos (ofInt_pos (by decide)) (ofInt_pos (by decide))
+  have hs0 : 0 < s := lt_of_lt_of_le h13_pos hsLo
+  have huB : u ≤ ofInt K 11 / ofInt K 30 := by
+    have hsub : ofInt K 7 / ofInt K 10 - ofInt K 1 / ofInt K 3 = ofInt K 11 / ofInt K 30 := by
+      have h10 : ofInt K 10 ≠ (0 : K) := ne_of_gt (ofInt_pos (by decide))
+      have h3 : ofInt K 3 ≠ (0 : K) := ne_of_gt (ofInt_pos (by decide))
+      have h30 : ofInt K 30 ≠ (0 : K) := ne_of_gt (ofInt_pos (by decide))
+      apply mul_right_cancel h30
+      rw [right_distrib_sub, div_mul_cancel _ h30]
+      have f1 : ofInt K 30 = ofInt K 10 * ofInt K 3 := by rw [← ofInt_mul]; rfl
+      have f2 : ofInt K 30 = ofInt K 3 * ofInt K 10 := by rw [← ofInt_mul]; rfl
+      rw [f1, ← OrderedField.mul_assoc, div_mul_cancel _ h10]
+      rw [← f1, f2, ← OrderedField.mul_assoc, div_mul_cancel _ h3]
+      rw [← ofInt_mul, ← ofInt_mul, ← ofInt_sub]; rfl
+    rw [← hsub]; simp only [u, OrderedField.sub_eq_add_neg]; exact add_le_add hsHi (OrderedField.le_refl _)
+  have hs_eq : s = ofInt K patchData.sLoNum / ofInt K patchData.sLoDen + u := by
+    change s = ofInt K 1 / ofInt K 3 + (s - ofInt K 1 / ofInt K 3)
+    rw [OrderedField.add_comm, sub_add_cancel]
+  exact hb1Patch_trajectory_with_lb patchData check_reconstruct hs0 hs_eq
+    (pos_lam0 hu0 huB) (pos_lam1 hu0 huB) (pos_lam2 hu0 huB) (pos_lam3 hu0 huB) (pos_lam5 hu0 huB)
+    (pos_cf hu0 huB) (pos_one_minus_cf hu0 huB)
+    (pos_v0 hu0 huB) (pos_v1 hu0 huB) (pos_v2 hu0 huB)
+    (pos_P_d1 hu0 huB) (pos_P_d2 hu0 huB) (pos_P_d3 hu0 huB)
+    (pos_S_d1 hu0 huB) (pos_S_d2 hu0 huB) (pos_S_d3 hu0 huB) (pos_S_d4 hu0 huB)
+    hlb hinterp hhb hgmin M
+
 end Patch2
 
 namespace Patch3
@@ -2141,6 +3457,69 @@ theorem patch_beats_gd {K : Type u} [OrderedField K] {s : K}
     rw [hL, hR1, hR2]; exact hid
   exact gd_all_h_dom_cubic hq0 hb1 hr_pos hsig_pos htau_pos hr_eq hsig_eq htau_eq
 
+def patchData : HB1PatchData := {
+  sLoNum := sLoNum, sLoDen := sLoDen,
+  alphaDen := alphaDen, alphaPoly := alphaPoly, betaDen := betaDen, betaPoly := betaPoly,
+  P0Den := P0Den, P0Poly := P0Poly, P1Den := P1Den, P1Poly := P1Poly,
+  P2Den := P2Den, P2Poly := P2Poly, P3Den := P3Den, P3Poly := P3Poly,
+  P4Den := P4Den, P4Poly := P4Poly, P5Den := P5Den, P5Poly := P5Poly,
+  den_lam0 := den_lam0, poly_lam0 := poly_lam0, den_lam1 := den_lam1, poly_lam1 := poly_lam1,
+  den_lam2 := den_lam2, poly_lam2 := poly_lam2, den_lam3 := den_lam3, poly_lam3 := poly_lam3,
+  den_lam5 := den_lam5, poly_lam5 := poly_lam5,
+  den_v0 := den_v0, poly_v0 := poly_v0, den_v1 := den_v1, poly_v1 := poly_v1, den_v2 := den_v2, poly_v2 := poly_v2,
+  den_cf := den_cf, poly_cf := poly_cf, den_one_minus_cf := den_one_minus_cf, poly_one_minus_cf := poly_one_minus_cf,
+  c1Den := c1Den, c1Poly := c1Poly,
+  den_P_d1 := den_P_d1, poly_P_d1 := poly_P_d1, den_P_d2 := den_P_d2, poly_P_d2 := poly_P_d2, den_P_d3 := den_P_d3, poly_P_d3 := poly_P_d3,
+  den_S_d1 := den_S_d1, poly_S_d1 := poly_S_d1, den_S_d2 := den_S_d2, poly_S_d2 := poly_S_d2,
+  den_S_d3 := den_S_d3, poly_S_d3 := poly_S_d3, den_S_d4 := den_S_d4, poly_S_d4 := poly_S_d4,
+  L_P := 17803715907602374200665145953501692048583593686840,
+  L_plv := 839048838775410096537852180542839920367075741452977309782525211615552541054576000,
+  L_fb := 924188130925663434885622881456000,
+  L_c1 := 1354792557993792560431404000
+}
+
+theorem check_reconstruct : hb1PatchReconstructOk patchData = true := by decide
+
+theorem patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {s : K} (hsLo : ofInt K 7 / ofInt K 10 ≤ s) (hsHi : s ≤ 1)
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
+    (hlb : DescentLB f g f_star)
+    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
+    (hhb : ∀ k : Nat, x (k + 2) - x (k + 1) =
+      InnerSpace.smul (-(alphaEval (s - ofInt K 7 / ofInt K 10))) (g (x (k + 1))) +
+      InnerSpace.smul (betaEval (s - ofInt K 7 / ofInt K 10)) (x (k + 1) - x k))
+    (hgmin : ∀ k : Nat, gmin ≤ nsq (g (x k))) (M : Nat) :
+    (1 + c1Eval (s - ofInt K 7 / ofInt K 10) * ofNat K M) * gmin ≤
+      twoK K * hb1ContPot
+        (evalIPoly K poly_cf (s - ofInt K 7 / ofInt K 10) / ofInt K den_cf)
+        (evalIPoly K P0Poly (s - ofInt K 7 / ofInt K 10) / ofInt K P0Den)
+        (evalIPoly K P1Poly (s - ofInt K 7 / ofInt K 10) / ofInt K P1Den)
+        (evalIPoly K P2Poly (s - ofInt K 7 / ofInt K 10) / ofInt K P2Den)
+        (evalIPoly K P3Poly (s - ofInt K 7 / ofInt K 10) / ofInt K P3Den)
+        (evalIPoly K P4Poly (s - ofInt K 7 / ofInt K 10) / ofInt K P4Den)
+        (evalIPoly K P5Poly (s - ofInt K 7 / ofInt K 10) / ofInt K P5Den)
+        f g x f_star 0 := by
+  let u : K := s - ofInt K 7 / ofInt K 10
+  have hu0 : 0 ≤ u := sub_nonneg.mpr hsLo
+  have h710_pos : (0 : K) < ofInt K 7 / ofInt K 10 := div_pos (ofInt_pos (by decide)) (ofInt_pos (by decide))
+  have hs0 : 0 < s := lt_of_lt_of_le h710_pos hsLo
+  have huB : u ≤ ofInt K 3 / ofInt K 10 := by
+    have hsub : (1 : K) - ofInt K 7 / ofInt K 10 = ofInt K 3 / ofInt K 10 := by
+      have h10 : ofInt K 10 ≠ (0 : K) := ne_of_gt (ofInt_pos (by decide))
+      apply mul_right_cancel h10
+      rw [right_distrib_sub, OrderedField.one_mul, div_mul_cancel _ h10, div_mul_cancel _ h10, ← ofInt_sub]; rfl
+    rw [← hsub]; simp only [u, OrderedField.sub_eq_add_neg]; exact add_le_add hsHi (OrderedField.le_refl _)
+  have hs_eq : s = ofInt K patchData.sLoNum / ofInt K patchData.sLoDen + u := by
+    change s = ofInt K 7 / ofInt K 10 + (s - ofInt K 7 / ofInt K 10)
+    rw [OrderedField.add_comm, sub_add_cancel]
+  exact hb1Patch_trajectory_with_lb patchData check_reconstruct hs0 hs_eq
+    (pos_lam0 hu0 huB) (pos_lam1 hu0 huB) (pos_lam2 hu0 huB) (pos_lam3 hu0 huB) (pos_lam5 hu0 huB)
+    (pos_cf hu0 huB) (pos_one_minus_cf hu0 huB)
+    (pos_v0 hu0 huB) (pos_v1 hu0 huB) (pos_v2 hu0 huB)
+    (pos_P_d1 hu0 huB) (pos_P_d2 hu0 huB) (pos_P_d3 hu0 huB)
+    (pos_S_d1 hu0 huB) (pos_S_d2 hu0 huB) (pos_S_d3 hu0 huB) (pos_S_d4 hu0 huB)
+    hlb hinterp hhb hgmin M
+
 end Patch3
 
 /-! ### Master Continuum Theorem II (`∀ q ∈ [-1, 0)` — ZERO GAP!) -/
@@ -2175,5 +3554,86 @@ theorem continuum_all_q_heavy_ball_beats_gd {K : Type u} [OrderedField K] {s : K
         have hs1' : s ≤ ofInt K 1 / ofInt K 1 := by rw [← h1eq]; exact hs1
         have hp := Patch3.patch_beats_gd h2g hs1'
         exact ⟨Patch3.alphaEval (s - ofInt K 7 / ofInt K 10), Patch3.betaEval (s - ofInt K 7 / ofInt K 10), Patch3.c1Eval (s - ofInt K 7 / ofInt K 10), hp.2.2.2.2.2.2.2, Or.inr (Or.inr (Or.inr ⟨rfl, rfl, rfl⟩))⟩
+
+/-- **End-to-End Continuum Theorem II (Full Trajectory Guarantee on `∀ q ∈ [-1, 0)` — ZERO GAP!)**:
+    For EVERY `[OrderedField K]`, EVERY `[InnerSpace K E]`, and EVERY `s ∈ K` with `0 < s ≤ 1`
+    (covering EVERY `q = -s² ∈ [-1, 0)` with ZERO GAP via the 4 abutting patches), there exist
+    explicit Heavy-Ball parameters `(α, β)`, certified slope `c1`, and Lyapunov weights
+    `(cf, P0..P5)` such that:
+    1. `c1` strictly beats `gdOptSlope (-s²) h` for EVERY admissible constant-stepsize GD `h`, AND
+    2. For EVERY objective `f` on `ℱ_{-s², 1}` satisfying `DescentLB` and `SmoothHypoconvexInterp`,
+       EVERY Heavy-Ball trajectory `x` generated by `(α, β)`, EVERY lower bound `gmin ≤ ‖g(x_k)‖²`,
+       and EVERY `M : Nat`,
+       `(1 + c1 * M) * gmin ≤ 2 * V_0`. -/
+theorem continuum_all_q_heavy_ball_trajectory {K : Type u} {E : Type v}
+    [OrderedField K] [InnerSpace K E] {s : K} (hs0 : 0 < s) (hs1 : s ≤ 1) :
+    ∃ (α β c1 cf P0 P1 P2 P3 P4 P5 : K),
+      (∀ h : K, 0 < h → (1 + -(s * s)) * h < twoK K → gdOptSlope (-(s * s)) h < c1) ∧
+      (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star gmin : K),
+        DescentLB f g f_star →
+        (∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j)) →
+        (∀ k : Nat, x (k + 2) - x (k + 1) =
+          InnerSpace.smul (-α) (g (x (k + 1))) + InnerSpace.smul β (x (k + 1) - x k)) →
+        (∀ k : Nat, gmin ≤ nsq (g (x k))) →
+        ∀ M : Nat, (1 + c1 * ofNat K M) * gmin ≤
+          twoK K * hb1ContPot cf P0 P1 P2 P3 P4 P5 f g x f_star 0) := by
+  rcases OrderedField.le_total s (ofInt K 1 / ofInt K 7) with h0 | h0g
+  · have hp := Patch0.patch_beats_gd hs0 h0
+    refine ⟨Patch0.alphaEval s, Patch0.betaEval s, Patch0.c1Eval s,
+      evalIPoly K Patch0.poly_cf s / ofInt K Patch0.den_cf,
+      evalIPoly K Patch0.P0Poly s / ofInt K Patch0.P0Den,
+      evalIPoly K Patch0.P1Poly s / ofInt K Patch0.P1Den,
+      evalIPoly K Patch0.P2Poly s / ofInt K Patch0.P2Den,
+      evalIPoly K Patch0.P3Poly s / ofInt K Patch0.P3Den,
+      evalIPoly K Patch0.P4Poly s / ofInt K Patch0.P4Den,
+      evalIPoly K Patch0.P5Poly s / ofInt K Patch0.P5Den,
+      hp.2.2.2.2.2.2.2, ?_⟩
+    intro f g x f_star gmin hlb hinterp hhb hgmin M
+    exact Patch0.patch_trajectory_with_lb hs0 h0 hlb hinterp hhb hgmin M
+  · rcases OrderedField.le_total s (ofInt K 1 / ofInt K 3) with h1 | h1g
+    · have hp := Patch1.patch_beats_gd h0g h1
+      let u := s - ofInt K 1 / ofInt K 7
+      refine ⟨Patch1.alphaEval u, Patch1.betaEval u, Patch1.c1Eval u,
+        evalIPoly K Patch1.poly_cf u / ofInt K Patch1.den_cf,
+        evalIPoly K Patch1.P0Poly u / ofInt K Patch1.P0Den,
+        evalIPoly K Patch1.P1Poly u / ofInt K Patch1.P1Den,
+        evalIPoly K Patch1.P2Poly u / ofInt K Patch1.P2Den,
+        evalIPoly K Patch1.P3Poly u / ofInt K Patch1.P3Den,
+        evalIPoly K Patch1.P4Poly u / ofInt K Patch1.P4Den,
+        evalIPoly K Patch1.P5Poly u / ofInt K Patch1.P5Den,
+        hp.2.2.2.2.2.2.2, ?_⟩
+      intro f g x f_star gmin hlb hinterp hhb hgmin M
+      exact Patch1.patch_trajectory_with_lb h0g h1 hlb hinterp hhb hgmin M
+    · rcases OrderedField.le_total s (ofInt K 7 / ofInt K 10) with h2 | h2g
+      · have hp := Patch2.patch_beats_gd h1g h2
+        let u := s - ofInt K 1 / ofInt K 3
+        refine ⟨Patch2.alphaEval u, Patch2.betaEval u, Patch2.c1Eval u,
+          evalIPoly K Patch2.poly_cf u / ofInt K Patch2.den_cf,
+          evalIPoly K Patch2.P0Poly u / ofInt K Patch2.P0Den,
+          evalIPoly K Patch2.P1Poly u / ofInt K Patch2.P1Den,
+          evalIPoly K Patch2.P2Poly u / ofInt K Patch2.P2Den,
+          evalIPoly K Patch2.P3Poly u / ofInt K Patch2.P3Den,
+          evalIPoly K Patch2.P4Poly u / ofInt K Patch2.P4Den,
+          evalIPoly K Patch2.P5Poly u / ofInt K Patch2.P5Den,
+          hp.2.2.2.2.2.2.2, ?_⟩
+        intro f g x f_star gmin hlb hinterp hhb hgmin M
+        exact Patch2.patch_trajectory_with_lb h1g h2 hlb hinterp hhb hgmin M
+      · have h1eq : (1 : K) = ofInt K 1 / ofInt K 1 := by
+          have hne := ne_of_gt (ofInt_pos (K := K) (by decide : (0 : Int) < 1))
+          apply mul_right_cancel hne; rw [div_mul_cancel _ hne, ofInt_one, OrderedField.one_mul]
+        have hs1' : s ≤ ofInt K 1 / ofInt K 1 := by rw [← h1eq]; exact hs1
+        have hp := Patch3.patch_beats_gd h2g hs1'
+        let u := s - ofInt K 7 / ofInt K 10
+        refine ⟨Patch3.alphaEval u, Patch3.betaEval u, Patch3.c1Eval u,
+          evalIPoly K Patch3.poly_cf u / ofInt K Patch3.den_cf,
+          evalIPoly K Patch3.P0Poly u / ofInt K Patch3.P0Den,
+          evalIPoly K Patch3.P1Poly u / ofInt K Patch3.P1Den,
+          evalIPoly K Patch3.P2Poly u / ofInt K Patch3.P2Den,
+          evalIPoly K Patch3.P3Poly u / ofInt K Patch3.P3Den,
+          evalIPoly K Patch3.P4Poly u / ofInt K Patch3.P4Den,
+          evalIPoly K Patch3.P5Poly u / ofInt K Patch3.P5Den,
+          hp.2.2.2.2.2.2.2, ?_⟩
+        intro f g x f_star gmin hlb hinterp hhb hgmin M
+        exact Patch3.patch_trajectory_with_lb h2g hs1 hlb hinterp hhb hgmin M
 
 end NonconvexCyclicPEP.ContinuumHeavyBall

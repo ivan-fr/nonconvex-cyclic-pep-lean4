@@ -43,12 +43,12 @@
 
 \begin{abstract}
 Long-step and cyclic stepsize schedules achieve striking worst-case accelerations over constant-stepsize gradient descent (GD) on smooth convex functions, raising a natural question: \emph{do periodic stepsizes retain their advantage on nonconvex and hypoconvex $(\mu, L)$-smooth functions ($\mu < 0 < L$, $q = \mu/L \in [-1, 0)$), and how do they compare against Heavy-Ball momentum?}
-Using exact Performance Estimation Problem (PEP) Lyapunov certificates formalized in pure-kernel Lean~4.37.0 (zero Mathlib, zero external axioms, 631 theorems/lemmas, 161 theorems audited via \texttt{\#print axioms}) and cross-checked by three additional zero-float verifiers (strict ISO~C99, Julia \texttt{Rational\{BigInt\}}, and AST-audited Python), we establish four main results:
+Using exact Performance Estimation Problem (PEP) Lyapunov certificates formalized in pure-kernel Lean~4.37.0 (zero Mathlib, zero external axioms, 877 theorems/lemmas, 273 headline theorems audited via \texttt{\#print axioms}) and cross-checked by three additional zero-float verifiers (strict ISO~C99, Julia \texttt{Rational\{BigInt\}}, and AST-audited Python) with full end-to-end symbolic polynomial reconstruction from algorithm parameters, we establish four main machine-checked results:
 \begin{enumerate}
-  \item \textbf{Exact Genus-0 Period-2 Curve, Cubic Field Separation, and Sharp Phase Transition:} For period-2 cyclic GD, the $3\times 3$ periodic Gram matrix collapses identically to rank~$0$ ($S = \mathrm{diag}(0, S_{11}, 0) \equiv 0$) on the genus-0 algebraic curve $(1-q)h_1^2 + 2qh_1 - 2 = 0$, giving $c_1^{(2),\star}(0) = 2 + 2\sqrt{2} > 4$ ($+20.71\%$) at the convex limit and exact cubic number-field separation at $q = -1/20$ ($h_1^\star = 10/7$) strictly across $27825/10000$. However, a steeper $\sqrt{-q}$ Puiseux penalty causes a sharp first-order phase transition at $\qcrit \approx -0.05070064$, below which memoryless cyclic GD ($T=2,3,4$) and uncalibrated convex Silver prefixes fail to beat optimal constant-stepsize GD.
-  \item \textbf{Continuum Theorem~I (Period-2 Cyclic GD on $q \in [-0.050176, 0)$):} Thirteen exact rational polynomials (12 single-leaf Bernstein certificates plus a degree-24 order-2 vanishing-margin two-regime certificate) prove that period-2 cyclic GD strictly beats every admissible constant-stepsize GD for \emph{all} $q \in [-0.050176, 0)$ ($s = \sqrt{-q} \in (0, 28/125]$), covering $98.97\%$ of $(\qcrit, 0)$.
-  \item \textbf{Continuum Theorem~II (Zero-Gap Heavy-Ball Dominance on ALL $q \in [-1, 0)$):} Eighty-four exact rational polynomials across four abutting patches $(0, 1/7] \cup [1/7, 1/3] \cup [1/3, 7/10] \cup [7/10, 1]$---including an origin order-2 vanishing-margin certificate at fixed $(\alpha, \beta) = (19/10, 4/25)$---prove that Heavy-Ball strictly beats optimal constant-stepsize GD for \emph{every} $q \in [-1, 0)$ with zero gap.
-  \item \textbf{Periodic Heavy-Ball Dominance and $2.6\times$--$6.2\times$ Crossover Reduction:} Sixteen exact rational discrete Heavy-Ball certificates (including 14 direct-initialization certificates with strict zero-weight-slack $w_0^{\mathrm{eff}}, w_1^{\mathrm{eff}} \ge 0$) and six periodic GD certificates demonstrate that periodic Heavy-Ball ($T=2,3$) strictly beats optimal constant GD, constant Heavy-Ball, and periodic GD across all six benchmark regimes ($q \in \{-1, -1/2, -1/4, -1/10, -1/20, -1/100\}$, up to $+28.55\%$ slope gain), slashing exact finite-horizon crossovers $N_0$ to $307, 92, 39, 18$, and $13$.
+  \item \textbf{Exact Genus-0 Period-2 Curve, Cubic Field Separation, and Certified Phase-Transition Enclosure:} For period-2 cyclic GD, the $3\times 3$ periodic Gram matrix collapses identically to rank~$0$ ($S = \mathrm{diag}(0, S_{11}, 0) \equiv 0$) on the genus-0 algebraic curve $(1-q)h_1^2 + 2qh_1 - 2 = 0$, giving $c_1^{(2),\star}(0) = 2 + 2\sqrt{2} > 48284/10000 > 4$ ($+20.71\%$) at the convex limit, exact cubic number-field separation at $q = -1/20$ ($h_1^\star = 10/7$) strictly across $27825/10000$, and a pure-kernel rational enclosure $\qcrit \in (-50701/1000000,\; -507/10000) = (-0.050701, -0.050700)$ for the period-2 genus-0 crossing ($\qcrit \approx -0.05070064$). In complementary primal-SDP numerical experiments (explicitly separated from our machine-checked theorems), memoryless cyclic GD ($T=2,3,4$) and uncalibrated convex Silver prefixes fail to beat optimal constant-stepsize GD below $\qcrit$.
+  \item \textbf{Continuum Theorem~I (Period-2 Cyclic GD on $q \in [-0.050176, 0)$):} Thirteen exact rational polynomials, kernel-reconstructed directly from the explicit stepsizes $(h_0(s), h_1(s))$ and multiplier $t_0(s)$ (12 single-leaf Bernstein certificates plus a degree-24 order-2 vanishing-margin two-regime certificate, together with a single-leaf certificate of $p(s) > 0$), prove concrete trajectory stationarity bounds and strict asymptotic dominance over every admissible constant-stepsize GD for \emph{all} $q \in [-0.050176, 0)$ ($s = \sqrt{-q} \in (0, 28/125]$), covering $98.97\%$ of $(\qcrit, 0)$ with an explicitly disclosed micro-gap of width $5.25 \times 10^{-4}$ below $\qcrit$.
+  \item \textbf{End-to-End Continuum Theorem~II (Zero-Gap Heavy-Ball Dominance on ALL $q \in [-1, 0)$):} Eighty-four exact rational polynomials across four abutting patches $(0, 1/7] \cup [1/7, 1/3] \cup [1/3, 7/10] \cup [7/10, 1]$---all kernel-reconstructed directly from $(\alpha(u), \beta(u), P(u), \lambda(u), v(u))$ including all $4\times 4$ Sylvester minors of $S_{\mathrm{step}}$, with an origin order-2 vanishing-margin certificate at fixed $(\alpha, \beta) = (19/10, 4/25)$---prove concrete Heavy-Ball trajectory bounds whose asymptotic slope strictly beats optimal constant-stepsize GD for \emph{every} $q \in [-1, 0)$ with zero gap.
+  \item \textbf{Periodic Heavy-Ball Trajectory Dominance (Aligned and All-Integer Horizons):} Sixteen exact rational discrete Heavy-Ball certificates (including 14 direct-initialization certificates with strict zero-weight-slack $w_0^{\mathrm{eff}}, w_1^{\mathrm{eff}} \ge 0$) and six periodic GD certificates yield end-to-end trajectory bounds showing that periodic Heavy-Ball ($T=2,3$) strictly beats optimal constant GD, constant Heavy-Ball, and periodic GD across all six benchmark regimes ($q \in \{-1, -1/2, -1/4, -1/10, -1/20, -1/100\}$, up to $+28.55\%$ slope gain). Against the exact linear constant-GD upper envelope $1 + N\cgd(q,h)$, our direct-init certificates establish exact crossovers both at aligned horizons $N = MT + 1 \ge N_0^{\mathrm{al}}$ ($307, 94, 40, 19, 13$) and unconditionally for \emph{every} integer horizon $N \ge N_0^{\mathrm{all}}$ across all residue classes mod~$T$ ($2{,}757, 456, 134, 48, 28$ for $T=2$; $4{,}972, 765, 209, 66, 37$ for $T=3$).
 \end{enumerate}
 \end{abstract}
 
@@ -72,13 +72,16 @@ On smooth convex functions ($q = 0$), constant-stepsize GD attains $\cgd(0) = 4$
 
 This paper resolves both questions completely---with every algebraic identity, every discrete semidefinite certificate, and both continuous-curvature theorems machine-checked inside the pure kernel of Lean~4.37.0 without Mathlib or external axioms.
 
-\paragraph{Honest Scope of Formalization.}
-To ensure complete referee clarity, we state precisely what our Lean~4 theorems prove and what remains outside their scope:
+\paragraph{Strict Separation: Machine-Checked Pure-Kernel Theorems vs.\ Numerical Observations.}
+To ensure complete referee clarity, we strictly separate what is machine-checked inside Lean~4.37.0 from complementary numerical observations:
 \begin{itemize}
-  \item \emph{Interpolation hypotheses:} All abstract telescoping theorems in \texttt{SmoothClass.lean} are proved over an arbitrary ordered field $K$ and $K$-inner-product space $E$, taking the exact $(\mu, L)$-smooth interpolation inequalities $Q_{x,y}^{q,1}(f, g) \ge 0$ (characterized as necessary and sufficient for $\Fclass$ interpolation in~\cite{THG2017,RGP2026}) as explicit hypotheses.
-  \item \emph{Certified upper bounds vs.\ minimax optimality:} Our certificates rigorously establish worst-case upper bounds of the form $\min_{0 \le k \le N} \|\nabla f(x_k)\|^2 \le \frac{2 L (f(x_0) - f_\star)}{c_0 + c_1 N}$ whose denominator strictly exceeds the exact optimal constant-stepsize GD denominator $1 + \cgd(q, h) N$ for \emph{every} admissible $h \in (0, 2/(1+q))$ and \emph{every} $N \ge N_0$. We do not claim that our periodic Heavy-Ball schedules are globally minimax optimal among all $T$-periodic methods.
-  \item \emph{Direct-initialization vs.\ steady-state certificates:} Fourteen of our 16 discrete Heavy-Ball certificates ($q \in \{-1, -1/2, -1/4, -1/10, -1/20\}$) carry formal direct-initialization $2 \times 2$ certificates $S_{\mathrm{init}} \succeq 0$ with strict zero-weight-slack ($w_0^{\mathrm{eff}}, w_1^{\mathrm{eff}} \ge 0$), yielding exact kernel-verified finite-horizon crossovers $N_0$. The remaining two Heavy-Ball certificates at $q = -1/100$ and the six periodic GD certificates carry formal steady-state periodic block certificates ($P \succeq 0$, $S_{\mathrm{step}} \succeq 0$, and $c_1 > \cgd(q, h)$ for all $h$); their reported warmup crossovers are explicitly flagged as steady-state + warmup estimates rather than direct-$S_{\mathrm{init}}$ kernel theorems.
-  \item \emph{Honest negative result:} For $q \le \qcrit \approx -0.05070064$, our primal worst-case PEP experiments show that periodic GD ($T=2,3,4$), unconstrained short-horizon variable GD ($N=2,3,4$), and uncalibrated convex Silver prefixes ($N=2,4$) all fail to beat optimal constant-stepsize GD. Momentum is structurally essential below $\qcrit$.
+  \item \textbf{Machine-checked pure-kernel theorems (\texttt{lean/NonconvexCyclicPEP/}):}
+    (i)~\emph{End-to-end trajectory bounds:} Over an arbitrary ordered field $K$ and $K$-inner-product space $E$, taking the exact $(\mu, L)$-smooth interpolation inequalities $Q_{x,y}^{q,1}(f, g) \ge 0$~\cite{THG2017,RGP2026} and descent lower bound $f(x) - f_\star \ge \frac{1}{2}\|\nabla f(x)\|^2$ as explicit hypotheses, \texttt{Main.lean} proves concrete trajectory stationarity bounds directly from the algorithm recursions and kernel-reconstructed Lyapunov certificates for Continuum Theorem~I ($q \in [-0.050176, 0)$), Continuum Theorem~II ($\forall q \in [-1, 0)$, zero gap), all 6 discrete periodic GD schedules, all 16 discrete Heavy-Ball steady-state schedules, and all 14 direct-initialization Heavy-Ball schedules at \emph{both} aligned horizons ($N = MT+1 \ge N_0^{\mathrm{al}}$) and unconditional all-integer horizons ($\forall N \in \N,\; N \ge N_0^{\mathrm{all}}$).
+    (ii)~\emph{Exact algebraic comparisons and finite-horizon GD counterexample:} Every certified denominator is proved strictly larger than the linear constant-GD upper envelope $1 + N\cgd(q, h)$ for every $h \in (0, 2/(1+q))$ (and hence strictly larger than the exact finite-horizon constant-GD denominator $D_N^{\mathrm{GD}}(q, h) \le 1 + N\cgd(q, h)$ on $0 < h < 2$). We also formally prove the genus-0 period-2 collapse, cubic field separation at $q = -1/20$, the phase-transition enclosure $\qcrit \in (-0.050701, -0.050700)$, and the finite-horizon GD counterexample at $q=-1, h=19/10, N=1$.
+  \item \textbf{Numerical / primal-SDP observations (NOT machine-checked universal impossibility):}
+    (i)~For $q \le \qcrit \approx -0.05070064$, our primal worst-case PEP experiments indicate that periodic GD ($T=2,3,4$), unconstrained short-horizon variable GD ($N=2,3,4$), and uncalibrated convex Silver prefixes ($N=2,4$) do not improve upon optimal constant-stepsize GD; these are empirical primal-SDP findings, not a machine-checked universal impossibility theorem for all non-periodic or arbitrarily long-period memoryless GD schedules.
+    (ii)~We do not claim global minimax optimality of our periodic Heavy-Ball schedules.
+    (iii)~The two Heavy-Ball certificates at $q = -1/100$ and the six periodic GD certificates carry machine-checked steady-state trajectory and asymptotic slope-dominance theorems; their reported warmup crossovers $N_0^*$ in Table~\ref{tab:crossovers} are numerical warmup estimates rather than direct-$S_{\mathrm{init}}$ kernel theorems.
 \end{itemize}
 
 \section{Exact Mathematical Setup and Periodic PEP Formulation}\label{sec:setup}
@@ -92,7 +95,12 @@ We write $A_{i,j}$ for the symmetric Gram matrix associated with the quadratic f
   \item \texttt{NoLB} (global lower bound $f(x_k) \ge f_\star$): contributes $0$ extra boundary slack, offset $c_0^{\mathrm{no}}$.
   \item \texttt{WithLB} (exact descent bound $f(x_k) - f_\star \ge \frac{1}{2}\|\nabla f(x_k)\|^2$ for $1$-smooth functions~\cite{RGP2026}): adds exactly $+1$ to the denominator, so $c_0^{\mathrm{lb}} = c_0^{\mathrm{no}} + 1$.
 \end{itemize}
-Under \texttt{WithLB}, optimal constant-stepsize GD satisfies $\frac{2(f_0 - f_\star)}{\min_{0 \le k \le N}\|g_k\|^2} \ge 1 + \cgd(q, h) N$ (tight for all $N \ge 1$ and all $h \in (0, 2/(1+q))$ by~\cite[Thm.~2.4 \& Prop.~2.15]{RGP2026}).
+\paragraph{Exact Constant-GD Baseline and Finite-Horizon Upper Envelope.}
+For constant-stepsize gradient descent $x_{k+1} = x_k - h g_k$ on $\mathcal{F}_{q,1}$, the effective convergence domain is strictly $0 < h < 2$: for $h \ge 2$, the quadratic $f(x) = \frac{1}{2}x^2 \in \mathcal{F}_{q,1}$ satisfies $\|g_k\|^2 = (1 - h)^{2k}\|g_0\|^2 \ge \|g_0\|^2$ for all $k \ge 0$ (formally proved as \texttt{gd\_quadratic\_ge2\_no\_decrease} in \texttt{SmoothClass.lean}), so its worst-case denominator never exceeds~$1$. By~\cite[Thm.~2.4 \& Prop.~2.15]{RGP2026}, for $0 < h < 2$ the exact finite-horizon worst-case denominator $D_N^{\mathrm{GD}}(q, h) := \inf_{f \in \mathcal{F}_{q,1}} \frac{2(f(x_0) - f_\star)}{\min_{0 \le k \le N} \|g_k\|^2}$ under \texttt{WithLB} equals the linear formula $D_{\mathrm{GD}}^{\mathrm{lin}}(N; q, h) := 1 + N\,\cgd(q, h)$ for $0 < h \le h_{\mathrm{lin}}(q)$ (in particular for all $0 < h \le 1$, where $1 + N(2h + \frac{qh^2}{1-q})$ is exact for all $N \ge 1$), whereas for $h \in (h_{\mathrm{lin}}(q), 2)$ the exact finite-horizon denominator depends nonlinearly on $N$ via $(1-h)^{-2N}$ and can be \emph{strictly smaller} than $1 + N\,\cgd(q, h)$. Indeed, on $f(x) = \frac{1}{2}x^2 \in \mathcal{F}_{-1, 1}$ at $h = 19/10$ and $N = 1$ with $x_0 = 1$, we have $x_1 = -9/10$ and therefore
+\[
+  D_1^{\mathrm{GD}}\!\left(-1, \frac{19}{10}\right) \;\le\; \frac{1}{(9/10)^2} \;=\; \frac{100}{81} \;\approx\; 1.234568 \;<\; 1 + \cgd\!\left(-1, \frac{19}{10}\right) \;=\; \frac{13705}{10000} \;=\; 1.3705,
+\]
+formally verified in Lean~4 as \texttt{gd\_finite\_horizon\_counterexample\_q\_m1\_h19}. Crucially, because $D_N^{\mathrm{GD}}(q, h) \le 1 + N\,\cgd(q, h) \le 1 + N\,\cgd(q)$ is an \emph{upper envelope} on constant-stepsize GD for every $h \in (0, 2)$ and every $N \ge 1$, proving that our Heavy-Ball denominator strictly exceeds $1 + N\,\cgd(q, h)$ for all $h \in (0, 2/(1+q))$ (and hence all $h \in (0, 2)$) is \emph{strictly stronger} than beating the exact finite-horizon constant-GD worst-case bound!
 
 \paragraph{Periodic $T$-Step Block Lyapunov Inequality.}
 For a $T$-periodic GD schedule $x_{k+1} = x_k - h_{k \bmod T} g_k$, we maintain a scalar shifted potential $V_k = f_k + p\|g_k\|^2$ ($p \ge 0$) and certify over one period $\{0, 1, \dots, T\}$:
@@ -120,7 +128,14 @@ together with the \emph{strict zero-weight-slack conditions}
 \begin{equation}\label{eq:weight-slack}
   w_0^{\mathrm{eff}} := v_0 - c_{g_0} \ge 0, \qquad w_1^{\mathrm{eff}} := v_1 - c_{g_1} \ge 0.
 \end{equation}
-Because every overlapping block shares $v_0, v_1$ at the initial boundary, \eqref{eq:weight-slack} ensures that every gradient norm $\|g_k\|^2$ ($0 \le k \le N$) carries a nonnegative total weight upon telescoping across $M$ periods, yielding the exact all-$N$ denominator $c_0^{\mathrm{lb}} + c_1 N$ with $c_0^{\mathrm{no}} = -c_1 - 2(c_{g_0} + c_{g_1})$ and $c_0^{\mathrm{lb}} = c_0^{\mathrm{no}} + 1$.
+Because every overlapping block shares $v_0, v_1$ at the initial boundary, \eqref{eq:weight-slack} ensures that every gradient norm $\|g_k\|^2$ carries a nonnegative total weight upon telescoping across $M \ge 1$ periods, yielding the exact aligned-horizon denominator $D_{\mathrm{HB}}^{\mathrm{al}}(N) = c_0^{\mathrm{lb}} + c_1 N$ for every aligned horizon $N = MT + 1$ ($M \ge 1$), where $c_0^{\mathrm{no}} = -c_1 - 2(c_{g_0} + c_{g_1})$ and $c_0^{\mathrm{lb}} = c_0^{\mathrm{no}} + 1$.
+
+\paragraph{Unconditional All-Integer Horizons ($\forall N \in \N,\; N \ge T + 1$).}
+To cover \emph{every} integer horizon $N \ge T + 1$ across all residue classes modulo $T$---not merely aligned horizons $N \equiv 1 \pmod{T}$---let $M := \lfloor (N - 1)/T \rfloor \ge 1$ and set $N' := MT + 1$. Then $N - (T - 1) \le N' \le N$, so monotonicity $\min_{0 \le k \le N}\|g_k\|^2 \le \min_{0 \le k \le N'}\|g_k\|^2$ immediately implies (proved in pure-kernel Lean~4 as \texttt{periodic\_hb\_direct\_all\_N\_with\_lb} in \texttt{SmoothClass.lean} and instantiated for all 14 direct-init certificates in \texttt{DiscreteHB.lean}):
+\begin{equation}\label{eq:all-N}
+  D_{\mathrm{HB}}^{\mathrm{all}}(N) \;:=\; \bigl(c_0^{\mathrm{lb}} - (T - 1) c_1\bigr) + c_1 N \;\le\; c_0^{\mathrm{lb}} + c_1 N' \;\le\; \frac{2(f(x_0) - f_\star)}{\min_{0 \le k \le N} \|g_k\|^2}, \qquad \forall N \in \N,\; N \ge T + 1.
+\end{equation}
+We therefore certify and report \emph{both} the aligned crossover $N_0^{\mathrm{al}}$ (smallest $N \equiv 1 \pmod T$ with $c_0^{\mathrm{lb}} + c_1 N > 1 + N\cgd(q, h)$ for all $h$) and the unconditional all-integer crossover $N_0^{\mathrm{all}}$ (smallest integer such that $D_{\mathrm{HB}}^{\mathrm{all}}(N) > 1 + N\cgd(q, h)$ for \emph{every} $N \ge N_0^{\mathrm{all}}$ and every admissible $h$).
 
 \section{Exact Genus-0 Period-2 Curve and Phase-Transition Cascade}\label{sec:genus0}
 
@@ -162,19 +177,19 @@ With the five active multipliers $\lambda_{01}, \lambda_{02}, \lambda_{12}, \lam
   \[
     \cgd\!\left(-\frac{1}{20}, h\right) \;<\; \frac{27825}{10000} \;<\; \frac{(10 - 3t)(3t + 4)(3t + 116)}{882(4 - t)} \;=\; c_1^{(2)}\!\left(t, \frac{10}{7}; -\frac{1}{20}\right).
   \]
+  \item \textbf{Certified Phase-Transition Enclosure:} Setting $q_R = -507/10000 = -0.0507$ and $q_L = -50701/1000000 = -0.050701$, pure-kernel Lean~4 proofs in \texttt{Genus0Period2.lean} (\texttt{q\_crit\_\allowbreak period2\_\allowbreak right\_\allowbreak bound} and \texttt{q\_crit\_\allowbreak period2\_\allowbreak left\_\allowbreak bound}) certify that at $q_R$ the explicit schedule $(h_0, h_1) = (21576/10000,\; 1428768/1000000)$ is strictly PSD-certified with $c_1^{(2)} > 27753508/10000000 > \cgd(q_R, h)$ for all $h$, whereas at $q_L$ the entire period-2 genus-0 branch satisfies $c_1^{(2)}(h_0, h_1^\star(q_L); q_L) < 27753415/10000000 < \cgd(q_L, 1639565/1000000)$, rigorously bracketing the genus-0 crossing to width $10^{-6}$:
+  \[
+    \qcrit \;\in\; \left(-\frac{50701}{1000000},\; -\frac{507}{10000}\right) \;=\; (-0.050701,\; -0.050700).
+  \]
 \end{enumerate}
 \end{theorem}
 
-\paragraph{Puiseux Asymptotics and First-Order Phase Transition.}
+\paragraph{Puiseux Asymptotics and Numerical Phase-Transition Cascade.}
 Setting $\varepsilon = -q > 0$, exact Puiseux expansion of the stationarity equations reveals a square-root cusp (ramification index~$2$) for both methods:
 \[
   c_1^{(2),\star}(-\varepsilon) = (2 + 2\sqrt{2}) - 4\sqrt{7 + 5\sqrt{2}}\,\sqrt{\varepsilon} + O(\varepsilon) \approx 4.8284 - 15.0046\sqrt{\varepsilon},
 \]
-whereas constant-stepsize GD satisfies $\cgd(-\varepsilon) = 4 - 8\sqrt{\varepsilon} + O(\varepsilon)$. Because the cyclic $\sqrt{\varepsilon}$ slope penalty ($-15.005$) is nearly twice as steep as constant GD's ($-8$), the optimal period-2 cyclic branch drops below $\cgd(q)$ at the sharp threshold
-\[
-  \qcrit \;=\; -0.0507006399070837794575\dots
-\]
-Higher periods exhibit an analogous cascade of crossings as $|q|$ grows: near $q = -10^{-3}$, $T=4$ ($+34.02\%$) $>$ $T=3$ ($+26.13\%$) $>$ $T=2$ ($+16.78\%$) $>$ $T=1$; around $q \approx -0.018$, $T=4$ crosses below $T=3$; around $q \approx -0.022$, $T=3$ crosses below $T=2$; and at $\qcrit \approx -0.0507$, $T=2$ jumps discontinuously to constant GD ($T=1$). Figure~\ref{fig:phase} illustrates this phase-transition cascade alongside the exact genus-0 curve and cubic field separation at $q = -1/20$.
+whereas constant-stepsize GD satisfies $\cgd(-\varepsilon) = 4 - 8\sqrt{\varepsilon} + O(\varepsilon)$. Because the cyclic $\sqrt{\varepsilon}$ slope penalty ($-15.005$) is nearly twice as steep as constant GD's ($-8$), the optimal period-2 genus-0 branch drops below $\cgd(q)$ inside the machine-checked enclosure $(-0.050701, -0.050700)$, numerically at $\qcrit \approx -0.0507006399$. Higher periods exhibit an analogous numerical cascade in our primal-SDP experiments as $|q|$ grows: near $q = -10^{-3}$, $T=4$ ($+34.02\%$) $>$ $T=3$ ($+26.13\%$) $>$ $T=2$ ($+16.78\%$) $>$ $T=1$; around $q \approx -0.018$, $T=4$ crosses below $T=3$; around $q \approx -0.022$, $T=3$ crosses below $T=2$; and at $\qcrit \approx -0.0507$, $T=2$ collapses to constant GD ($T=1$). Figure~\ref{fig:phase} illustrates this phase-transition cascade alongside the exact genus-0 curve and cubic field separation at $q = -1/20$.
 
 \begin{figure}[t]
   \centering
@@ -183,8 +198,8 @@ Higher periods exhibit an analogous cascade of crossings as $|q|$ grows: near $q
   \label{fig:phase}
 \end{figure}
 
-\paragraph{Honest Negative Result Below $\qcrit$ and Uncalibrated Silver Prefixes.}
-At $q \in \{-1, -1/2, -1/4, -1/10\}$, numerical PEP optimization confirms that periodic GD ($T=2,3,4$) and unconstrained short-horizon variable GD ($N=2,3,4$) collapse to constant stepsizes $h_k \equiv h_{\mathrm{GD}}^\star(q)$. Moreover, classical convex Silver prefixes~\cite{AltschulerParrilo2025} without hypoconvex recalibration lose substantially even at $q = -1/100$: for $N=2$ ($[1+\sqrt{2}, 1]$) and $N=4$ ($[\sqrt{2}, 1+\sqrt{2}, \sqrt{2}, \sqrt{2}]$), the \texttt{WithLB} worst-case denominators are $(1.5000, 4.6213)$ vs.\ optimal constant GD $(4.0792, 7.1584)$ at $q=-1$, and $(1.9901, 13.6768)$ vs.\ $(7.6717, 14.3434)$ at $q=-1/100$.
+\paragraph{Numerical Primal-SDP Observations Below $\qcrit$ and Uncalibrated Silver Prefixes (Not Machine-Checked Universal Impossibility).}
+At $q \in \{-1, -1/2, -1/4, -1/10\}$, numerical primal-SDP PEP optimization observes that periodic GD ($T=2,3,4$) and unconstrained short-horizon variable GD ($N=2,3,4$) collapse to constant stepsizes $h_k \equiv h_{\mathrm{GD}}^\star(q)$. Moreover, classical convex Silver prefixes~\cite{AltschulerParrilo2025} without hypoconvex recalibration lose substantially even at $q = -1/100$: for $N=2$ ($[1+\sqrt{2}, 1]$) and $N=4$ ($[\sqrt{2}, 1+\sqrt{2}, \sqrt{2}, \sqrt{2}]$), the \texttt{WithLB} worst-case denominators are $(1.5000, 4.6213)$ vs.\ optimal constant GD $(4.0792, 7.1584)$ at $q=-1$, and $(1.9901, 13.6768)$ vs.\ $(7.6717, 14.3434)$ at $q=-1/100$. We emphasize that these numerical PEP findings do not constitute a machine-checked universal impossibility proof for arbitrary non-periodic or large-$T$ memoryless schedules below $\qcrit$.
 
 \section{Two Zero-Gap Continuous-Curvature Theorems}\label{sec:continuum}
 
@@ -200,16 +215,24 @@ Formalized in \texttt{ContinuumPeriod2GD.lean}. Define the explicit rational pol
   h_1(s) = \frac{239}{169} + \frac{29}{100} s^2 - \frac{3}{25} s^4, \qquad
   h_0(s) = \frac{17}{5} - \frac{36}{5} s + \frac{15}{2} s^2.
 \]
-For every ordered field $K$ and every $s \in K$ with $0 < s \le 28/125$ (covering every $q = -s^2 \in [-784/15625, 0) = [-0.050176, 0)$, i.e.\ $98.97\%$ of $(\qcrit, 0)$):
+For every ordered field $K$, every $K$-inner-product space $E$, and every $s \in K$ with $0 < s \le 28/125$ (covering every $q = -s^2 \in [-784/15625, 0) = [-0.050176, 0)$, i.e.\ $98.97\%$ of $(\qcrit, 0)$, leaving an explicitly disclosed micro-gap $[-0.05070064, -0.050176)$ of width $5.25 \times 10^{-4}$ near $\qcrit$):
 \begin{enumerate}
-  \item All five dual multipliers $\lambda_{ij}(s)$ and the diagonal slack $S_{11}(s)$ are strictly positive, certifying a valid periodic-2 Lyapunov inequality with $S(s) \succeq 0$.
-  \item The certified asymptotic slope $c_1(s) = c_1^{(2)}(h_0(s), h_1(s); -s^2)$ strictly beats $\cgd(-s^2, h)$ for \emph{every} admissible constant GD stepsize $h \in (0, 2/(1-s^2))$.
+  \item All five dual multipliers $\lambda_{ij}(s)$, the diagonal slack $S_{11}(s)$, and the Lyapunov potential weight $p(s)$ are strictly positive and \emph{kernel-reconstructed directly from $(h_0(s), h_1(s))$}, certifying a valid periodic-2 Lyapunov inequality with $S(s) \succeq 0$.
+  \item For every objective $f$ satisfying \texttt{DescentLB} and \texttt{SmoothHypoconvexInterp} at $q = -s^2$ and every period-2 GD trajectory generated by $(h_0(s), h_1(s))$, telescoping $M$ periods yields (\texttt{main\_continuum\_period2\_gd\_trajectory}):
+  \[
+    \bigl(1 + 2p(s) + 2M c_1(s)\bigr) \min_{0 \le k \le 2M} \|g_k\|^2 \;\le\; 2(f(x_0) - f_\star) + 2p(s)\|g_0\|^2,
+  \]
+  and the certified slope $c_1(s) = c_1^{(2)}(h_0(s), h_1(s); -s^2)$ strictly beats $\cgd(-s^2, h)$ for \emph{every} admissible constant GD stepsize $h \in (0, 2/(1-s^2))$.
 \end{enumerate}
-The proof certifies 13/13 exact univariate polynomials: 12 non-vanishing polynomials in 1 exact Bernstein leaf each, plus the degree-24 order-2 vanishing-margin polynomial \texttt{gd\_u\_vanishing\_ord2} via Regime~1 on $(0, 7/4000]$ and 1 Bernstein leaf on $[7/4000, 28/125]$.
+The proof certifies 13/13 exact univariate polynomials (plus \texttt{poly\_p\_num} for $p(s) > 0$): 12 non-vanishing polynomials in 1 exact Bernstein leaf each, plus the degree-24 order-2 vanishing-margin polynomial \texttt{gd\_u\_vanishing\_ord2} via Regime~1 on $(0, 7/4000]$ and 1 Bernstein leaf on $[7/4000, 28/125]$.
 \end{theorem}
 
-\begin{theorem}[Continuum Theorem~II: Zero-Gap Heavy-Ball on ALL $q \in [-1, 0)$]\label{thm:cont-hb}
-Formalized in \texttt{ContinuumHeavyBall.lean}. For every ordered field $K$ and every $s \in K$ with $0 < s \le 1$ (covering the \emph{entire} hypoconvex/nonconvex continuum $q = -s^2 \in [-1, 0)$ with zero gap), there exist explicit Heavy-Ball parameters $(\alpha, \beta)$ and a strictly positive-definite quadratic Lyapunov certificate ($P \succ 0$ via $3\times 3$ Sylvester minors, $S_{\mathrm{step}} \succ 0$ via $4\times 4$ Sylvester minors, nonnegative dual multipliers satisfying exact $f$-flow balance) whose certified asymptotic slope $c_1$ strictly beats $\cgd(-s^2, h)$ for \emph{every} admissible constant-stepsize GD $h \in (0, 2/(1-s^2))$.
+\begin{theorem}[End-to-End Continuum Theorem~II: Zero-Gap Heavy-Ball Trajectory Bound on ALL $q \in [-1, 0)$]\label{thm:cont-hb}
+Formalized in \texttt{ContinuumHeavyBall.lean} and \texttt{Main.lean} (\texttt{main\_continuum\_heavy\_ball\_zero\_gap\_trajectory}). For every ordered field $K$, every $K$-inner-product space $E$, and every $s \in K$ with $0 < s \le 1$ (covering the \emph{entire} hypoconvex/nonconvex continuum $q = -s^2 \in [-1, 0)$ with zero gap), there exist explicit piecewise-rational Heavy-Ball parameters $(\alpha, \beta)$, slope $c_1$, and Lyapunov certificate $(c_f, P)$ whose $3\times 3$ minors of $P$, $4\times 4$ minors of $S_{\mathrm{step}}$, and $f$-flow balance are \emph{kernel-reconstructed directly from $(\alpha(u), \beta(u), P(u), \lambda(u), v(u))$}, such that:
+\begin{enumerate}
+  \item $c_1 > \cgd(-s^2, h)$ strictly for \emph{every} admissible constant-stepsize GD $h \in (0, 2/(1-s^2))$; and
+  \item for every objective $f$ satisfying \texttt{DescentLB} and \texttt{SmoothHypoconvexInterp} at $q = -s^2$, every Heavy-Ball trajectory generated by $(\alpha, \beta)$, and every $M \in \N$, $(1 + c_1 M)\min_{0 \le k \le M+1}\|g_k\|^2 \le 2 V_0$.
+\end{enumerate}
 \end{theorem}
 
 Theorem~\ref{thm:cont-hb} closes the open continuum problem of~\cite{Besevic2026} using four exact abutting polynomial patches in $s \in (0, 1]$ (84 univariate polynomials total, 87 exact Bernstein leaves):
@@ -236,7 +259,7 @@ To push both asymptotic slope $c_1$ and finite-horizon crossover $N_0$ well beyo
   \item \textbf{5 Multi-Block Constant HB ablations} ($2$-block at $q \in \{-1, -1/2, -1/4, -1/10\}$ and $3$-block at $q=-1$) in \texttt{DiscreteHB.lean}, isolating the gain from multi-step Lyapunov analysis alone versus genuine periodicity.
   \item \textbf{11 Periodic Heavy-Ball certificates} ($T=2,3$ across all six benchmark regimes above) in \texttt{DiscreteHB.lean}.
 \end{itemize}
-For every certificate, Lean~4.37.0 verifies exact matrix assembly, $f$-flow balance, exact integer-scaled pivoted $LDL^\top$ ($W^\top D W$ with $D \ge 0$), and exact rational cubic-SOS GD dominance. For all 14 direct-initialization Heavy-Ball certificates, Lean additionally verifies $S_{\mathrm{init}} \succeq 0$, strict zero-weight-slack ($w_0^{\mathrm{eff}}, w_1^{\mathrm{eff}} \ge 0$), and the exact all-$N$ crossover theorem $1 + \cgd(q, h) N < c_0^{\mathrm{lb}} + c_1 N$ for every $N \ge N_0$ and every admissible $h \in (0, 2/(1+q))$.
+For every certificate, Lean~4.37.0 verifies exact matrix assembly, $f$-flow balance, exact integer-scaled pivoted $LDL^\top$ ($W^\top D W$ with $D \ge 0$), exact rational cubic-SOS GD dominance, and a concrete end-to-end trajectory theorem (\texttt{trajectory\_with\_lb} and \texttt{steady\_\allowbreak trajectory\_\allowbreak with\_lb}). For all 14 direct-initialization Heavy-Ball certificates, Lean also verifies $S_{\mathrm{init}} \succeq 0$, strict zero-weight-slack ($w_0^{\mathrm{eff}}, w_1^{\mathrm{eff}} \ge 0$), concrete trajectory bounds (\texttt{direct\_\allowbreak aligned\_\allowbreak trajectory} and \texttt{direct\_\allowbreak all\_N\_\allowbreak trajectory}), and exact finite-horizon crossovers against the linear GD upper envelope $1 + N\cgd(q, h)$ both at aligned horizons $N = MT+1 \ge N_0^{\mathrm{al}}$ and unconditionally for \emph{every} integer horizon $N \ge N_0^{\mathrm{all}}$ (all residue classes mod~$T$).
 
 \begin{table}[t]
 \centering
@@ -260,39 +283,39 @@ $-1/100$ & 3.335844 & 3.663808 & 3.775197 & 3.851918 & 3.859067$^\dagger$ & 4.02
 
 \begin{table}[t]
 \centering
-\caption{\textbf{Exact zero-float verified finite-horizon offsets and crossover thresholds $N_0$.} Top block: all 14 direct-$S_{\mathrm{init}}$ Heavy-Ball certificates (strict zero-weight-slack, Lean-verified $\forall N \ge N_0$), compared against prior 1-step constant Heavy-Ball~\cite{Besevic2026}. Bottom block: steady-state periodic block certificates ($c_1 > \cgd(q,h)$ Lean-verified; warmup crossover estimates marked $^*$).}
+\caption{\textbf{Exact zero-float verified finite-horizon offsets and crossover thresholds (both aligned $N_0^{\mathrm{al}}$ for $N = MT+1$ and unconditional all-integer $N_0^{\mathrm{all}}$ for $\forall N \in \N$).} Top block: all 14 direct-$S_{\mathrm{init}}$ Heavy-Ball certificates (strict zero-weight-slack, Lean-verified trajectories and crossovers against $1 + N\cgd(q,h)$), compared against prior 1-step constant Heavy-Ball~\cite{Besevic2026}. Bottom block: steady-state periodic block certificates (asymptotic trajectory and $c_1 > \cgd(q,h)$ Lean-verified; numerical warmup estimates marked $^*$).}
 \label{tab:crossovers}
 \smallskip
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}lcrrrrrr@{}}
+\begin{tabular}{@{}lcrrrrrrr@{}}
 \toprule
-Certificate (\texttt{data/*.json}) & $q$ & Certified $c_1$ & Gain vs $\cgd$ & $c_0^{\mathrm{lb}}$ & $c_0^{\mathrm{no}}$ & \textbf{Exact $N_0$} & Prior $N_0$~\cite{Besevic2026} \\
+Certificate (\texttt{data/*.json}) & $q$ & Certified $c_1$ & Gain vs $\cgd$ & $c_0^{\mathrm{lb}}$ & $c_0^{\mathrm{no}}$ & \textbf{$N_0^{\mathrm{al}}$} & \textbf{$N_0^{\mathrm{all}}$} & Prior $N_0$~\cite{Besevic2026} \\
 \midrule
-\multicolumn{8}{@{}l}{\textit{Direct-$S_{\mathrm{init}}$ Heavy-Ball Certificates (14/14, exact kernel-verified $\forall N \ge N_0$)}} \\
-\texttt{periodic\_hb\_T3\_q\_m1}      & $-1$    & 1.540261 & $+0.0429\%$ & $+0.7975$ & $-0.2025$ & \textbf{307} & 1,918 \\
-\texttt{const\_hb\_3block\_q\_m1}     & $-1$    & 1.540259 & $+0.0427\%$ & $+0.7978$ & $-0.2022$ & \textbf{308} & 1,918 \\
-\texttt{const\_hb\_2block\_q\_m1}     & $-1$    & 1.540233 & $+0.0411\%$ & $+0.7978$ & $-0.2022$ & \textbf{320} & 1,918 \\
-\texttt{periodic\_hb\_T3\_q\_m1\_2}   & $-1/2$  & 1.795267 & $+0.2977\%$ & $+0.5148$ & $-0.4852$ & \textbf{92}  & 372 \\
-\texttt{const\_hb\_2block\_q\_m1\_2}  & $-1/2$  & 1.794937 & $+0.2793\%$ & $+0.5184$ & $-0.4816$ & \textbf{97}  & 372 \\
-\texttt{periodic\_hb\_T2\_q\_m1\_2}   & $-1/2$  & 1.794938 & $+0.2793\%$ & $+0.5184$ & $-0.4816$ & \textbf{97}  & 372 \\
-\texttt{periodic\_hb\_T3\_q\_m1\_4}   & $-1/4$  & 2.103850 & $+1.1875\%$ & $+0.0585$ & $-0.9415$ & \textbf{39}  & 123 \\
-\texttt{periodic\_hb\_T2\_q\_m1\_4}   & $-1/4$  & 2.101847 & $+1.0911\%$ & $+0.0752$ & $-0.9248$ & \textbf{41}  & 123 \\
-\texttt{const\_hb\_2block\_q\_m1\_4}  & $-1/4$  & 2.101818 & $+1.0898\%$ & $+0.0642$ & $-0.9358$ & \textbf{42}  & 123 \\
-\texttt{periodic\_hb\_T3\_q\_m1\_10}  & $-1/10$ & 2.593273 & $+4.3473\%$ & $-0.9054$ & $-1.9054$ & \textbf{18}  & 47 \\
-\texttt{const\_hb\_2block\_q\_m1\_10} & $-1/10$ & 2.578668 & $+3.7596\%$ & $-0.8806$ & $-1.8806$ & \textbf{21}  & 47 \\
-\texttt{periodic\_hb\_T2\_q\_m1\_10}  & $-1/10$ & 2.581242 & $+3.8632\%$ & $-1.5480$ & $-2.5480$ & \textbf{27}  & 47 \\
-\texttt{periodic\_hb\_T3\_q\_m1\_20}  & $-1/20$ & 3.035141 & $+9.1371\%$ & $-2.1376$ & $-3.1376$ & \textbf{13}  & --- \\
-\texttt{periodic\_hb\_T2\_q\_m1\_20}  & $-1/20$ & 2.999740 & $+7.8641\%$ & $-2.0098$ & $-3.0098$ & \textbf{14}  & --- \\
+\multicolumn{9}{@{}l}{\textit{Direct-$S_{\mathrm{init}}$ Heavy-Ball Certificates (14/14, kernel-verified $N = MT+1 \ge N_0^{\mathrm{al}}$ and $\forall N \ge N_0^{\mathrm{all}}$)}} \\
+\texttt{periodic\_hb\_T3\_q\_m1}      & $-1$    & 1.540261 & $+0.0429\%$ & $+0.7975$ & $-0.2025$ & \textbf{307} & \textbf{4,972} & 1,918 \\
+\texttt{const\_hb\_3block\_q\_m1}     & $-1$    & 1.540259 & $+0.0427\%$ & $+0.7978$ & $-0.2022$ & \textbf{310} & \textbf{4,989} & 1,918 \\
+\texttt{const\_hb\_2block\_q\_m1}     & $-1$    & 1.540233 & $+0.0411\%$ & $+0.7978$ & $-0.2022$ & \textbf{321} & \textbf{2,757} & 1,918 \\
+\texttt{periodic\_hb\_T3\_q\_m1\_2}   & $-1/2$  & 1.795267 & $+0.2977\%$ & $+0.5148$ & $-0.4852$ & \textbf{94}  & \textbf{765}   & 372 \\
+\texttt{const\_hb\_2block\_q\_m1\_2}  & $-1/2$  & 1.794937 & $+0.2793\%$ & $+0.5174$ & $-0.4826$ & \textbf{97}  & \textbf{456}   & 372 \\
+\texttt{periodic\_hb\_T2\_q\_m1\_2}   & $-1/2$  & 1.794938 & $+0.2793\%$ & $+0.5184$ & $-0.4816$ & \textbf{97}  & \textbf{456}   & 372 \\
+\texttt{periodic\_hb\_T3\_q\_m1\_4}   & $-1/4$  & 2.103850 & $+1.1875\%$ & $+0.0585$ & $-0.9415$ & \textbf{40}  & \textbf{209}   & 123 \\
+\texttt{periodic\_hb\_T2\_q\_m1\_4}   & $-1/4$  & 2.101847 & $+1.0911\%$ & $+0.0752$ & $-0.9248$ & \textbf{41}  & \textbf{134}   & 123 \\
+\texttt{const\_hb\_2block\_q\_m1\_4}  & $-1/4$  & 2.101818 & $+1.0898\%$ & $+0.0670$ & $-0.9330$ & \textbf{43}  & \textbf{134}   & 123 \\
+\texttt{periodic\_hb\_T3\_q\_m1\_10}  & $-1/10$ & 2.593273 & $+4.3473\%$ & $-0.9054$ & $-1.9054$ & \textbf{19}  & \textbf{66}    & 47 \\
+\texttt{const\_hb\_2block\_q\_m1\_10} & $-1/10$ & 2.578668 & $+3.7596\%$ & $-0.8806$ & $-1.8806$ & \textbf{21}  & \textbf{48}    & 47 \\
+\texttt{periodic\_hb\_T2\_q\_m1\_10}  & $-1/10$ & 2.581242 & $+3.8632\%$ & $-1.5480$ & $-2.5480$ & \textbf{27}  & \textbf{54}    & 47 \\
+\texttt{periodic\_hb\_T3\_q\_m1\_20}  & $-1/20$ & 3.035141 & $+9.1371\%$ & $-2.1376$ & $-3.1376$ & \textbf{13}  & \textbf{37}    & --- \\
+\texttt{periodic\_hb\_T2\_q\_m1\_20}  & $-1/20$ & 2.999740 & $+7.8641\%$ & $-2.0098$ & $-3.0098$ & \textbf{15}  & \textbf{28}    & --- \\
 \midrule
-\multicolumn{8}{@{}l}{\textit{Steady-State Periodic Block Certificates (8/8, asymptotic $c_1 > \cgd$ kernel-verified; warmup $N_0^*$)}} \\
-\texttt{periodic\_hb\_T2\_q\_m1\_100} & $-1/100$ & 4.033794 & $+20.923\%$ & $-15.3298$ & $-16.3298$ & 24$^*$  & --- \\
-\texttt{periodic\_hb\_T3\_q\_m1\_100} & $-1/100$ & 4.288075 & $+28.545\%$ & $-39.2677$ & $-40.2677$ & 43$^*$  & --- \\
-\texttt{cyclic\_gd\_T2\_q\_m1\_50}    & $-1/50$  & 3.320620 & $+6.2925\%$ & $-7.4848$  & $-8.4848$  & 44$^*$  & --- \\
-\texttt{cyclic\_gd\_T3\_q\_m1\_50}    & $-1/50$  & 3.336847 & $+6.8119\%$ & $-10.2233$ & $-11.2233$ & 54$^*$  & --- \\
-\texttt{cyclic\_gd\_T3\_q\_m1\_100}   & $-1/100$ & 3.775197 & $+13.171\%$ & $-22.8765$ & $-23.8765$ & 55$^*$  & --- \\
-\texttt{cyclic\_gd\_T2\_q\_m1\_100}   & $-1/100$ & 3.663808 & $+9.8315\%$ & $-17.3034$ & $-18.3034$ & 56$^*$  & --- \\
-\texttt{cyclic\_gd\_T4\_q\_m1\_100}   & $-1/100$ & 3.851918 & $+15.471\%$ & $-27.9871$ & $-28.9871$ & 57$^*$  & --- \\
-\texttt{cyclic\_gd\_T2\_q\_m1\_20}    & $-1/20$  & 2.784077 & $+0.1094\%$ & $-1.5484$  & $-2.5484$  & 839$^*$ & --- \\
+\multicolumn{9}{@{}l}{\textit{Steady-State Periodic Block Certificates (8/8, asymptotic trajectory \& $c_1 > \cgd$ kernel-verified; warmup $N_0^*$)}} \\
+\texttt{periodic\_hb\_T2\_q\_m1\_100} & $-1/100$ & 4.033794 & $+20.923\%$ & $-15.3298$ & $-16.3298$ & 24$^*$  & --- & --- \\
+\texttt{periodic\_hb\_T3\_q\_m1\_100} & $-1/100$ & 4.288075 & $+28.545\%$ & $-39.2677$ & $-40.2677$ & 43$^*$  & --- & --- \\
+\texttt{cyclic\_gd\_T2\_q\_m1\_50}    & $-1/50$  & 3.320620 & $+6.2925\%$ & $-7.4848$  & $-8.4848$  & 44$^*$  & --- & --- \\
+\texttt{cyclic\_gd\_T3\_q\_m1\_50}    & $-1/50$  & 3.336847 & $+6.8119\%$ & $-10.2233$ & $-11.2233$ & 54$^*$  & --- & --- \\
+\texttt{cyclic\_gd\_T3\_q\_m1\_100}   & $-1/100$ & 3.775197 & $+13.171\%$ & $-22.8765$ & $-23.8765$ & 55$^*$  & --- & --- \\
+\texttt{cyclic\_gd\_T2\_q\_m1\_100}   & $-1/100$ & 3.663808 & $+9.8315\%$ & $-17.3034$ & $-18.3034$ & 56$^*$  & --- & --- \\
+\texttt{cyclic\_gd\_T4\_q\_m1\_100}   & $-1/100$ & 3.851918 & $+15.471\%$ & $-27.9871$ & $-28.9871$ & 57$^*$  & --- & --- \\
+\texttt{cyclic\_gd\_T2\_q\_m1\_20}    & $-1/20$  & 2.784077 & $+0.1094\%$ & $-1.5484$  & $-2.5484$  & 839$^*$ & --- & --- \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -300,35 +323,35 @@ Certificate (\texttt{data/*.json}) & $q$ & Certified $c_1$ & Gain vs $\cgd$ & $c
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fig_periodic_hb_crossovers.pdf}
-  \caption{\textbf{Periodic Heavy-Ball asymptotic gains and finite-horizon crossover reductions.} (a)~Exact certified slope gains over $\cgd(q)$ across all six regimes, showing Periodic HB $T=3$ rising from $+0.043\%$ at $q=-1$ to $+28.55\%$ at $q=-1/100$. (b)~Joint optimization of $S_{\mathrm{step}}$ and direct $S_{\mathrm{init}}$ slashes exact crossovers $N_0$ by $2.6\times$ to $6.2\times$ relative to prior 1-step constant Heavy-Ball~\cite{Besevic2026}.}
+  \caption{\textbf{Periodic Heavy-Ball asymptotic gains and finite-horizon crossover reductions.} (a)~Exact certified slope gains over $\cgd(q)$ across all six regimes, showing Periodic HB $T=3$ rising from $+0.043\%$ at $q=-1$ to $+28.55\%$ at $q=-1/100$. (b)~Joint optimization of $S_{\mathrm{step}}$ and direct $S_{\mathrm{init}}$ slashes finite-horizon crossovers by $2.6\times$ to $6.2\times$ relative to prior 1-step constant Heavy-Ball~\cite{Besevic2026} (bars show the unaligned algebraic threshold $N_0$; Table~\ref{tab:crossovers} reports exact kernel-certified aligned $N_0^{\mathrm{al}} \equiv 1 \pmod T$ and unconditional all-integer $N_0^{\mathrm{all}}$).}
   \label{fig:crossovers}
 \end{figure}
 
 Tables~\ref{tab:slopes}--\ref{tab:crossovers} and Figure~\ref{fig:crossovers} highlight two clear structural trends:
 \begin{enumerate}
-  \item \textbf{Multi-step block analysis vs.\ genuine periodicity:} At $q = -1$, moving from 1-step to 2-block and 3-block constant Heavy-Ball already captures most of the improvement ($c_1$: $1.540185 \to 1.540259$, $N_0$: $1{,}918 \to 308$), while $T=3$ periodic asymmetry adds a further edge ($1.540261$, $N_0 = 307$). As $q \to 0^-$, genuine periodicity becomes increasingly decisive: at $q = -1/10$, $T=3$ periodic HB reaches $2.593273$ ($+4.35\%$, $N_0=18$) vs.\ $2.578668$ ($+3.76\%$, $N_0=21$) for 2-block constant HB; at $q = -1/100$, $T=3$ periodic HB reaches $4.288075$ ($+28.55\%$) vs.\ $3.851918$ ($+15.47\%$) for $T=4$ cyclic GD and $3.859067$ for 1-step constant HB.
-  \item \textbf{Dramatic crossover reduction:} Jointly optimizing $S_{\mathrm{step}}$ and $S_{\mathrm{init}}$ (minimizing $c_{g_0} + c_{g_1}$ subject to~\eqref{eq:weight-slack}) slashes exact finite-horizon crossovers by $6.2\times$ at $q=-1$ ($1{,}918 \to 307$), $4.0\times$ at $q=-1/2$ ($372 \to 92$), $3.2\times$ at $q=-1/4$ ($123 \to 39$), and $2.6\times$ at $q=-1/10$ ($47 \to 18$), reaching $N_0 = 13$ at $q=-1/20$.
+  \item \textbf{Multi-step block analysis vs.\ genuine periodicity:} At $q = -1$, moving from 1-step to 2-block and 3-block constant Heavy-Ball already captures most of the improvement ($c_1$: $1.540185 \to 1.540259$, aligned $N_0^{\mathrm{al}}$: $1{,}918 \to 310$), while $T=3$ periodic asymmetry adds a further edge ($1.540261$, $N_0^{\mathrm{al}} = 307$). As $q \to 0^-$, genuine periodicity becomes increasingly decisive: at $q = -1/10$, $T=3$ periodic HB reaches $2.593273$ ($+4.35\%$, $N_0^{\mathrm{al}}=19$) vs.\ $2.578668$ ($+3.76\%$, $N_0^{\mathrm{al}}=21$) for 2-block constant HB; at $q = -1/100$, $T=3$ periodic HB reaches $4.288075$ ($+28.55\%$) vs.\ $3.851918$ ($+15.47\%$) for $T=4$ cyclic GD and $3.859067$ for 1-step constant HB.
+  \item \textbf{Aligned vs.\ unconditional all-integer crossovers:} Jointly optimizing $S_{\mathrm{step}}$ and $S_{\mathrm{init}}$ (minimizing $c_{g_0} + c_{g_1}$ subject to~\eqref{eq:weight-slack}) slashes aligned crossovers $N_0^{\mathrm{al}}$ ($N = MT+1$) by $6.2\times$ at $q=-1$ ($1{,}918 \to 307$), $4.0\times$ at $q=-1/2$ ($372 \to 94$), $3.1\times$ at $q=-1/4$ ($123 \to 40$), and $2.5\times$ at $q=-1/10$ ($47 \to 19$), reaching $N_0^{\mathrm{al}} = 13$ at $q=-1/20$. For unconditional all-integer horizons $\forall N \ge N_0^{\mathrm{all}}$ via~\eqref{eq:all-N}, the $(T-1)c_1$ suffix padding favors $T=2$ over $T=3$ at moderate $N$ (yielding $N_0^{\mathrm{all}} = 2{,}757, 456, 134, 48, 28$ for $T=2$ vs.\ $4{,}972, 765, 209, 66, 37$ for $T=3$), while still providing completely gap-free all-$N$ formal dominance.
 \end{enumerate}
 
 \section{Pure-Kernel Lean~4.37.0 Architecture and Four-Chain Verification}\label{sec:verification}
 
-All 22 discrete certificates, all 97 continuum polynomials, the genus-0 period-2 curve, and the cubic field separation at $q = -1/20$ are independently verified by four zero-float chains:
+All 22 discrete certificates, all 97 continuum polynomials (reconstructed end-to-end from algorithm parameters), the genus-0 period-2 curve, the cubic field separation at $q = -1/20$, and the phase-transition enclosure are independently verified by four zero-float chains:
 
 {\sloppy
 \begin{enumerate}
-  \item \textbf{Chain~1 (Pure-Kernel Lean~4.37.0, \texttt{lean/}, zero Mathlib):} Eleven self-contained modules (\texttt{ExactField}, \texttt{SmoothClass}, \texttt{Genus0Period2}, \texttt{ContinuumPeriod2GD}, \texttt{ContinuumHeavyBall}, \texttt{DiscreteEngine}, \texttt{DiscreteGD}, \texttt{DiscreteHB}, \texttt{Main}, \texttt{Audit}, and root \texttt{NonconvexCyclicPEP}) containing 631 theorems and lemmas. Zero \texttt{sorry}, \texttt{admit}, \texttt{axiom}, \texttt{native\_decide}, \texttt{bv\_decide}, \texttt{unsafe}, \texttt{implemented\_by}, \texttt{maxHeartbeats}, \texttt{maxRecDepth}, or compiler warnings. Running \texttt{Audit.lean} confirms all 161 headline theorems depend strictly on $\{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}$. The entire library builds from scratch in under 10~seconds using exact integer-scaled reflection without Euclidean GCD recursion inside kernel proofs.
-  \item \textbf{Chain~2 (Strict ISO~C99 Verifier, \texttt{c99/verify\_cyclic\_pep.c}):} Compiles warning-free under \texttt{-std=c99 -O2 -Wall -Wextra -Werror} with zero external libraries and zero floating-point types. Implements base-$2^{30}$ arbitrary-precision \texttt{BigInt}/\texttt{BigRat} arithmetic with binary GCD, verifying all 22 discrete certificates (pivoted $LDL^\top$ + exact matrix reconstruction), all 97 continuum polynomials (100 Bernstein leaves + both order-2 Regime-1 blow-ups + algebraic identities), and cubic field separation in $0.44\,\mathrm{s}$.
-  \item \textbf{Chain~3 (Pure-Stdlib Julia Verifier, \texttt{julia/verify\_cyclic\_pep.jl}):} Uses only Julia Base \texttt{BigInt} and \texttt{Rational\{BigInt\}} (zero external packages, zero floats) to verify all 22 discrete certificates, all 97 continuum polynomials, cubic separation, and Lean source constant synchronization.
-  \item \textbf{Chain~4 (AST-Audited Python Verifier, \texttt{python/verify\_cyclic\_pep.py}):} Enforces a self-AST audit asserting zero float literals, zero bare \texttt{/} (\texttt{ast.Div}), and zero \texttt{float()} calls across all scripts in \texttt{python/}, verifying \texttt{data/SHA256SUMS.txt} 23-file bijection, all 22 discrete certificates, all 97 continuum polynomials, nested-comment-stripped Lean$\leftrightarrow$JSON structural sync, and exact synchronization with this manuscript.
+  \item \textbf{Chain~1 (Pure-Kernel Lean~4.37.0, \texttt{lean/}, zero Mathlib):} Eleven self-contained modules (\texttt{ExactField}, \texttt{SmoothClass}, \texttt{Genus0Period2}, \texttt{ContinuumPeriod2GD}, \texttt{ContinuumHeavyBall}, \texttt{DiscreteEngine}, \texttt{DiscreteGD}, \texttt{DiscreteHB}, \texttt{Main}, \texttt{Audit}, and root \texttt{NonconvexCyclicPEP}) containing 877 theorems and lemmas (11 master synthesis theorems in \texttt{Main.lean}). Every continuum polynomial---including all $4\times 4$ Sylvester minors $S_{d1},\dots,S_{d4}$ of $S_{\mathrm{step}}$ across all 4 Heavy-Ball patches and all 13 Period-2 GD polynomials---is kernel-reconstructed directly from the explicit algorithm parameters and linked end-to-end to concrete optimization trajectory bounds. Zero \texttt{sorry}, \texttt{admit}, \texttt{axiom}, \texttt{native\_decide}, \texttt{bv\_decide}, \texttt{unsafe}, \texttt{implemented\_by}, \texttt{maxHeartbeats}, \texttt{maxRecDepth}, or compiler warnings. Running \texttt{Audit.lean} confirms all 273 headline theorems depend strictly on $\{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}$.
+  \item \textbf{Chain~2 (Strict ISO~C99 Verifier, \texttt{c99/verify\_cyclic\_pep.c}):} Compiles warning-free under \texttt{-std=c99 -O2 -Wall -Wextra -Werror} (and passes \texttt{-fsanitize=undefined}) with zero external libraries and zero floating-point types. Implements base-$2^{30}$ arbitrary-precision \texttt{BigInt}/\texttt{BigRat} arithmetic with binary GCD, verifying all 22 discrete certificates (pivoted $LDL^\top$, exact reconstruction, aligned $N_0^{\mathrm{al}}$, and all-integer $N_0^{\mathrm{all}}$), full $\Q[s]/\Q[u]$ symbolic reconstruction of all 97 continuum polynomials from algorithm parameters (100 Bernstein leaves + both order-2 Regime-1 blow-ups), and cubic field separation.
+  \item \textbf{Chain~3 (Pure-Stdlib Julia Verifier, \texttt{julia/verify\_cyclic\_pep.jl}):} Uses only Julia Base \texttt{BigInt} and \texttt{Rational\{BigInt\}} (zero external packages, zero floats) to verify all 22 discrete certificates (including $N_0^{\mathrm{al}}$ and $N_0^{\mathrm{all}}$), full $\Q[s]/\Q[u]$ symbolic reconstruction of all 97 continuum polynomials, cubic separation, and Lean source constant synchronization.
+  \item \textbf{Chain~4 (AST-Audited Python Verifier, \texttt{python/verify\_cyclic\_pep.py}):} Enforces a self-AST audit asserting zero float literals, zero bare \texttt{/} (\texttt{ast.Div}), and zero \texttt{float()} calls across all scripts in \texttt{python/}, verifying \texttt{data/SHA256SUMS.txt} 23-file bijection, all 22 discrete certificates (including $N_0^{\mathrm{al}}$ and $N_0^{\mathrm{all}}$), full $\Q[s]/\Q[u]$ symbolic reconstruction of all 97 continuum polynomials, exact coefficient-by-coefficient nested-comment-stripped Lean$\leftrightarrow$JSON sync across all 97 polynomials and algorithm parameters, and exact synchronization with this manuscript.
 \end{enumerate}
 }
 
-\paragraph{Negative Tamper Regression Suite (30/30 Rejected).}
-To verify that no check is vacuous, \texttt{python/test\_negative\_verifiers.py} constructs 10 adversarial tampered inputs---including a negative effective weight slack ($w_0^{\mathrm{eff}} < 0$), a negative Lyapunov pivot in $P$, broken $f$-flow balance, inconsistent $c_1$, a non-PSD Gram matrix $S$, a forged crossover $N_0 = 1$, a negated GD-SOS witness $\tau$, a perturbed Bernstein coefficient, an overstated Regime-1 blow-up radius, and a $10^{-3}$ continuum coverage gap between patches---and confirms 100\% rejection across Python (10/10), C99 (10/10), and Julia (10/10).
+\paragraph{Adversarial Negative Tamper Regression Suite (49/49 Rejected).}
+To ensure no check or parameter-to-polynomial binding is vacuous, \texttt{python/\allowbreak test\_\allowbreak negative\_\allowbreak verifiers.py} executes 15 single-file adversarial tamper cases across Python (15/15), C99 (15/15), and Julia (15/15)---covering negative weight slack ($w_0^{\mathrm{eff}} < 0$), negative Lyapunov pivot in $P$, broken $f$-flow balance, inconsistent $c_1$, non-PSD $S_{\mathrm{step}}$, forged $N_0 = 1$, forged all-integer $N_0^{\mathrm{all}} = 4$, negated GD-SOS $\tau$, perturbed Bernstein coefficient, overstated Regime-1 radius, a $10^{-3}$ continuum patch gap, and direct parameter mutations ($\alpha = 19/10 \to -100$ on Patch~0, perturbed $\beta(u)$ on Patch~1, perturbed $h_0(s)$ on Period-2 GD, and perturbed GD pivot on Patch~2)---plus 3/3 full-manifest rejections of the $\alpha = -100$ attack \emph{with recomputed \texttt{SHA256SUMS.txt}} across Python/C99/Julia and 1/1 Lean source coefficient tamper rejection in \texttt{-{}-check-lean} (49/49 total).
 
 \section{Conclusion}\label{sec:conclusion}
 
-We have established a complete, machine-checked picture of periodic stepsizes and momentum on $(\mu, L)$-smooth nonconvex and hypoconvex functions. Memoryless cyclic gradient descent enjoys an exact genus-0 rank-0 Lyapunov collapse yielding $+20.71\%$ acceleration at the convex limit and strictly beating optimal constant GD across $q \in [-0.050176, 0)$, yet undergoes a sharp first-order phase transition at $\qcrit \approx -0.05070064$ below which it collapses to constant GD. In contrast, Heavy-Ball momentum beats optimal constant-stepsize GD across the entire continuum $q \in [-1, 0)$ with zero gap, and $T$-periodic Heavy-Ball ($T=2,3$) strictly dominates constant GD, constant Heavy-Ball, and periodic GD across all curvature regimes while slashing finite-horizon crossovers by up to $6.2\times$.
+We have established a pure-kernel machine-checked picture of periodic stepsizes and momentum on $(\mu, L)$-smooth nonconvex and hypoconvex functions. Memoryless cyclic gradient descent enjoys an exact genus-0 rank-0 Lyapunov collapse yielding $+20.71\%$ acceleration at the convex limit and concrete end-to-end trajectory dominance over optimal constant GD across $q \in [-0.050176, 0)$, while its genus-0 crossing is rigorously bracketed inside $\qcrit \in (-0.050701, -0.050700)$ (below which primal-SDP experiments show collapse to constant GD). In contrast, Heavy-Ball momentum achieves end-to-end trajectory dominance over optimal constant-stepsize GD across the entire continuum $q \in [-1, 0)$ with zero gap, and $T$-periodic Heavy-Ball ($T=2,3$) strictly dominates constant GD, constant Heavy-Ball, and periodic GD across all benchmark curvature regimes at both aligned horizons ($N = MT+1 \ge N_0^{\mathrm{al}}$) and unconditional all-integer horizons ($\forall N \ge N_0^{\mathrm{all}}$).
 
 \begin{thebibliography}{9}
 

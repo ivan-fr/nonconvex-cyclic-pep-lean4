@@ -260,6 +260,84 @@ theorem alg_id_Mc1 : ipolyEq (ipolyScale 100 (ipolyScale 2 (ipolyMul alg_den_h1 
 theorem alg_id_c1_ratio : ipolyEq (ipolyMul poly_N_c1 (ipolyScale (2 * h0Den * h0Den) (ipolyMul alg_den_h1 alg_D))) (ipolyMul poly_M_c1_pos (ipolyMul alg_facC alg_facB)) = true := by decide
 theorem alg_id_branch1 : ipolyEq (ipolyScale 1 (ipolySub poly_N_c1 (ipolyScale 2 poly_M_c1_pos))) (ipolyScale 1 poly_branch1_margin) = true := by decide
 
+-- Scaled genus-0 curve ((q - 1)*h1^2 - 2*q*h1 + 2) * h1Den^2:
+def alg_curve : List Int :=
+  let h1sq := ipolyMul h1Poly h1Poly
+  let t1 := ipolyMul (ipolySub pQ pOne) h1sq
+  let t2 := ipolyScale (2 * h1Den) (ipolyMul pQ h1Poly)
+  let t3 := [2 * h1Den * h1Den]
+  ipolyAdd (ipolySub t1 t2) t3
+
+-- Scaled (1 - q*h0) * h0Den = (1 + s^2*h0) * h0Den:
+def alg_1mqh0 : List Int :=
+  ipolyAdd [h0Den] (ipolyMul pS2 h0Poly)
+
+-- Scaled (h1 + q*h0 - q*h0*h1) * h0Den * h1Den:
+def alg_lam21_fac : List Int :=
+  let t1 := ipolyScale h0Den h1Poly
+  let t2 := ipolyScale h1Den (ipolyMul pQ h0Poly)
+  let t3 := ipolyMul pQ (ipolyMul h0Poly h1Poly)
+  ipolySub (ipolyAdd t1 t2) t3
+
+-- Exact symbolic kernel reconstruction of ALL remaining 6 polynomials directly from (h0Poly, h1Poly):
+def alg_S11 : List Int :=
+  ipolyMul (ipolyMul p1pS2 h1Poly) (ipolyMul alg_curve alg_facC)
+
+def alg_lam01 : List Int :=
+  ipolyMul (ipolyMul h1Poly p1pS2) alg_1mqh0
+
+def alg_lam02 : List Int :=
+  ipolyScale h1Den alg_1mqh0
+
+def alg_lam20 : List Int :=
+  ipolySub (ipolyAdd alg_lam01 alg_lam02) alg_D
+
+def alg_lam21 : List Int :=
+  ipolyMul (ipolyMul h1Poly p1pS2) alg_lam21_fac
+
+def alg_lam12 : List Int :=
+  ipolyAdd (ipolyMul alg_den_h1 alg_lam01) (ipolyScale 1 alg_lam21)
+
+theorem alg_id_S11 : ipolyEq alg_S11 poly_S11_num = true := by decide
+theorem alg_id_lam01 : ipolyEq alg_lam01 poly_lam01_num = true := by decide
+theorem alg_id_lam02 : ipolyEq alg_lam02 poly_lam02_num = true := by decide
+theorem alg_id_lam20 : ipolyEq alg_lam20 poly_lam20_num = true := by decide
+theorem alg_id_lam21 : ipolyEq alg_lam21 poly_lam21_num = true := by decide
+theorem alg_id_lam12 : ipolyEq alg_lam12 poly_lam12_num = true := by decide
+
+-- Scaled period2PNum(-s^2, h0(s), h1(s)) * h0Den^3 * h1Den:
+def alg_p_num : List Int :=
+  let q2 := ipolyMul pQ pQ
+  let h02 := ipolyMul h0Poly h0Poly
+  let h03 := ipolyMul h02 h0Poly
+  let t1 := ipolyMul (ipolyMul h03 h1Poly) q2
+  let t2 := ipolyScale h1Den (ipolyMul h03 pQ)
+  let t3 := ipolyScale (2 * h0Den) (ipolyMul (ipolyMul h02 h1Poly) q2)
+  let t4 := ipolyScale h0Den (ipolyMul (ipolyMul h02 h1Poly) pQ)
+  let t5 := ipolyScale (2 * h0Den * h1Den) (ipolyMul h02 pQ)
+  let t6 := ipolyScale (2 * h0Den * h1Den) h02
+  let t7 := ipolyScale (3 * h0Den * h0Den) (ipolyMul (ipolyMul h0Poly h1Poly) pQ)
+  let t8 := ipolyScale (3 * h0Den * h0Den * h1Den) h0Poly
+  let t9 := ipolyScale (h0Den * h0Den * h0Den) h1Poly
+  ipolySub (ipolySub (ipolyAdd (ipolyAdd (ipolyAdd (ipolySub (ipolySub (ipolySub t1 t2) t3) t4) t5) t6) t7) t8) t9
+
+def poly_p_num : List Int := [194448000, -1289808000, 3396854600, -6869318400, 14072744160, -27617268960, 43260159244, -51837643296, 48968657466, -34681288320, 16763144886, -3401771256, -1233264825, 2464020000, -855562500]
+def leaves_p_num : List BernLeaf := [
+    { A := 0, B := 28, L := 125, S := 8879324287482330322265625000000000000000000000,
+      bs := [9483550456934608519077301025390625, 8477053357637487351894378662109375, 7561904266197234392166137695312500, 6727758342164754867553710937500000, 5965996997377464473247528076171875, 5269348472458620121479034423828125, 4631597167405568404411315917968750, 4047360881282403509799255371093750, 3511920157006910769064594970703125, 3021087768611702927140110029296875, 2571109289923224155062268952375000, 2158587872626612690564236691189500, 1780428022437086633864343750302775, 1433794455964349057656066660226985, 1116083203745839081403595862684338] }
+  ]
+theorem alg_id_p_num : ipolyEq alg_p_num poly_p_num = true := by decide
+theorem check_p_num : bernCoverOk poly_p_num 0 1 28 125 leaves_p_num = true := by decide
+theorem pos_p_num {K : Type u} [OrderedField K] {s : K}
+    (hs0 : 0 < s) (hsB : s ≤ ofInt K 28 / ofInt K 125) :
+    0 < evalIPoly K poly_p_num s := by
+  have hlo : ofInt K 0 / ofInt K 1 ≤ s := by
+    have h0 : ofInt K 0 / ofInt K 1 = (0 : K) := by
+      apply mul_right_cancel (ne_of_gt (ofInt_pos (K := K) (by decide : (0 : Int) < 1)))
+      rw [div_mul_cancel _ (ne_of_gt (ofInt_pos (K := K) (by decide : (0 : Int) < 1))), zero_mul, ofInt_zero]
+    rw [h0]; exact le_of_lt hs0
+  exact bernCover_sound check_p_num hlo hsB
+
 def sosScale : Int := 400
 def a0Scaled : List Int := ipolyScale (400) poly_gd_a0
 def uScaled : List Int := ipolyScale (80) poly_gd_u_vanishing_ord2
@@ -517,5 +595,526 @@ theorem continuum_period2_cyclic_gd_beats_gd {K : Type u} [OrderedField K] {s : 
     have m4 : a0 * (twoK K * t * t0) = twoK K * a0 * t0 * t := by ac_rfl
     rw [m1, m2, m3, m4]; ac_rfl
   rw [hL_poly, hR_poly, hc1, hc2, hc0]
+
+/-- **End-to-End Continuum Theorem I Trajectory Guarantee (`∀ q = -s^2 ∈ [-0.050176, 0)`)**:
+    For EVERY `[OrderedField K]`, EVERY `[InnerSpace K E]`, EVERY `s ∈ (0, 28/125]`, and EVERY
+    Period-2 Cyclic GD trajectory `(x_k, g_k, f_k)` with steps `(h0Eval s, h1Eval s)` on any
+    `(-s^2, 1)`-smooth hypoconvex function satisfying `DescentLB`:
+    1. Every dual multiplier (`λ01, λ02, λ12, λ20, λ21`), the PSD slack `S11`, and the Lyapunov
+       potential weight `p(s) = period2P (-s^2) (h0Eval s) (h1Eval s)` are strictly positive,
+    2. For EVERY integer `M : Nat`, the concrete trajectory stationarity guarantee holds:
+       `(1 + 2*p(s) + (2*M)*c1Eval s) * gmin ≤ 2*(f(x_0) - f_star) + 2*p(s)*‖g(x_0)‖²`,
+    3. AND `c1Eval s` strictly beats `gdOptSlope (-s^2) h` for EVERY admissible constant GD stepsize! -/
+theorem continuum_period2_cyclic_gd_trajectory_with_lb
+    {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {s : K} (hs0 : 0 < s) (hsB : s ≤ ofInt K 28 / ofInt K 125)
+    {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
+    (hlb : DescentLB f g f_star)
+    (hstep0 : ∀ m : Nat, x (m * 2 + 1) = x (m * 2) - InnerSpace.smul (h0Eval s) (g (x (m * 2))))
+    (hstep1 : ∀ m : Nat, x ((m + 1) * 2) = x (m * 2 + 1) - InnerSpace.smul (h1Eval s) (g (x (m * 2 + 1))))
+    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
+    (hgmin : ∀ k : Nat, gmin ≤ nsq (g (x k)))
+    (M : Nat) :
+    let q := -(s * s)
+    let p := period2P q (h0Eval s) (h1Eval s)
+    (0 < p) ∧
+    (1 + twoK K * p + ofNat K (M * 2) * c1Eval s) * gmin ≤
+      twoK K * (f (x 0) - f_star) + twoK K * p * nsq (g (x 0)) ∧
+    (∀ h : K, 0 < h → (1 + q) * h < twoK K → gdOptSlope q h < c1Eval s) := by
+  intro q p
+  have hmain := continuum_period2_cyclic_gd_beats_gd hs0 hsB
+  obtain ⟨hDp, hdenp, hMp, hS11p, hl01p, hl02p, hl12p, hl20p, hl21p, hdom⟩ := hmain
+  have hpp := pos_p_num hs0 hsB
+  -- Positive integer denominators:
+  have hd0 : (0 : K) < ofInt K h0Den := ofInt_pos (by decide)
+  have hd1 : (0 : K) < ofInt K h1Den := ofInt_pos (by decide)
+  have h1mq_pos : 0 < 1 - q := by
+    have : 1 - q = 1 + s * s := by simp only [q, OrderedField.sub_eq_add_neg, neg_neg]
+    rw [this]; exact add_pos OrderedField.zero_lt_one (OrderedField.mul_pos hs0 hs0)
+  -- Helper evalIPoly lemmas for pOne, pS2, pQ, p1mS2, p1pS2:
+  have ev_pOne : evalIPoly K pOne s = 1 := by simp [pOne, evalIPoly, mul_zero, add_zero, ofInt_one]
+  have ev_pS2 : evalIPoly K pS2 s = s * s := by
+    simp [pS2, evalIPoly, mul_zero, add_zero, ofInt_zero, ofInt_one, OrderedField.zero_add, mul_one]
+  have ev_pQ : evalIPoly K pQ s = q := by
+    simp only [pQ, q, evalIPoly, mul_zero, add_zero, ofInt_zero, OrderedField.zero_add]
+    rw [ofInt_neg, ofInt_one, mul_neg, mul_one, mul_neg]
+  have ev_p1mS2 : evalIPoly K p1mS2 s = 1 + q := by
+    simp only [p1mS2, q, evalIPoly, mul_zero, add_zero, ofInt_zero, ofInt_one, OrderedField.zero_add]
+    rw [ofInt_neg, ofInt_one, mul_neg, mul_one, mul_neg]
+  have ev_p1pS2 : evalIPoly K p1pS2 s = 1 - q := by
+    simp only [p1pS2, q, evalIPoly, mul_zero, add_zero, ofInt_zero, ofInt_one, OrderedField.zero_add, mul_one,
+               OrderedField.sub_eq_add_neg, neg_neg]
+  have h2K : ofInt K 2 = twoK K := ofNat_two_eq_twoK
+  have h3K : ofInt K 3 = ofNat K 3 := rfl
+  have h4K : ofInt K 4 = ofNat K 4 := rfl
+  -- Bridge alg_den_h1 -> twoK K - (1 + q) * h1Eval s > 0:
+  have hden_ev : (twoK K - (1 + q) * h1Eval s) * ofInt K h1Den = evalIPoly K poly_den_h1_pos s := by
+    have hid := evalIPoly_eq_of_ipolyEq (K := K) alg_id_den_h1 s
+    simp only [evalIPoly_scale, ofInt_one, OrderedField.one_mul] at hid
+    rw [← hid]; unfold alg_den_h1 h1Eval
+    rw [evalIPoly_sub, evalIPoly_mul, ev_p1mS2, right_distrib_sub, OrderedField.mul_assoc,
+        div_mul_cancel _ (ne_of_gt hd1)]
+    simp only [evalIPoly, mul_zero, add_zero, ofInt_mul, h2K]
+  have hden_h1_pos : 0 < twoK K - (1 + q) * h1Eval s :=
+    pos_of_mul_pos_left hd1 (by rw [OrderedField.mul_comm, hden_ev]; exact hdenp)
+  -- Bridge alg_D -> period2D q (h0Eval s) (h1Eval s) > 0:
+  have hD_ev : period2D q (h0Eval s) (h1Eval s) * (ofInt K h0Den * ofInt K h1Den) = evalIPoly K poly_D_pos s := by
+    have hid := evalIPoly_eq_of_ipolyEq (K := K) alg_id_D s
+    simp only [evalIPoly_scale, ofInt_one, OrderedField.one_mul] at hid
+    rw [← hid]; unfold alg_D period2D h0Eval h1Eval
+    simp only [evalIPoly_add, evalIPoly_sub, evalIPoly_mul, evalIPoly_scale, ev_pQ, ev_pOne, ev_p1mS2, ev_p1pS2,
+               evalIPoly, mul_zero, add_zero, ofInt_mul, h2K]
+    rw [right_distrib, right_distrib, right_distrib_sub]
+    have t1 : q * (q - 1) * (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den) *
+        (ofInt K h0Den * ofInt K h1Den) = q * (q - 1) * (evalIPoly K h0Poly s * evalIPoly K h1Poly s) := by
+      have ha : q * (q - 1) * (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den) *
+          (ofInt K h0Den * ofInt K h1Den) =
+          q * (q - 1) * (((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+                         ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den)) := by ac_rfl
+      rw [ha, div_mul_cancel _ (ne_of_gt hd0), div_mul_cancel _ (ne_of_gt hd1)]
+    have t2 : (1 + q) * (evalIPoly K h0Poly s / ofInt K h0Den) * (ofInt K h0Den * ofInt K h1Den) =
+        ofInt K h1Den * ((1 + q) * evalIPoly K h0Poly s) := by
+      have ha : (1 + q) * (evalIPoly K h0Poly s / ofInt K h0Den) * (ofInt K h0Den * ofInt K h1Den) =
+          ofInt K h1Den * ((1 + q) * ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den)) := by ac_rfl
+      rw [ha, div_mul_cancel _ (ne_of_gt hd0)]
+    have t3 : (1 - q) * (evalIPoly K h1Poly s / ofInt K h1Den) * (ofInt K h0Den * ofInt K h1Den) =
+        ofInt K h0Den * ((1 - q) * evalIPoly K h1Poly s) := by
+      have ha : (1 - q) * (evalIPoly K h1Poly s / ofInt K h1Den) * (ofInt K h0Den * ofInt K h1Den) =
+          ofInt K h0Den * ((1 - q) * ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den)) := by ac_rfl
+      rw [ha, div_mul_cancel _ (ne_of_gt hd1)]
+    have t4 : twoK K * (ofInt K h0Den * ofInt K h1Den) = twoK K * ofInt K h0Den * ofInt K h1Den := by ac_rfl
+    rw [t1, t2, t3, t4]
+  have hD_pos : 0 < period2D q (h0Eval s) (h1Eval s) :=
+    pos_of_mul_pos_left (OrderedField.mul_pos hd0 hd1) (by rw [OrderedField.mul_comm, hD_ev]; exact hDp)
+  -- Helper: denH1 = (1 + q) * h1 - 2 = -(2 - (1 + q) * h1) < 0:
+  let denH1 : K := (1 + q) * h1Eval s - twoK K
+  have hdenH1_eq : denH1 = -(twoK K - (1 + q) * h1Eval s) := by
+    simp only [denH1, OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+  have hneg_of_pos : ∀ (a : K), 0 < a → -a < 0 := by
+    intro a ha; apply sub_pos.mp; rw [zero_sub, neg_neg]; exact ha
+  have hpos_of_neg : ∀ (a : K), a < 0 → 0 < -a := by
+    intro a ha; have h := sub_pos.mpr ha; rw [zero_sub] at h; exact h
+  have hdenH1_neg : denH1 < 0 := by
+    rw [hdenH1_eq]; exact hneg_of_pos _ hden_h1_pos
+  have hpos_div_neg : ∀ (a b : K), a < 0 → b < 0 → 0 < a / b := by
+    intro a b ha hb
+    have hna := hpos_of_neg a ha
+    have hnb := hpos_of_neg b hb
+    have heq : a / b = (-a) / (-b) := by
+      rw [div_eq_div_iff (ne_of_lt hb) (ne_of_gt hnb), mul_neg, neg_mul]
+    rw [heq]; exact div_pos hna hnb
+  have hdenD_neg : denH1 * period2D q (h0Eval s) (h1Eval s) < 0 := by
+    have h := OrderedField.mul_pos (hpos_of_neg _ hdenH1_neg) hD_pos
+    rw [neg_mul] at h; exact hneg_of_pos _ h |> fun hh => by rw [neg_neg] at hh; exact hh
+  -- Helper: evalPoly3 q h0 h1 pL_ij positivity via alg_id_lam01..21!
+  have h1mqh0_ev : (1 - q * h0Eval s) * ofInt K h0Den = evalIPoly K alg_1mqh0 s := by
+    unfold alg_1mqh0 h0Eval
+    simp only [evalIPoly_add, evalIPoly_mul, ev_pS2, evalIPoly, mul_zero, add_zero]
+    rw [right_distrib_sub, OrderedField.one_mul, OrderedField.mul_assoc, div_mul_cancel _ (ne_of_gt hd0)]
+    simp only [q, OrderedField.sub_eq_add_neg, neg_mul, neg_neg]
+  have hfacC_ev : (q * q * h0Eval s * h1Eval s - q * h0Eval s - q * h1Eval s + twoK K) *
+      (ofInt K h0Den * ofInt K h1Den) = evalIPoly K alg_facC s := by
+    unfold alg_facC h0Eval h1Eval
+    simp only [evalIPoly_add, evalIPoly_mul, evalIPoly_scale, ev_pS2, evalIPoly, mul_zero, add_zero, ofInt_mul, h2K]
+    rw [right_distrib, right_distrib_sub, right_distrib_sub]
+    have t1 : q * q * (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den) *
+        (ofInt K h0Den * ofInt K h1Den) = (s * s * (s * s)) * (evalIPoly K h0Poly s * evalIPoly K h1Poly s) := by
+      have hqq : q * q = s * s * (s * s) := by simp only [q, neg_mul, mul_neg, neg_neg]
+      have ha : q * q * (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den) *
+          (ofInt K h0Den * ofInt K h1Den) =
+          (q * q) * (((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+                     ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den)) := by ac_rfl
+      rw [ha, div_mul_cancel _ (ne_of_gt hd0), div_mul_cancel _ (ne_of_gt hd1), hqq]
+    have t2 : -(q * (evalIPoly K h0Poly s / ofInt K h0Den) * (ofInt K h0Den * ofInt K h1Den)) =
+        ofInt K h1Den * (s * s * evalIPoly K h0Poly s) := by
+      have ha : q * (evalIPoly K h0Poly s / ofInt K h0Den) * (ofInt K h0Den * ofInt K h1Den) =
+          ofInt K h1Den * (q * ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den)) := by ac_rfl
+      rw [ha, div_mul_cancel _ (ne_of_gt hd0)]; simp only [q, neg_mul, mul_neg, neg_neg]
+    have t3 : -(q * (evalIPoly K h1Poly s / ofInt K h1Den) * (ofInt K h0Den * ofInt K h1Den)) =
+        ofInt K h0Den * (s * s * evalIPoly K h1Poly s) := by
+      have ha : q * (evalIPoly K h1Poly s / ofInt K h1Den) * (ofInt K h0Den * ofInt K h1Den) =
+          ofInt K h0Den * (q * ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den)) := by ac_rfl
+      rw [ha, div_mul_cancel _ (ne_of_gt hd1)]; simp only [q, neg_mul, mul_neg, neg_neg]
+    have t4 : twoK K * (ofInt K h0Den * ofInt K h1Den) = twoK K * ofInt K h0Den * ofInt K h1Den := by ac_rfl
+    rw [OrderedField.sub_eq_add_neg, OrderedField.sub_eq_add_neg, t1, t2, t3, t4]
+  have hfacB_ev : ((1 + q) * (h0Eval s * h0Eval s) * h1Eval s - twoK K * (h0Eval s * h0Eval s) -
+      twoK K * (1 + q) * h0Eval s * h1Eval s + ofNat K 4 * h0Eval s + twoK K * h1Eval s) *
+      (ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) = evalIPoly K alg_facB s := by
+    unfold alg_facB h0Eval h1Eval
+    simp only [evalIPoly_add, evalIPoly_sub, evalIPoly_mul, evalIPoly_scale, ev_p1mS2, ofInt_mul, h2K, h4K]
+    rw [right_distrib, right_distrib, right_distrib_sub, right_distrib_sub]
+    have t1 : (1 + q) * (evalIPoly K h0Poly s / ofInt K h0Den * (evalIPoly K h0Poly s / ofInt K h0Den)) *
+        (evalIPoly K h1Poly s / ofInt K h1Den) * (ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+        (1 + q) * (evalIPoly K h0Poly s * evalIPoly K h0Poly s * evalIPoly K h1Poly s) := by
+      have ha : (1 + q) * (evalIPoly K h0Poly s / ofInt K h0Den * (evalIPoly K h0Poly s / ofInt K h0Den)) *
+          (evalIPoly K h1Poly s / ofInt K h1Den) * (ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          (1 + q) * (((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+                     ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+                     ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den)) := by ac_rfl
+      rw [ha, div_mul_cancel _ (ne_of_gt hd0), div_mul_cancel _ (ne_of_gt hd1)]
+    have t2 : twoK K * (evalIPoly K h0Poly s / ofInt K h0Den * (evalIPoly K h0Poly s / ofInt K h0Den)) *
+        (ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+        twoK K * ofInt K h1Den * (evalIPoly K h0Poly s * evalIPoly K h0Poly s) := by
+      have ha : twoK K * (evalIPoly K h0Poly s / ofInt K h0Den * (evalIPoly K h0Poly s / ofInt K h0Den)) *
+          (ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          twoK K * ofInt K h1Den * (((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+                                    ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den)) := by ac_rfl
+      rw [ha, div_mul_cancel _ (ne_of_gt hd0)]
+    have t3 : twoK K * (1 + q) * (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den) *
+        (ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+        twoK K * ofInt K h0Den * ((1 + q) * (evalIPoly K h0Poly s * evalIPoly K h1Poly s)) := by
+      have ha : twoK K * (1 + q) * (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den) *
+          (ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          twoK K * ofInt K h0Den * ((1 + q) * (((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+                                               ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den))) := by ac_rfl
+      rw [ha, div_mul_cancel _ (ne_of_gt hd0), div_mul_cancel _ (ne_of_gt hd1)]
+    have t4 : ofNat K 4 * (evalIPoly K h0Poly s / ofInt K h0Den) * (ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+        ofNat K 4 * ofInt K h0Den * ofInt K h1Den * evalIPoly K h0Poly s := by
+      have ha : ofNat K 4 * (evalIPoly K h0Poly s / ofInt K h0Den) * (ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          ofNat K 4 * ofInt K h0Den * ofInt K h1Den * ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) := by ac_rfl
+      rw [ha, div_mul_cancel _ (ne_of_gt hd0)]
+    have t5 : twoK K * (evalIPoly K h1Poly s / ofInt K h1Den) * (ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+        twoK K * ofInt K h0Den * ofInt K h0Den * evalIPoly K h1Poly s := by
+      have ha : twoK K * (evalIPoly K h1Poly s / ofInt K h1Den) * (ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          twoK K * ofInt K h0Den * ofInt K h0Den * ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den) := by ac_rfl
+      rw [ha, div_mul_cancel _ (ne_of_gt hd1)]
+    rw [t1, t2, t3, t4, t5]
+  -- Exact identity c1Eval s = period2C1 q (h0Eval s) (h1Eval s):
+  have hc1_eq : period2C1 q (h0Eval s) (h1Eval s) = c1Eval s := by
+    unfold period2C1 c1Eval
+    have hden_ne1 : twoK K * denH1 * period2D q (h0Eval s) (h1Eval s) ≠ 0 :=
+      mul_ne_zero (mul_ne_zero (ne_of_gt twoK_pos) (ne_of_lt hdenH1_neg)) (ne_of_gt hD_pos)
+    rw [div_eq_div_iff hden_ne1 (ne_of_gt hMp)]
+    have hsc_pos : (0 : K) < ofInt K h0Den * ofInt K h0Den * ofInt K h1Den * (ofInt K h0Den * ofInt K h1Den) :=
+      OrderedField.mul_pos (OrderedField.mul_pos (OrderedField.mul_pos hd0 hd0) hd1) (OrderedField.mul_pos hd0 hd1)
+    apply mul_right_cancel (ne_of_gt hsc_pos)
+    have hL : -((q * q * h0Eval s * h1Eval s - q * h0Eval s - q * h1Eval s + twoK K) *
+        ((1 + q) * (h0Eval s * h0Eval s) * h1Eval s - twoK K * (h0Eval s * h0Eval s) -
+          twoK K * (1 + q) * h0Eval s * h1Eval s + ofNat K 4 * h0Eval s + twoK K * h1Eval s)) *
+        evalIPoly K poly_M_c1_pos s * (ofInt K h0Den * ofInt K h0Den * ofInt K h1Den * (ofInt K h0Den * ofInt K h1Den)) =
+        -(evalIPoly K poly_M_c1_pos s * (evalIPoly K alg_facC s * evalIPoly K alg_facB s)) := by
+      rw [← hfacC_ev, ← hfacB_ev, neg_mul, neg_mul]; ac_rfl
+    have hR : evalIPoly K poly_N_c1 s * (twoK K * denH1 * period2D q (h0Eval s) (h1Eval s)) *
+        (ofInt K h0Den * ofInt K h0Den * ofInt K h1Den * (ofInt K h0Den * ofInt K h1Den)) =
+        -(evalIPoly K poly_N_c1 s * (ofInt K (2 * h0Den * h0Den) * (evalIPoly K alg_den_h1 s * evalIPoly K alg_D s))) := by
+      have hd_ev : evalIPoly K alg_den_h1 s = evalIPoly K poly_den_h1_pos s := by
+        have h := evalIPoly_eq_of_ipolyEq (K := K) alg_id_den_h1 s
+        simp only [evalIPoly_scale, ofInt_one, OrderedField.one_mul] at h; exact h
+      have hD_ev' : evalIPoly K alg_D s = evalIPoly K poly_D_pos s := by
+        have h := evalIPoly_eq_of_ipolyEq (K := K) alg_id_D s
+        simp only [evalIPoly_scale, ofInt_one, OrderedField.one_mul] at h; exact h
+      rw [hd_ev, hD_ev', ← hden_ev, ← hD_ev, hdenH1_eq, ofInt_mul, ofInt_mul, h2K, mul_neg, neg_mul, mul_neg, neg_mul]; ac_rfl
+    rw [hL, hR]
+    have hid := evalIPoly_eq_of_ipolyEq (K := K) alg_id_c1_ratio s
+    simp only [evalIPoly_mul, evalIPoly_scale] at hid
+    rw [hid]
+  -- Positivity of S11, all 5 multipliers, p, and c1:
+  have hS11_pos : 0 < period2S11 q (h0Eval s) (h1Eval s) := by
+    unfold period2S11
+    have hnum_ev : (1 - q) * (h1Eval s * ((q - 1) * (h1Eval s * h1Eval s) - twoK K * q * h1Eval s + twoK K) *
+        (q * q * h0Eval s * h1Eval s - q * h0Eval s - q * h1Eval s + twoK K)) *
+        (ofInt K h1Den * (ofInt K h1Den * ofInt K h1Den) * (ofInt K h0Den * ofInt K h1Den)) =
+        evalIPoly K poly_S11_num s := by
+      have hid := evalIPoly_eq_of_ipolyEq (K := K) alg_id_S11 s
+      rw [← hid]; unfold alg_S11 alg_curve
+      simp only [evalIPoly_mul, evalIPoly_add, evalIPoly_sub, evalIPoly_scale, ev_p1pS2, ev_pQ, ev_pOne,
+                 evalIPoly, mul_zero, add_zero, ofInt_mul, h2K]
+      rw [← hfacC_ev]; unfold h1Eval
+      have hcurv : ((q - 1) * (evalIPoly K h1Poly s / ofInt K h1Den * (evalIPoly K h1Poly s / ofInt K h1Den)) -
+          twoK K * q * (evalIPoly K h1Poly s / ofInt K h1Den) + twoK K) * (ofInt K h1Den * ofInt K h1Den) =
+          (q - 1) * (evalIPoly K h1Poly s * evalIPoly K h1Poly s) -
+          twoK K * ofInt K h1Den * (q * evalIPoly K h1Poly s) + twoK K * ofInt K h1Den * ofInt K h1Den := by
+        rw [right_distrib, right_distrib_sub]
+        have t1 : (q - 1) * (evalIPoly K h1Poly s / ofInt K h1Den * (evalIPoly K h1Poly s / ofInt K h1Den)) *
+            (ofInt K h1Den * ofInt K h1Den) = (q - 1) * (evalIPoly K h1Poly s * evalIPoly K h1Poly s) := by
+          have ha : (q - 1) * (evalIPoly K h1Poly s / ofInt K h1Den * (evalIPoly K h1Poly s / ofInt K h1Den)) *
+              (ofInt K h1Den * ofInt K h1Den) =
+              (q - 1) * (((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den) *
+                         ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den)) := by ac_rfl
+          rw [ha, div_mul_cancel _ (ne_of_gt hd1)]
+        have t2 : twoK K * q * (evalIPoly K h1Poly s / ofInt K h1Den) * (ofInt K h1Den * ofInt K h1Den) =
+            twoK K * ofInt K h1Den * (q * evalIPoly K h1Poly s) := by
+          have ha : twoK K * q * (evalIPoly K h1Poly s / ofInt K h1Den) * (ofInt K h1Den * ofInt K h1Den) =
+              twoK K * ofInt K h1Den * (q * ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den)) := by ac_rfl
+          rw [ha, div_mul_cancel _ (ne_of_gt hd1)]
+        have t3 : twoK K * (ofInt K h1Den * ofInt K h1Den) = twoK K * ofInt K h1Den * ofInt K h1Den := by ac_rfl
+        rw [t1, t2, t3]
+      have ha : (1 - q) * (evalIPoly K h1Poly s / ofInt K h1Den *
+          ((q - 1) * (evalIPoly K h1Poly s / ofInt K h1Den * (evalIPoly K h1Poly s / ofInt K h1Den)) -
+            twoK K * q * (evalIPoly K h1Poly s / ofInt K h1Den) + twoK K) *
+          (q * q * h0Eval s * (evalIPoly K h1Poly s / ofInt K h1Den) - q * h0Eval s -
+            q * (evalIPoly K h1Poly s / ofInt K h1Den) + twoK K)) *
+          (ofInt K h1Den * (ofInt K h1Den * ofInt K h1Den) * (ofInt K h0Den * ofInt K h1Den)) =
+          ((1 - q) * ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den)) *
+          (((q - 1) * (evalIPoly K h1Poly s / ofInt K h1Den * (evalIPoly K h1Poly s / ofInt K h1Den)) -
+            twoK K * q * (evalIPoly K h1Poly s / ofInt K h1Den) + twoK K) * (ofInt K h1Den * ofInt K h1Den)) *
+          ((q * q * h0Eval s * (evalIPoly K h1Poly s / ofInt K h1Den) - q * h0Eval s -
+            q * (evalIPoly K h1Poly s / ofInt K h1Den) + twoK K) * (ofInt K h0Den * ofInt K h1Den)) := by ac_rfl
+      rw [ha, div_mul_cancel _ (ne_of_gt hd1), hcurv]; ac_rfl
+    have hsc_pos : (0 : K) < ofInt K h1Den * (ofInt K h1Den * ofInt K h1Den) * (ofInt K h0Den * ofInt K h1Den) :=
+      OrderedField.mul_pos (OrderedField.mul_pos hd1 (OrderedField.mul_pos hd1 hd1)) (OrderedField.mul_pos hd0 hd1)
+    have hprod_pos : 0 < h1Eval s * ((q - 1) * (h1Eval s * h1Eval s) - twoK K * q * h1Eval s + twoK K) *
+        (q * q * h0Eval s * h1Eval s - q * h0Eval s - q * h1Eval s + twoK K) :=
+      pos_of_mul_pos_left h1mq_pos (pos_of_mul_pos_left hsc_pos (by rw [OrderedField.mul_comm, hnum_ev]; exact hS11p))
+    have hnum_neg : -(h1Eval s * ((q - 1) * (h1Eval s * h1Eval s) - twoK K * q * h1Eval s + twoK K) *
+        (q * q * h0Eval s * h1Eval s - q * h0Eval s - q * h1Eval s + twoK K)) < 0 :=
+      sub_pos.mp (by rw [zero_sub, neg_neg]; exact hprod_pos)
+    have hden_neg : twoK K * denH1 * period2D q (h0Eval s) (h1Eval s) < 0 := by
+      have ha : twoK K * denH1 * period2D q (h0Eval s) (h1Eval s) = twoK K * (denH1 * period2D q (h0Eval s) (h1Eval s)) := by ac_rfl
+      rw [ha]
+      have hp := OrderedField.mul_pos twoK_pos (hpos_of_neg _ hdenD_neg)
+      rw [mul_neg] at hp; have hn := hneg_of_pos _ hp; rw [neg_neg] at hn; exact hn
+    exact hpos_div_neg _ _ hnum_neg hden_neg
+  -- Positivity of all 5 multipliers from alg_id_lam01..21:
+  have hL01_ev : evalPoly3 q (h0Eval s) (h1Eval s) pL01 * (ofInt K h0Den * ofInt K h1Den) =
+      denH1 * evalIPoly K poly_lam01_num s := by
+    have hid := evalIPoly_eq_of_ipolyEq (K := K) alg_id_lam01 s
+    rw [← hid]; unfold alg_lam01 pL01 pDenH1 pOnePlusQ
+    simp only [evalPoly3_mul, evalPoly3_sub, evalPoly3_add, evalPoly3_p1, evalPoly3_p2, evalPoly3_Q,
+               evalPoly3_H0, evalPoly3_H1, evalIPoly_mul, ev_p1pS2]
+    have hflip : (q - 1) * (q * h0Eval s - 1) = (1 - q) * (1 - q * h0Eval s) := by
+      have h1 : q - 1 = -(1 - q) := by simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+      have h2 : q * h0Eval s - 1 = -(1 - q * h0Eval s) := by simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+      rw [h1, h2, neg_mul, mul_neg, neg_neg]
+    rw [hflip, ← h1mqh0_ev]; unfold h1Eval
+    have ha : ((1 + q) * (evalIPoly K h1Poly s / ofInt K h1Den) - twoK K) *
+        (evalIPoly K h1Poly s / ofInt K h1Den * ((1 - q) * (1 - q * h0Eval s))) * (ofInt K h0Den * ofInt K h1Den) =
+        denH1 * (((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den) * (1 - q) *
+          ((1 - q * h0Eval s) * ofInt K h0Den)) := by unfold denH1 h1Eval; ac_rfl
+    rw [ha, div_mul_cancel _ (ne_of_gt hd1)]
+  have hL02_ev : evalPoly3 q (h0Eval s) (h1Eval s) pL02 * (ofInt K h0Den * ofInt K h1Den) =
+      denH1 * evalIPoly K poly_lam02_num s := by
+    have hid := evalIPoly_eq_of_ipolyEq (K := K) alg_id_lam02 s
+    rw [← hid]; unfold alg_lam02 pL02 pDenH1 pOnePlusQ
+    simp only [evalPoly3_mul, evalPoly3_neg, evalPoly3_sub, evalPoly3_add, evalPoly3_p1, evalPoly3_p2, evalPoly3_Q,
+               evalPoly3_H0, evalPoly3_H1, evalIPoly_scale]
+    have hflip : -(q * h0Eval s - 1) = 1 - q * h0Eval s := by
+      simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+    rw [hflip, ← h1mqh0_ev]
+    have ha : ((1 + q) * h1Eval s - twoK K) * (1 - q * h0Eval s) * (ofInt K h0Den * ofInt K h1Den) =
+        denH1 * (ofInt K h1Den * ((1 - q * h0Eval s) * ofInt K h0Den)) := by unfold denH1; ac_rfl
+    rw [ha]
+  have hL20_ev : evalPoly3 q (h0Eval s) (h1Eval s) pL20 * (ofInt K h0Den * ofInt K h1Den) =
+      denH1 * evalIPoly K poly_lam20_num s := by
+    have hid := evalIPoly_eq_of_ipolyEq (K := K) alg_id_lam20 s
+    have h01 := evalIPoly_eq_of_ipolyEq (K := K) alg_id_lam01 s
+    have h02 := evalIPoly_eq_of_ipolyEq (K := K) alg_id_lam02 s
+    have hD' := evalIPoly_eq_of_ipolyEq (K := K) alg_id_D s
+    simp only [evalIPoly_scale, ofInt_one, OrderedField.one_mul] at hD'
+    unfold pL20
+    rw [evalPoly3_sub, evalPoly3_add, evalPoly3_mul, right_distrib_sub, right_distrib, hL01_ev, hL02_ev]
+    have hden_ev' : evalPoly3 q (h0Eval s) (h1Eval s) pDenH1 = denH1 := by
+      unfold pDenH1 pOnePlusQ denH1
+      simp only [evalPoly3_sub, evalPoly3_mul, evalPoly3_add, evalPoly3_p1, evalPoly3_p2, evalPoly3_Q, evalPoly3_H1]
+    have hD_ev3 : evalPoly3 q (h0Eval s) (h1Eval s) pD = period2D q (h0Eval s) (h1Eval s) := by
+      unfold pD pOnePlusQ pOneMinusQ period2D
+      simp only [evalPoly3_add, evalPoly3_sub, evalPoly3_mul, evalPoly3_p1, evalPoly3_p2, evalPoly3_Q,
+                 evalPoly3_H0, evalPoly3_H1]; ac_rfl
+    rw [hden_ev', hD_ev3, OrderedField.mul_assoc, hD_ev, ← hid]
+    unfold alg_lam20; rw [evalIPoly_sub, evalIPoly_add, h01, h02, hD', left_distrib_sub, OrderedField.left_distrib]
+  have hL21_ev : evalPoly3 q (h0Eval s) (h1Eval s) pL21 * (ofInt K h1Den * (ofInt K h0Den * ofInt K h1Den)) =
+      -(evalIPoly K poly_lam21_num s) := by
+    have hid := evalIPoly_eq_of_ipolyEq (K := K) alg_id_lam21 s
+    rw [← hid]; unfold alg_lam21 alg_lam21_fac pL21
+    simp only [evalPoly3_neg, evalPoly3_mul, evalPoly3_sub, evalPoly3_p1, evalPoly3_Q,
+               evalPoly3_H0, evalPoly3_H1, evalIPoly_mul, evalIPoly_sub, evalIPoly_add, evalIPoly_scale, ev_p1pS2, ev_pQ]
+    have hflip : (q - 1) * (q * (h0Eval s * h1Eval s) - q * h0Eval s - h1Eval s) =
+        (1 - q) * (h1Eval s + q * h0Eval s - q * h0Eval s * h1Eval s) := by
+      have h1 : q - 1 = -(1 - q) := by simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+      have h2 : q * (h0Eval s * h1Eval s) - q * h0Eval s - h1Eval s =
+          -(h1Eval s + q * h0Eval s - q * h0Eval s * h1Eval s) := by
+        simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.mul_assoc]; ac_rfl
+      rw [h1, h2, neg_mul, mul_neg, neg_neg]
+    rw [hflip]
+    unfold h0Eval h1Eval
+    have hfac : (evalIPoly K h1Poly s / ofInt K h1Den + q * (evalIPoly K h0Poly s / ofInt K h0Den) -
+        q * (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den)) *
+        (ofInt K h0Den * ofInt K h1Den) =
+        ofInt K h0Den * evalIPoly K h1Poly s + ofInt K h1Den * (q * evalIPoly K h0Poly s) -
+        q * (evalIPoly K h0Poly s * evalIPoly K h1Poly s) := by
+      rw [right_distrib_sub, right_distrib]
+      have t1 : evalIPoly K h1Poly s / ofInt K h1Den * (ofInt K h0Den * ofInt K h1Den) =
+          ofInt K h0Den * evalIPoly K h1Poly s := by
+        have ha : evalIPoly K h1Poly s / ofInt K h1Den * (ofInt K h0Den * ofInt K h1Den) =
+            ofInt K h0Den * ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den) := by ac_rfl
+        rw [ha, div_mul_cancel _ (ne_of_gt hd1)]
+      have t2 : q * (evalIPoly K h0Poly s / ofInt K h0Den) * (ofInt K h0Den * ofInt K h1Den) =
+          ofInt K h1Den * (q * evalIPoly K h0Poly s) := by
+        have ha : q * (evalIPoly K h0Poly s / ofInt K h0Den) * (ofInt K h0Den * ofInt K h1Den) =
+            ofInt K h1Den * (q * ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den)) := by ac_rfl
+        rw [ha, div_mul_cancel _ (ne_of_gt hd0)]
+      have t3 : q * (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den) *
+          (ofInt K h0Den * ofInt K h1Den) = q * (evalIPoly K h0Poly s * evalIPoly K h1Poly s) := by
+        have ha : q * (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den) *
+            (ofInt K h0Den * ofInt K h1Den) =
+            q * (((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+                 ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den)) := by ac_rfl
+        rw [ha, div_mul_cancel _ (ne_of_gt hd0), div_mul_cancel _ (ne_of_gt hd1)]
+      rw [t1, t2, t3]
+    rw [neg_mul]
+    have ha : evalIPoly K h1Poly s / ofInt K h1Den * ((1 - q) *
+        (evalIPoly K h1Poly s / ofInt K h1Den + q * (evalIPoly K h0Poly s / ofInt K h0Den) -
+          q * (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den))) *
+        (ofInt K h1Den * (ofInt K h0Den * ofInt K h1Den)) =
+        (((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den) * (1 - q)) *
+        ((evalIPoly K h1Poly s / ofInt K h1Den + q * (evalIPoly K h0Poly s / ofInt K h0Den) -
+          q * (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den)) *
+          (ofInt K h0Den * ofInt K h1Den)) := by ac_rfl
+    rw [ha, div_mul_cancel _ (ne_of_gt hd1), hfac]
+  have hL12_ev : evalPoly3 q (h0Eval s) (h1Eval s) pL12 * (ofInt K h1Den * (ofInt K h0Den * ofInt K h1Den)) =
+      -(evalIPoly K poly_lam12_num s) := by
+    have hid := evalIPoly_eq_of_ipolyEq (K := K) alg_id_lam12 s
+    have hdh := evalIPoly_eq_of_ipolyEq (K := K) alg_id_den_h1 s
+    have h01 := evalIPoly_eq_of_ipolyEq (K := K) alg_id_lam01 s
+    have h21 := evalIPoly_eq_of_ipolyEq (K := K) alg_id_lam21 s
+    simp only [evalIPoly_scale, ofInt_one, OrderedField.one_mul] at hdh
+    unfold pL12
+    rw [evalPoly3_add, right_distrib, hL21_ev]
+    have h1 : evalPoly3 q (h0Eval s) (h1Eval s) pL01 * (ofInt K h1Den * (ofInt K h0Den * ofInt K h1Den)) =
+        -(evalIPoly K poly_den_h1_pos s * evalIPoly K poly_lam01_num s) := by
+      have ha : evalPoly3 q (h0Eval s) (h1Eval s) pL01 * (ofInt K h1Den * (ofInt K h0Den * ofInt K h1Den)) =
+          ofInt K h1Den * (evalPoly3 q (h0Eval s) (h1Eval s) pL01 * (ofInt K h0Den * ofInt K h1Den)) := by ac_rfl
+      rw [ha, hL01_ev, ← OrderedField.mul_assoc, OrderedField.mul_comm (ofInt K h1Den) denH1, hdenH1_eq, neg_mul, hden_ev, neg_mul]
+    rw [h1, ← hid]
+    unfold alg_lam12; simp only [evalIPoly_add, evalIPoly_mul, evalIPoly_scale, ofInt_one, OrderedField.one_mul, hdh, h01, h21, neg_add]
+  have hneg_of_mul_pos : ∀ (a c : K), 0 < c → a * c < 0 → a < 0 := by
+    intro a c hc hac
+    have hp : 0 < -a := pos_of_mul_pos_left hc (by rw [OrderedField.mul_comm, neg_mul]; exact hpos_of_neg _ hac)
+    have hn := hneg_of_pos _ hp; rw [neg_neg] at hn; exact hn
+  have hneg_prod : ∀ (a b : K), a < 0 → 0 < b → a * b < 0 := by
+    intro a b ha hb
+    have hp := OrderedField.mul_pos (hpos_of_neg _ ha) hb
+    rw [neg_mul] at hp; have hn := hneg_of_pos _ hp; rw [neg_neg] at hn; exact hn
+  have hl01_nn : 0 ≤ period2Lam01 q (h0Eval s) (h1Eval s) := le_of_lt <|
+    hpos_div_neg _ _ (hneg_of_mul_pos _ _ (OrderedField.mul_pos hd0 hd1) (by rw [hL01_ev]; exact hneg_prod _ _ hdenH1_neg hl01p)) hdenD_neg
+  have hl02_nn : 0 ≤ period2Lam02 q (h0Eval s) (h1Eval s) := le_of_lt <|
+    hpos_div_neg _ _ (hneg_of_mul_pos _ _ (OrderedField.mul_pos hd0 hd1) (by rw [hL02_ev]; exact hneg_prod _ _ hdenH1_neg hl02p)) hdenD_neg
+  have hl20_nn : 0 ≤ period2Lam20 q (h0Eval s) (h1Eval s) := le_of_lt <|
+    hpos_div_neg _ _ (hneg_of_mul_pos _ _ (OrderedField.mul_pos hd0 hd1) (by rw [hL20_ev]; exact hneg_prod _ _ hdenH1_neg hl20p)) hdenD_neg
+  have hl21_nn : 0 ≤ period2Lam21 q (h0Eval s) (h1Eval s) := le_of_lt <|
+    hpos_div_neg _ _ (hneg_of_mul_pos _ _ (OrderedField.mul_pos hd1 (OrderedField.mul_pos hd0 hd1))
+      (by rw [hL21_ev]; exact sub_pos.mp (by rw [zero_sub, neg_neg]; exact hl21p))) hdenD_neg
+  have hl12_nn : 0 ≤ period2Lam12 q (h0Eval s) (h1Eval s) := le_of_lt <|
+    hpos_div_neg _ _ (hneg_of_mul_pos _ _ (OrderedField.mul_pos hd1 (OrderedField.mul_pos hd0 hd1))
+      (by rw [hL12_ev]; exact sub_pos.mp (by rw [zero_sub, neg_neg]; exact hl12p))) hdenD_neg
+  -- Positivity of p = period2P q (h0Eval s) (h1Eval s) via period2P_eq_closed_form + alg_id_p_num + pos_p_num:
+  have hp_pos : 0 < p := by
+    dsimp only [p]
+    rw [period2P_eq_closed_form (ne_of_gt h1mq_pos) (ne_of_gt hden_h1_pos) (ne_of_gt hD_pos)]
+    have hpnum_ev : period2PNum q (h0Eval s) (h1Eval s) *
+        (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) = evalIPoly K poly_p_num s := by
+      have hid := evalIPoly_eq_of_ipolyEq (K := K) alg_id_p_num s
+      rw [← hid]; unfold alg_p_num period2PNum h0Eval h1Eval
+      simp only [evalIPoly_add, evalIPoly_sub, evalIPoly_mul, evalIPoly_scale, ev_pQ, ofInt_mul, h2K, h3K]
+      rw [right_distrib_sub, right_distrib_sub, right_distrib, right_distrib, right_distrib,
+          right_distrib_sub, right_distrib_sub, right_distrib_sub]
+      have t1 : (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h0Poly s / ofInt K h0Den) *
+          (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den) * (q * q) *
+          (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          evalIPoly K h0Poly s * evalIPoly K h0Poly s * evalIPoly K h0Poly s * evalIPoly K h1Poly s * (q * q) := by
+        have ha : (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h0Poly s / ofInt K h0Den) *
+            (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den) * (q * q) *
+            (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+            (((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+             ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+             ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den)) *
+            ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den) * (q * q) := by ac_rfl
+        rw [ha, div_mul_cancel _ (ne_of_gt hd0), div_mul_cancel _ (ne_of_gt hd1)]
+      have t2 : (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h0Poly s / ofInt K h0Den) *
+          (evalIPoly K h0Poly s / ofInt K h0Den) * q *
+          (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          ofInt K h1Den * (evalIPoly K h0Poly s * evalIPoly K h0Poly s * evalIPoly K h0Poly s * q) := by
+        have ha : (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h0Poly s / ofInt K h0Den) *
+            (evalIPoly K h0Poly s / ofInt K h0Den) * q *
+            (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+            ofInt K h1Den * ((((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+                              ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+                              ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den)) * q) := by ac_rfl
+        rw [ha, div_mul_cancel _ (ne_of_gt hd0)]
+      have t3 : twoK K * ((evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h0Poly s / ofInt K h0Den)) *
+          (evalIPoly K h1Poly s / ofInt K h1Den) * (q * q) *
+          (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          twoK K * ofInt K h0Den * (evalIPoly K h0Poly s * evalIPoly K h0Poly s * evalIPoly K h1Poly s * (q * q)) := by
+        have ha : twoK K * ((evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h0Poly s / ofInt K h0Den)) *
+            (evalIPoly K h1Poly s / ofInt K h1Den) * (q * q) *
+            (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+            twoK K * ofInt K h0Den * ((((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+                                       ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den)) *
+                                      ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den) * (q * q)) := by ac_rfl
+        rw [ha, div_mul_cancel _ (ne_of_gt hd0), div_mul_cancel _ (ne_of_gt hd1)]
+      have t4 : (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h0Poly s / ofInt K h0Den) *
+          (evalIPoly K h1Poly s / ofInt K h1Den) * q *
+          (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          ofInt K h0Den * (evalIPoly K h0Poly s * evalIPoly K h0Poly s * evalIPoly K h1Poly s * q) := by
+        have ha : (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h0Poly s / ofInt K h0Den) *
+            (evalIPoly K h1Poly s / ofInt K h1Den) * q *
+            (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+            ofInt K h0Den * ((((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+                              ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den)) *
+                             ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den) * q) := by ac_rfl
+        rw [ha, div_mul_cancel _ (ne_of_gt hd0), div_mul_cancel _ (ne_of_gt hd1)]
+      have t5 : twoK K * ((evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h0Poly s / ofInt K h0Den)) * q *
+          (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          twoK K * ofInt K h0Den * ofInt K h1Den * (evalIPoly K h0Poly s * evalIPoly K h0Poly s * q) := by
+        have ha : twoK K * ((evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h0Poly s / ofInt K h0Den)) * q *
+            (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+            twoK K * ofInt K h0Den * ofInt K h1Den *
+              ((((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+                ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den)) * q) := by ac_rfl
+        rw [ha, div_mul_cancel _ (ne_of_gt hd0)]
+      have t6 : twoK K * ((evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h0Poly s / ofInt K h0Den)) *
+          (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          twoK K * ofInt K h0Den * ofInt K h1Den * (evalIPoly K h0Poly s * evalIPoly K h0Poly s) := by
+        have ha : twoK K * ((evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h0Poly s / ofInt K h0Den)) *
+            (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+            twoK K * ofInt K h0Den * ofInt K h1Den *
+              (((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+               ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den)) := by ac_rfl
+        rw [ha, div_mul_cancel _ (ne_of_gt hd0)]
+      have t7 : ofNat K 3 * (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den * q) *
+          (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          ofNat K 3 * ofInt K h0Den * ofInt K h0Den * (evalIPoly K h0Poly s * evalIPoly K h1Poly s * q) := by
+        have ha : ofNat K 3 * (evalIPoly K h0Poly s / ofInt K h0Den) * (evalIPoly K h1Poly s / ofInt K h1Den * q) *
+            (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+            ofNat K 3 * ofInt K h0Den * ofInt K h0Den *
+              (((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) *
+               ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den) * q) := by ac_rfl
+        rw [ha, div_mul_cancel _ (ne_of_gt hd0), div_mul_cancel _ (ne_of_gt hd1)]
+      have t8 : ofNat K 3 * (evalIPoly K h0Poly s / ofInt K h0Den) *
+          (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          ofNat K 3 * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den * evalIPoly K h0Poly s := by
+        have ha : ofNat K 3 * (evalIPoly K h0Poly s / ofInt K h0Den) *
+            (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+            ofNat K 3 * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den *
+              ((evalIPoly K h0Poly s / ofInt K h0Den) * ofInt K h0Den) := by ac_rfl
+        rw [ha, div_mul_cancel _ (ne_of_gt hd0)]
+      have t9 : evalIPoly K h1Poly s / ofInt K h1Den *
+          (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+          ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * evalIPoly K h1Poly s := by
+        have ha : evalIPoly K h1Poly s / ofInt K h1Den *
+            (ofInt K h0Den * ofInt K h0Den * ofInt K h0Den * ofInt K h1Den) =
+            ofInt K h0Den * ofInt K h0Den * ofInt K h0Den *
+              ((evalIPoly K h1Poly s / ofInt K h1Den) * ofInt K h1Den) := by ac_rfl
+        rw [ha, div_mul_cancel _ (ne_of_gt hd1)]
+      rw [t1, t2, t3, t4, t5, t6, t7, t8, t9]
+    have hpnum_pos : 0 < period2PNum q (h0Eval s) (h1Eval s) :=
+      pos_of_mul_pos_left (OrderedField.mul_pos (OrderedField.mul_pos (OrderedField.mul_pos hd0 hd0) hd0) hd1)
+        (by rw [OrderedField.mul_comm, hpnum_ev]; exact hpp)
+    exact div_pos hpnum_pos (OrderedField.mul_pos twoK_pos hD_pos)
+  -- c1Eval s > 0 directly from N_c1 - 2*M_c1 = poly_branch1_margin > 0:
+  have hc1_nn : 0 ≤ period2C1 q (h0Eval s) (h1Eval s) := by
+    rw [hc1_eq]; unfold c1Eval
+    have hid := evalIPoly_eq_of_ipolyEq (K := K) alg_id_branch1 s
+    simp only [evalIPoly_scale, evalIPoly_sub, ofInt_one, OrderedField.one_mul, h2K] at hid
+    have hN_gt : twoK K * evalIPoly K poly_M_c1_pos s < evalIPoly K poly_N_c1 s := by
+      apply sub_pos.mp; rw [hid]; exact pos_branch1_margin hs0 hsB
+    have hN_pos : 0 < evalIPoly K poly_N_c1 s :=
+      lt_trans (OrderedField.mul_pos twoK_pos hMp) hN_gt
+    exact le_of_lt (div_pos hN_pos hMp)
+  have htele := period2_trajectory_telescope_with_lb h1mq_pos hden_h1_pos hD_pos
+    hl01_nn hl02_nn hl12_nn hl20_nn hl21_nn (le_of_lt hS11_pos) (le_of_lt hp_pos) hc1_nn
+    hlb hstep0 hstep1 hinterp hgmin M
+  rw [hc1_eq] at htele
+  exact ⟨hp_pos, htele, hdom⟩
 
 end NonconvexCyclicPEP.ContinuumPeriod2GD

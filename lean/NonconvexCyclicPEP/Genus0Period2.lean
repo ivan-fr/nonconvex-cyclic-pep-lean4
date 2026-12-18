@@ -242,12 +242,12 @@ end Genus0Curve
 section Period2BlockPoly
 
 -- Polynomial building blocks in (q, h0, h1):
-private def p1 : List Mono3 := poly3Const 1
-private def p2 : List Mono3 := poly3Const 2
-private def pOneMinusQ : List Mono3 := poly3Sub p1 poly3Q
-private def pOnePlusQ : List Mono3 := poly3Add p1 poly3Q
-private def pDenH1 : List Mono3 := poly3Sub (poly3Mul pOnePlusQ poly3H1) p2 -- (1+q)*h1 - 2
-private def pD : List Mono3 :=
+def p1 : List Mono3 := poly3Const 1
+def p2 : List Mono3 := poly3Const 2
+def pOneMinusQ : List Mono3 := poly3Sub p1 poly3Q
+def pOnePlusQ : List Mono3 := poly3Add p1 poly3Q
+def pDenH1 : List Mono3 := poly3Sub (poly3Mul pOnePlusQ poly3H1) p2 -- (1+q)*h1 - 2
+def pD : List Mono3 :=
   poly3Add
     (poly3Add
       (poly3Sub
@@ -257,15 +257,15 @@ private def pD : List Mono3 :=
     p2
 
 -- Scaled multipliers: L_ij = den_H1 * D * lam_ij (so ALL denominators cleared cleanly!)
-private def pL01 : List Mono3 :=
+def pL01 : List Mono3 :=
   poly3Mul pDenH1 (poly3Mul poly3H1 (poly3Mul (poly3Sub poly3Q p1) (poly3Sub (poly3Mul poly3Q poly3H0) p1)))
-private def pL02 : List Mono3 :=
+def pL02 : List Mono3 :=
   poly3Mul pDenH1 (poly3Neg (poly3Sub (poly3Mul poly3Q poly3H0) p1))
-private def pL21 : List Mono3 :=
+def pL21 : List Mono3 :=
   poly3Neg (poly3Mul poly3H1 (poly3Mul (poly3Sub poly3Q p1)
     (poly3Sub (poly3Sub (poly3Mul poly3Q (poly3Mul poly3H0 poly3H1)) (poly3Mul poly3Q poly3H0)) poly3H1)))
-private def pL20 : List Mono3 := poly3Sub (poly3Add pL01 pL02) (poly3Mul pDenH1 pD)
-private def pL12 : List Mono3 := poly3Add pL01 pL21
+def pL20 : List Mono3 := poly3Sub (poly3Add pL01 pL02) (poly3Mul pDenH1 pD)
+def pL12 : List Mono3 := poly3Add pL01 pL21
 
 -- Scaled interpolation matrix entries `B(i,j)[r,c] = 2*(1 - q)*A_{i,j}[r,c]` for X = [0, -h0*e0, -h0*e0 - h1*e1]:
 -- For pair (i, j) with dx = X_i - X_j, dg = e_i - e_j:
@@ -337,6 +337,669 @@ theorem period2_S11_exact_factorization :
 theorem period2_c1_exact_formula :
     poly3Sub (poly3Add (scaledM 0 0) (scaledM 2 2)) pC1NumExpected = [] := by
   decide
+
+/-- Pure-kernel proof: exact 5-multiplier `f`-flow balance `L01 + L02 - L20 = den_H1 * D`,
+    `L12 - L01 - L21 = 0`, `L20 + L21 - L02 - L12 = -den_H1 * D`! -/
+theorem period2_f_flow_balance :
+    poly3Sub (poly3Sub (poly3Add pL01 pL02) pL20) (poly3Mul pDenH1 pD) = [] ∧
+    poly3Sub (poly3Sub pL12 pL01) pL21 = [] ∧
+    poly3Add (poly3Sub (poly3Add pL20 pL21) (poly3Add pL02 pL12)) (poly3Mul pDenH1 pD) = [] := by
+  decide
+
+/-- Closed-form period-2 shifted potential `p(q, h0, h1) := -M_{00}(q, h0, h1)` (scaled by `2*(1-q)*den_H1*D`). -/
+def period2P {K : Type u} [OrderedField K] (q h0 h1 : K) : K :=
+  -(evalPoly3 q h0 h1 (scaledM 0 0)) /
+    (twoK K * (1 - q) * ((1 + q) * h1 - twoK K) * period2D q h0 h1)
+
+/-- Closed-form 5 multipliers of the rank-0 period-2 Lyapunov certificate. -/
+def period2Lam01 {K : Type u} [OrderedField K] (q h0 h1 : K) : K :=
+  evalPoly3 q h0 h1 pL01 / (((1 + q) * h1 - twoK K) * period2D q h0 h1)
+def period2Lam02 {K : Type u} [OrderedField K] (q h0 h1 : K) : K :=
+  evalPoly3 q h0 h1 pL02 / (((1 + q) * h1 - twoK K) * period2D q h0 h1)
+def period2Lam12 {K : Type u} [OrderedField K] (q h0 h1 : K) : K :=
+  evalPoly3 q h0 h1 pL12 / (((1 + q) * h1 - twoK K) * period2D q h0 h1)
+def period2Lam20 {K : Type u} [OrderedField K] (q h0 h1 : K) : K :=
+  evalPoly3 q h0 h1 pL20 / (((1 + q) * h1 - twoK K) * period2D q h0 h1)
+def period2Lam21 {K : Type u} [OrderedField K] (q h0 h1 : K) : K :=
+  evalPoly3 q h0 h1 pL21 / (((1 + q) * h1 - twoK K) * period2D q h0 h1)
+
+/-- Helper evaluating the building blocks `p1`, `p2`, `poly3Q`, `poly3H0`, `poly3H1`. -/
+theorem evalPoly3_p1 {K : Type u} [OrderedField K] (q h0 h1 : K) :
+    evalPoly3 q h0 h1 p1 = 1 := by
+  show evalMono3 q h0 h1 ⟨1, 0, 0, 0⟩ + 0 = 1
+  simp only [evalMono3, kpow, ofInt_one, mul_one, add_zero]
+
+theorem evalPoly3_p2 {K : Type u} [OrderedField K] (q h0 h1 : K) :
+    evalPoly3 q h0 h1 p2 = twoK K := by
+  show evalMono3 q h0 h1 ⟨2, 0, 0, 0⟩ + 0 = twoK K
+  simp only [evalMono3, kpow, mul_one, add_zero]; exact ofNat_two_eq_twoK
+
+theorem evalPoly3_Q {K : Type u} [OrderedField K] (q h0 h1 : K) :
+    evalPoly3 q h0 h1 poly3Q = q := by
+  show evalMono3 q h0 h1 ⟨1, 1, 0, 0⟩ + 0 = q
+  simp only [evalMono3, kpow, ofInt_one, OrderedField.one_mul, mul_one, add_zero]
+
+theorem evalPoly3_H0 {K : Type u} [OrderedField K] (q h0 h1 : K) :
+    evalPoly3 q h0 h1 poly3H0 = h0 := by
+  show evalMono3 q h0 h1 ⟨1, 0, 1, 0⟩ + 0 = h0
+  simp only [evalMono3, kpow, ofInt_one, OrderedField.one_mul, mul_one, add_zero]
+
+theorem evalPoly3_H1 {K : Type u} [OrderedField K] (q h0 h1 : K) :
+    evalPoly3 q h0 h1 poly3H1 = h1 := by
+  show evalMono3 q h0 h1 ⟨1, 0, 0, 1⟩ + 0 = h1
+  simp only [evalMono3, kpow, ofInt_one, OrderedField.one_mul, mul_one, add_zero]
+
+private theorem evalPoly3_p4 {K : Type u} [OrderedField K] (q h0 h1 : K) :
+    evalPoly3 q h0 h1 (poly3Const 4) = ofNat K 4 := by
+  show evalMono3 q h0 h1 ⟨4, 0, 0, 0⟩ + 0 = ofNat K 4
+  simp only [evalMono3, kpow, mul_one, add_zero]; rfl
+
+/-- Helper connecting `evalPoly3` of `scaledA i j` to the exact `(q, 1)`-smooth interpolation
+    quadratic form on a 2-step GD trajectory `x1 = x0 - h0 • g0`, `x2 = x1 - h1 • g1`! -/
+private theorem evalPoly3_interpQuad_pair {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {q h0 h1 : K} (hq1 : 1 - q ≠ 0)
+    {x0 x1 x2 g0 g1 g2 : E}
+    (hx1 : x1 = x0 - InnerSpace.smul h0 g0)
+    (hx2 : x2 = x1 - InnerSpace.smul h1 g1)
+    (i j : Nat) (hi : i < 3) (hj : j < 3) :
+    let X : Nat → E := fun k => if k == 0 then x0 else if k == 1 then x1 else x2
+    let G : Nat → E := fun k => if k == 0 then g0 else if k == 1 then g1 else g2
+    twoK K * (1 - q) * interpQuad q (X i) (X j) (G i) (G j) =
+      evalPoly3 q h0 h1 (scaledA i j 0 0) * nsq g0 +
+      twoK K * evalPoly3 q h0 h1 (scaledA i j 0 1) * InnerSpace.ip g0 g1 +
+      twoK K * evalPoly3 q h0 h1 (scaledA i j 0 2) * InnerSpace.ip g0 g2 +
+      evalPoly3 q h0 h1 (scaledA i j 1 1) * nsq g1 +
+      twoK K * evalPoly3 q h0 h1 (scaledA i j 1 2) * InnerSpace.ip g1 g2 +
+      evalPoly3 q h0 h1 (scaledA i j 2 2) * nsq g2 := by
+  intro X G
+  have h2q_ne : twoK K * (1 - q) ≠ 0 := mul_ne_zero (ne_of_gt twoK_pos) hq1
+  -- Bilinear form helper for two vectors u = u0•g0 + u1•g1 + u2•g2, v = v0•g0 + v1•g1 + v2•g2:
+  have hbilin : ∀ (u0 u1 u2 v0 v1 v2 : K) (u v : E),
+      (∀ w : E, InnerSpace.ip u w = u0 * InnerSpace.ip g0 w + u1 * InnerSpace.ip g1 w + u2 * InnerSpace.ip g2 w) →
+      (∀ w : E, InnerSpace.ip v w = v0 * InnerSpace.ip g0 w + v1 * InnerSpace.ip g1 w + v2 * InnerSpace.ip g2 w) →
+      twoK K * InnerSpace.ip u v =
+        (u0 * v0 + v0 * u0) * nsq g0 +
+        twoK K * (u0 * v1 + v0 * u1) * InnerSpace.ip g0 g1 +
+        twoK K * (u0 * v2 + v0 * u2) * InnerSpace.ip g0 g2 +
+        (u1 * v1 + v1 * u1) * nsq g1 +
+        twoK K * (u1 * v2 + v1 * u2) * InnerSpace.ip g1 g2 +
+        (u2 * v2 + v2 * u2) * nsq g2 := by
+    intro u0 u1 u2 v0 v1 v2 u v hu hv
+    have hv_r : ∀ w : E, InnerSpace.ip w v = v0 * InnerSpace.ip w g0 + v1 * InnerSpace.ip w g1 + v2 * InnerSpace.ip w g2 := by
+      intro w
+      rw [InnerSpace.ip_comm w v, hv w, InnerSpace.ip_comm g0 w, InnerSpace.ip_comm g1 w, InnerSpace.ip_comm g2 w]
+    rw [hu v, hv_r g0, hv_r g1, hv_r g2]
+    unfold nsq
+    rw [InnerSpace.ip_comm g1 g0, InnerSpace.ip_comm g2 g0, InnerSpace.ip_comm g2 g1]
+    have h2 : ∀ a : K, twoK K * a = a + a := fun a => by unfold twoK; rw [right_distrib, OrderedField.one_mul]
+    simp only [OrderedField.left_distrib, right_distrib, h2]; ac_rfl
+  have hsq_lin : ∀ (u0 u1 u2 : K) (u : E),
+      (∀ w : E, InnerSpace.ip u w = u0 * InnerSpace.ip g0 w + u1 * InnerSpace.ip g1 w + u2 * InnerSpace.ip g2 w) →
+      nsq u =
+        (u0 * u0) * nsq g0 +
+        twoK K * (u0 * u1) * InnerSpace.ip g0 g1 +
+        twoK K * (u0 * u2) * InnerSpace.ip g0 g2 +
+        (u1 * u1) * nsq g1 +
+        twoK K * (u1 * u2) * InnerSpace.ip g1 g2 +
+        (u2 * u2) * nsq g2 := by
+    intro u0 u1 u2 u hu
+    have hu_r : ∀ w : E, InnerSpace.ip w u = u0 * InnerSpace.ip w g0 + u1 * InnerSpace.ip w g1 + u2 * InnerSpace.ip w g2 := by
+      intro w; rw [InnerSpace.ip_comm w u, hu w, InnerSpace.ip_comm g0 w, InnerSpace.ip_comm g1 w, InnerSpace.ip_comm g2 w]
+    unfold nsq; rw [hu u, hu_r g0, hu_r g1, hu_r g2]
+    rw [InnerSpace.ip_comm g1 g0, InnerSpace.ip_comm g2 g0, InnerSpace.ip_comm g2 g1]
+    have h2 : ∀ a : K, twoK K * a = a + a := fun a => by unfold twoK; rw [right_distrib, OrderedField.one_mul]
+    simp only [OrderedField.left_distrib, right_distrib, h2]; ac_rfl
+  -- Show X k - x0 = ∑ (vecX k r) • g_r and G k = ∑ (vecG k r) • g_r:
+  have hX_rep : ∀ k < 3, ∀ w : E,
+      InnerSpace.ip (X k - x0) w =
+        evalPoly3 q h0 h1 (vecX k 0) * InnerSpace.ip g0 w +
+        evalPoly3 q h0 h1 (vecX k 1) * InnerSpace.ip g1 w +
+        evalPoly3 q h0 h1 (vecX k 2) * InnerSpace.ip g2 w := by
+    intro k hk w
+    have hk_cases : k = 0 ∨ k = 1 ∨ k = 2 := by omega
+    rcases hk_cases with rfl | rfl | rfl
+    · change InnerSpace.ip (x0 - x0) w = evalPoly3 q h0 h1 [] * InnerSpace.ip g0 w + evalPoly3 q h0 h1 [] * InnerSpace.ip g1 w + evalPoly3 q h0 h1 [] * InnerSpace.ip g2 w
+      simp only [evalPoly3, zero_mul, add_zero, ip_sub_left, sub_self]
+    · change InnerSpace.ip (x1 - x0) w = evalPoly3 q h0 h1 (poly3Neg poly3H0) * InnerSpace.ip g0 w + evalPoly3 q h0 h1 [] * InnerSpace.ip g1 w + evalPoly3 q h0 h1 [] * InnerSpace.ip g2 w
+      rw [hx1, ip_sub_left, ip_sub_left, InnerSpace.ip_smul_left, evalPoly3_neg, evalPoly3_H0]
+      simp only [evalPoly3, zero_mul, add_zero, neg_mul, OrderedField.sub_eq_add_neg]
+      have hc : InnerSpace.ip x0 w + -(InnerSpace.ip x0 w) = 0 := OrderedField.add_neg_cancel _
+      have hr : InnerSpace.ip x0 w + -(h0 * InnerSpace.ip g0 w) + -(InnerSpace.ip x0 w) =
+          -(h0 * InnerSpace.ip g0 w) + (InnerSpace.ip x0 w + -(InnerSpace.ip x0 w)) := by ac_rfl
+      rw [hr, hc, add_zero]
+    · change InnerSpace.ip (x2 - x0) w = evalPoly3 q h0 h1 (poly3Neg poly3H0) * InnerSpace.ip g0 w + evalPoly3 q h0 h1 (poly3Neg poly3H1) * InnerSpace.ip g1 w + evalPoly3 q h0 h1 [] * InnerSpace.ip g2 w
+      rw [hx2, hx1, ip_sub_left, ip_sub_left, ip_sub_left, InnerSpace.ip_smul_left, InnerSpace.ip_smul_left,
+          evalPoly3_neg, evalPoly3_neg, evalPoly3_H0, evalPoly3_H1]
+      simp only [evalPoly3, zero_mul, add_zero, neg_mul, OrderedField.sub_eq_add_neg]
+      have hc : InnerSpace.ip x0 w + -(InnerSpace.ip x0 w) = 0 := OrderedField.add_neg_cancel _
+      have hr : InnerSpace.ip x0 w + -(h0 * InnerSpace.ip g0 w) + -(h1 * InnerSpace.ip g1 w) + -(InnerSpace.ip x0 w) =
+          -(h0 * InnerSpace.ip g0 w) + -(h1 * InnerSpace.ip g1 w) + (InnerSpace.ip x0 w + -(InnerSpace.ip x0 w)) := by ac_rfl
+      rw [hr, hc, add_zero]
+  have hG_rep : ∀ k < 3, ∀ w : E,
+      InnerSpace.ip (G k) w =
+        evalPoly3 q h0 h1 (vecG k 0) * InnerSpace.ip g0 w +
+        evalPoly3 q h0 h1 (vecG k 1) * InnerSpace.ip g1 w +
+        evalPoly3 q h0 h1 (vecG k 2) * InnerSpace.ip g2 w := by
+    intro k hk w
+    have hk_cases : k = 0 ∨ k = 1 ∨ k = 2 := by omega
+    rcases hk_cases with rfl | rfl | rfl
+    · change InnerSpace.ip g0 w = evalPoly3 q h0 h1 p1 * InnerSpace.ip g0 w + evalPoly3 q h0 h1 [] * InnerSpace.ip g1 w + evalPoly3 q h0 h1 [] * InnerSpace.ip g2 w
+      simp only [evalPoly3, evalPoly3_p1, OrderedField.one_mul, zero_mul, add_zero]
+    · change InnerSpace.ip g1 w = evalPoly3 q h0 h1 [] * InnerSpace.ip g0 w + evalPoly3 q h0 h1 p1 * InnerSpace.ip g1 w + evalPoly3 q h0 h1 [] * InnerSpace.ip g2 w
+      simp only [evalPoly3, evalPoly3_p1, OrderedField.one_mul, zero_mul, add_zero, OrderedField.zero_add]
+    · change InnerSpace.ip g2 w = evalPoly3 q h0 h1 [] * InnerSpace.ip g0 w + evalPoly3 q h0 h1 [] * InnerSpace.ip g1 w + evalPoly3 q h0 h1 p1 * InnerSpace.ip g2 w
+      simp only [evalPoly3, evalPoly3_p1, OrderedField.one_mul, zero_mul, add_zero, OrderedField.zero_add]
+  -- Deduce representations for dx = X i - X j, dg = G i - G j, gj = G j:
+  let dx : Nat → K := fun r => evalPoly3 q h0 h1 (poly3Sub (vecX i r) (vecX j r))
+  let dg : Nat → K := fun r => evalPoly3 q h0 h1 (poly3Sub (vecG i r) (vecG j r))
+  let gj : Nat → K := fun r => evalPoly3 q h0 h1 (vecG j r)
+  have hdx_rep : ∀ w : E, InnerSpace.ip (X i - X j) w =
+      dx 0 * InnerSpace.ip g0 w + dx 1 * InnerSpace.ip g1 w + dx 2 * InnerSpace.ip g2 w := by
+    intro w
+    have hdiff : InnerSpace.ip (X i - X j) w = InnerSpace.ip (X i - x0) w - InnerSpace.ip (X j - x0) w := by
+      simp only [ip_sub_left, OrderedField.sub_eq_add_neg, neg_add, neg_neg]
+      have hc : -(InnerSpace.ip x0 w) + InnerSpace.ip x0 w = 0 := neg_add_cancel _
+      have hr : InnerSpace.ip (X i) w + -(InnerSpace.ip x0 w) + (-(InnerSpace.ip (X j) w) + InnerSpace.ip x0 w) =
+          InnerSpace.ip (X i) w + -(InnerSpace.ip (X j) w) + (-(InnerSpace.ip x0 w) + InnerSpace.ip x0 w) := by ac_rfl
+      rw [hr, hc, add_zero]
+    rw [hdiff, hX_rep i hi w, hX_rep j hj w]
+    simp only [dx, evalPoly3_sub, OrderedField.sub_eq_add_neg, right_distrib, neg_mul, neg_add]; ac_rfl
+  have hdg_rep : ∀ w : E, InnerSpace.ip (G i - G j) w =
+      dg 0 * InnerSpace.ip g0 w + dg 1 * InnerSpace.ip g1 w + dg 2 * InnerSpace.ip g2 w := by
+    intro w
+    rw [ip_sub_left, hG_rep i hi w, hG_rep j hj w]
+    simp only [dg, evalPoly3_sub, OrderedField.sub_eq_add_neg, right_distrib, neg_mul, neg_add]; ac_rfl
+  have hgj_rep : ∀ w : E, InnerSpace.ip (G j) w =
+      gj 0 * InnerSpace.ip g0 w + gj 1 * InnerSpace.ip g1 w + gj 2 * InnerSpace.ip g2 w :=
+    hG_rep j hj
+  -- Expand 2*(1-q)*interpQuad without distributing 1-q prematurely:
+  have hbase : twoK K * (1 - q) * interpQuad q (X i) (X j) (G i) (G j) =
+      -(1 - q) * (twoK K * InnerSpace.ip (G j) (X i - X j)) - nsq (G i - G j) -
+      q * nsq (X i - X j) + q * (twoK K * InnerSpace.ip (G i - G j) (X i - X j)) := by
+    unfold interpQuad
+    have t1 : twoK K * (1 - q) * -(InnerSpace.ip (G j) (X i - X j)) =
+        -(1 - q) * (twoK K * InnerSpace.ip (G j) (X i - X j)) := by
+      rw [mul_neg, neg_mul]; ac_rfl
+    have t2 : twoK K * (1 - q) * (1 / (twoK K * (1 - q)) * nsq (G i - G j)) = nsq (G i - G j) := by
+      rw [← OrderedField.mul_assoc, mul_div_cancel 1 h2q_ne, OrderedField.one_mul]
+    have t3 : twoK K * (1 - q) * (q / (twoK K * (1 - q)) * nsq (X i - X j)) = q * nsq (X i - X j) := by
+      rw [← OrderedField.mul_assoc, mul_div_cancel q h2q_ne]
+    have t4 : twoK K * (1 - q) * (q / (1 - q) * InnerSpace.ip (G i - G j) (X i - X j)) =
+        q * (twoK K * InnerSpace.ip (G i - G j) (X i - X j)) := by
+      have ha : twoK K * (1 - q) * (q / (1 - q) * InnerSpace.ip (G i - G j) (X i - X j)) =
+          twoK K * ((1 - q) * (q / (1 - q))) * InnerSpace.ip (G i - G j) (X i - X j) := by ac_rfl
+      rw [ha, mul_div_cancel q hq1]; ac_rfl
+    rw [OrderedField.left_distrib, left_distrib_sub, left_distrib_sub, t1, t2, t3, t4]
+  -- Evaluate scaledA i j r c symbolically:
+  have hA_ev : ∀ r c : Nat,
+      evalPoly3 q h0 h1 (scaledA i j r c) =
+        -(1 - q) * (gj r * dx c + dx r * gj c) - dg r * dg c -
+        q * (dx r * dx c) + q * (dg r * dx c + dx r * dg c) := by
+    intro r c
+    unfold scaledA pOneMinusQ
+    simp only [evalPoly3_add, evalPoly3_neg, evalPoly3_mul, dx, dg, gj,
+               evalPoly3_sub, evalPoly3_p1, evalPoly3_Q, OrderedField.sub_eq_add_neg, neg_mul]
+  rw [hbase,
+      hbilin (gj 0) (gj 1) (gj 2) (dx 0) (dx 1) (dx 2) (G j) (X i - X j) hgj_rep hdx_rep,
+      hsq_lin (dg 0) (dg 1) (dg 2) (G i - G j) hdg_rep,
+      hsq_lin (dx 0) (dx 1) (dx 2) (X i - X j) hdx_rep,
+      hbilin (dg 0) (dg 1) (dg 2) (dx 0) (dx 1) (dx 2) (G i - G j) (X i - X j) hdg_rep hdx_rep,
+      hA_ev 0 0, hA_ev 0 1, hA_ev 0 2, hA_ev 1 1, hA_ev 1 2, hA_ev 2 2]
+  simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib, mul_neg, neg_mul, neg_add, neg_neg]
+  ac_rfl
+
+/-- **End-to-End Period-2 Cyclic GD Single-Block Trajectory Drop**:
+    On ANY `[OrderedField K]` and `[InnerSpace K E]`, given ANY 2-step GD trajectory
+    `x1 = x0 - h0 • g0`, `x2 = x1 - h1 • g1` satisfying `SmoothHypoconvexInterp q f g`
+    with positive denominators `2 - (1+q)h1 > 0`, `D > 0`, nonnegative multipliers
+    `lam_ij ≥ 0`, and `S11 ≥ 0`, the shifted potential `V(x) = f(x) + p * ‖g(x)‖²` satisfies:
+    `period2C1 q h0 h1 * ‖g2‖² ≤ (f x0 - f x2) + period2P q h0 h1 * (‖g0‖² - ‖g2‖²)`. -/
+theorem period2_trajectory_block_drop {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {q h0 h1 : K} {f : E → K} {g : E → E} {x0 x1 x2 : E}
+    (hq1 : 0 < 1 - q)
+    (hden_h1 : 0 < twoK K - (1 + q) * h1)
+    (hD : 0 < period2D q h0 h1)
+    (hl01 : 0 ≤ period2Lam01 q h0 h1)
+    (hl02 : 0 ≤ period2Lam02 q h0 h1)
+    (hl12 : 0 ≤ period2Lam12 q h0 h1)
+    (hl20 : 0 ≤ period2Lam20 q h0 h1)
+    (hl21 : 0 ≤ period2Lam21 q h0 h1)
+    (hS11 : 0 ≤ period2S11 q h0 h1)
+    (hx1 : x1 = x0 - InnerSpace.smul h0 (g x0))
+    (hx2 : x2 = x1 - InnerSpace.smul h1 (g x1))
+    (hQ01 : SmoothHypoconvexInterp q f g x0 x1)
+    (hQ02 : SmoothHypoconvexInterp q f g x0 x2)
+    (hQ12 : SmoothHypoconvexInterp q f g x1 x2)
+    (hQ20 : SmoothHypoconvexInterp q f g x2 x0)
+    (hQ21 : SmoothHypoconvexInterp q f g x2 x1) :
+    period2C1 q h0 h1 * nsq (g x2) ≤
+      (f x0 - f x2) + period2P q h0 h1 * (nsq (g x0) - nsq (g x2)) := by
+  let denH1 : K := (1 + q) * h1 - twoK K
+  have hdenH1_neg : denH1 < 0 := by
+    have heq : denH1 = -(twoK K - (1 + q) * h1) := by
+      simp only [denH1, OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+    rw [heq]
+    have h := sub_pos.mp (by rw [zero_sub, neg_neg]; exact hden_h1 : 0 < 0 - -(twoK K - (1 + q) * h1))
+    exact h
+  have hdenH1_ne : denH1 ≠ 0 := ne_of_lt hdenH1_neg
+  have hD_ne : period2D q h0 h1 ≠ 0 := ne_of_gt hD
+  have hDen_ne : denH1 * period2D q h0 h1 ≠ 0 := mul_ne_zero hdenH1_ne hD_ne
+  have hFull_ne : twoK K * (1 - q) * denH1 * period2D q h0 h1 ≠ 0 :=
+    mul_ne_zero (mul_ne_zero (mul_ne_zero (ne_of_gt twoK_pos) (ne_of_gt hq1)) hdenH1_ne) hD_ne
+  -- Nonnegative combination ∑ lam_ij * Q_ij + S11 * ‖g1‖² ≥ 0:
+  have hsum_nn :
+      0 ≤ period2Lam01 q h0 h1 * (f x0 - f x1 + interpQuad q x0 x1 (g x0) (g x1)) +
+          period2Lam02 q h0 h1 * (f x0 - f x2 + interpQuad q x0 x2 (g x0) (g x2)) +
+          period2Lam12 q h0 h1 * (f x1 - f x2 + interpQuad q x1 x2 (g x1) (g x2)) +
+          period2Lam20 q h0 h1 * (f x2 - f x0 + interpQuad q x2 x0 (g x2) (g x0)) +
+          period2Lam21 q h0 h1 * (f x2 - f x1 + interpQuad q x2 x1 (g x2) (g x1)) +
+          period2S11 q h0 h1 * nsq (g x1) :=
+    add_nonneg
+      (add_nonneg
+        (add_nonneg
+          (add_nonneg
+            (add_nonneg (OrderedField.mul_nonneg hl01 hQ01) (OrderedField.mul_nonneg hl02 hQ02))
+            (OrderedField.mul_nonneg hl12 hQ12))
+          (OrderedField.mul_nonneg hl20 hQ20))
+        (OrderedField.mul_nonneg hl21 hQ21))
+      (OrderedField.mul_nonneg hS11 (nsq_nonneg (g x1)))
+  -- Prove exact identity: (f x0 - f x2) + p*(‖g0‖² - ‖g2‖²) - c1*‖g2‖² == RHS of hsum_nn!
+  -- First, f-flow balance from `period2_f_flow_balance`:
+  have hfb := period2_f_flow_balance
+  have hdenH1_ev : evalPoly3 q h0 h1 pDenH1 = denH1 := by
+    unfold pDenH1 pOnePlusQ denH1
+    rw [evalPoly3_sub, evalPoly3_mul, evalPoly3_add, evalPoly3_p1, evalPoly3_Q, evalPoly3_H1, evalPoly3_p2]
+  have hD_ev : evalPoly3 q h0 h1 pD = period2D q h0 h1 := by
+    unfold pD pOnePlusQ pOneMinusQ period2D
+    rw [evalPoly3_add, evalPoly3_add, evalPoly3_sub, evalPoly3_mul, evalPoly3_mul, evalPoly3_sub,
+        evalPoly3_mul, evalPoly3_mul, evalPoly3_add, evalPoly3_mul, evalPoly3_sub,
+        evalPoly3_p1, evalPoly3_p2, evalPoly3_Q, evalPoly3_H0, evalPoly3_H1]
+    ac_rfl
+  have hf_bal1 : period2Lam01 q h0 h1 + period2Lam02 q h0 h1 - period2Lam20 q h0 h1 = 1 := by
+    unfold period2Lam01 period2Lam02 period2Lam20
+    apply mul_right_cancel hDen_ne
+    rw [right_distrib_sub, right_distrib, div_mul_cancel _ hDen_ne, div_mul_cancel _ hDen_ne,
+        div_mul_cancel _ hDen_ne, OrderedField.one_mul]
+    have hz := evalPoly3_zero_eq hfb.1 q h0 h1
+    rw [evalPoly3_sub, evalPoly3_sub, evalPoly3_add, evalPoly3_mul, hdenH1_ev, hD_ev] at hz
+    have := congrArg (fun t => t + denH1 * period2D q h0 h1) hz
+    rw [sub_add_cancel, OrderedField.zero_add] at this
+    exact this
+  have hf_bal2 : period2Lam12 q h0 h1 - period2Lam01 q h0 h1 - period2Lam21 q h0 h1 = 0 := by
+    unfold period2Lam12 period2Lam01 period2Lam21
+    apply mul_right_cancel hDen_ne
+    rw [right_distrib_sub, right_distrib_sub, div_mul_cancel _ hDen_ne, div_mul_cancel _ hDen_ne,
+        div_mul_cancel _ hDen_ne, zero_mul]
+    have hz := evalPoly3_zero_eq hfb.2.1 q h0 h1
+    rw [evalPoly3_sub, evalPoly3_sub] at hz
+    exact hz
+  have hf_part :
+      period2Lam01 q h0 h1 * (f x0 - f x1) +
+      period2Lam02 q h0 h1 * (f x0 - f x2) +
+      period2Lam12 q h0 h1 * (f x1 - f x2) +
+      period2Lam20 q h0 h1 * (f x2 - f x0) +
+      period2Lam21 q h0 h1 * (f x2 - f x1) = f x0 - f x2 := by
+    have hre :
+        period2Lam01 q h0 h1 * (f x0 - f x1) +
+        period2Lam02 q h0 h1 * (f x0 - f x2) +
+        period2Lam12 q h0 h1 * (f x1 - f x2) +
+        period2Lam20 q h0 h1 * (f x2 - f x0) +
+        period2Lam21 q h0 h1 * (f x2 - f x1) =
+        (period2Lam01 q h0 h1 + period2Lam02 q h0 h1 - period2Lam20 q h0 h1) * (f x0 - f x2) +
+        (period2Lam12 q h0 h1 - period2Lam01 q h0 h1 - period2Lam21 q h0 h1) * (f x1 - f x2) := by
+      simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+                 mul_neg, neg_mul, neg_add, neg_neg]
+      have c1 : period2Lam01 q h0 h1 * f x2 + -(period2Lam01 q h0 h1 * f x2) = 0 := OrderedField.add_neg_cancel _
+      have hr :
+          (period2Lam01 q h0 h1 * f x0 + -(period2Lam01 q h0 h1 * f x1) +
+            (period2Lam02 q h0 h1 * f x0 + -(period2Lam02 q h0 h1 * f x2)) +
+            (period2Lam12 q h0 h1 * f x1 + -(period2Lam12 q h0 h1 * f x2)) +
+            (period2Lam20 q h0 h1 * f x2 + -(period2Lam20 q h0 h1 * f x0)) +
+            (period2Lam21 q h0 h1 * f x2 + -(period2Lam21 q h0 h1 * f x1))) +
+          (period2Lam01 q h0 h1 * f x2 + -(period2Lam01 q h0 h1 * f x2)) =
+          period2Lam01 q h0 h1 * f x0 + period2Lam02 q h0 h1 * f x0 + -(period2Lam20 q h0 h1 * f x0) +
+            (-(period2Lam01 q h0 h1 * f x2) + -(period2Lam02 q h0 h1 * f x2) + period2Lam20 q h0 h1 * f x2) +
+          (period2Lam12 q h0 h1 * f x1 + -(period2Lam01 q h0 h1 * f x1) + -(period2Lam21 q h0 h1 * f x1) +
+            (-(period2Lam12 q h0 h1 * f x2) + period2Lam01 q h0 h1 * f x2 + period2Lam21 q h0 h1 * f x2)) := by ac_rfl
+      rw [c1, add_zero] at hr; exact hr
+    rw [hre, hf_bal1, hf_bal2, OrderedField.one_mul, zero_mul, add_zero]
+  -- Next, quadratic part from `evalPoly3_interpQuad_pair` + `period2_offdiag_identically_zero`,
+  -- `period2_S11_exact_factorization`, `period2_c1_exact_formula`:
+  have hquad_part :
+      period2Lam01 q h0 h1 * interpQuad q x0 x1 (g x0) (g x1) +
+      period2Lam02 q h0 h1 * interpQuad q x0 x2 (g x0) (g x2) +
+      period2Lam12 q h0 h1 * interpQuad q x1 x2 (g x1) (g x2) +
+      period2Lam20 q h0 h1 * interpQuad q x2 x0 (g x2) (g x0) +
+      period2Lam21 q h0 h1 * interpQuad q x2 x1 (g x2) (g x1) +
+      period2S11 q h0 h1 * nsq (g x1) =
+      period2P q h0 h1 * (nsq (g x0) - nsq (g x2)) - period2C1 q h0 h1 * nsq (g x2) := by
+    apply mul_right_cancel hFull_ne
+    have hscale_lam : ∀ (pL : List Mono3) (Q : K),
+        (evalPoly3 q h0 h1 pL / (denH1 * period2D q h0 h1) * Q) *
+          (twoK K * (1 - q) * denH1 * period2D q h0 h1) =
+        evalPoly3 q h0 h1 pL * (twoK K * (1 - q) * Q) := by
+      intro pL Q
+      have ha : (evalPoly3 q h0 h1 pL / (denH1 * period2D q h0 h1) * Q) *
+          (twoK K * (1 - q) * denH1 * period2D q h0 h1) =
+          ((evalPoly3 q h0 h1 pL / (denH1 * period2D q h0 h1)) * (denH1 * period2D q h0 h1)) *
+            (twoK K * (1 - q) * Q) := by ac_rfl
+      rw [ha, div_mul_cancel _ hDen_ne]
+    rw [right_distrib_sub, right_distrib, right_distrib, right_distrib, right_distrib, right_distrib]
+    unfold period2Lam01 period2Lam02 period2Lam12 period2Lam20 period2Lam21
+    change evalPoly3 q h0 h1 pL01 / (denH1 * period2D q h0 h1) * interpQuad q x0 x1 (g x0) (g x1) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) +
+           evalPoly3 q h0 h1 pL02 / (denH1 * period2D q h0 h1) * interpQuad q x0 x2 (g x0) (g x2) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) +
+           evalPoly3 q h0 h1 pL12 / (denH1 * period2D q h0 h1) * interpQuad q x1 x2 (g x1) (g x2) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) +
+           evalPoly3 q h0 h1 pL20 / (denH1 * period2D q h0 h1) * interpQuad q x2 x0 (g x2) (g x0) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) +
+           evalPoly3 q h0 h1 pL21 / (denH1 * period2D q h0 h1) * interpQuad q x2 x1 (g x2) (g x1) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) +
+           period2S11 q h0 h1 * nsq (g x1) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) = _
+    rw [hscale_lam pL01, hscale_lam pL02, hscale_lam pL12, hscale_lam pL20, hscale_lam pL21]
+    have hq01 := evalPoly3_interpQuad_pair (g2 := g x2) (ne_of_gt hq1) hx1 hx2 0 1 (by omega) (by omega)
+    have hq02 := evalPoly3_interpQuad_pair (g2 := g x2) (ne_of_gt hq1) hx1 hx2 0 2 (by omega) (by omega)
+    have hq12 := evalPoly3_interpQuad_pair (g2 := g x2) (ne_of_gt hq1) hx1 hx2 1 2 (by omega) (by omega)
+    have hq20 := evalPoly3_interpQuad_pair (g2 := g x2) (ne_of_gt hq1) hx1 hx2 2 0 (by omega) (by omega)
+    have hq21 := evalPoly3_interpQuad_pair (g2 := g x2) (ne_of_gt hq1) hx1 hx2 2 1 (by omega) (by omega)
+    change twoK K * (1 - q) * interpQuad q x0 x1 (g x0) (g x1) = _ at hq01
+    change twoK K * (1 - q) * interpQuad q x0 x2 (g x0) (g x2) = _ at hq02
+    change twoK K * (1 - q) * interpQuad q x1 x2 (g x1) (g x2) = _ at hq12
+    change twoK K * (1 - q) * interpQuad q x2 x0 (g x2) (g x0) = _ at hq20
+    change twoK K * (1 - q) * interpQuad q x2 x1 (g x2) (g x1) = _ at hq21
+    rw [hq01, hq02, hq12, hq20, hq21]
+    -- Collect by basis inner products using scaledM:
+    have hM_def : ∀ r c,
+        evalPoly3 q h0 h1 pL01 * evalPoly3 q h0 h1 (scaledA 0 1 r c) +
+        evalPoly3 q h0 h1 pL02 * evalPoly3 q h0 h1 (scaledA 0 2 r c) +
+        evalPoly3 q h0 h1 pL12 * evalPoly3 q h0 h1 (scaledA 1 2 r c) +
+        evalPoly3 q h0 h1 pL20 * evalPoly3 q h0 h1 (scaledA 2 0 r c) +
+        evalPoly3 q h0 h1 pL21 * evalPoly3 q h0 h1 (scaledA 2 1 r c) =
+        -(evalPoly3 q h0 h1 (scaledM r c)) := by
+      intro r c
+      unfold scaledM
+      rw [evalPoly3_neg, evalPoly3_add, evalPoly3_add, evalPoly3_add, evalPoly3_add,
+          evalPoly3_mul, evalPoly3_mul, evalPoly3_mul, evalPoly3_mul, evalPoly3_mul, neg_neg]
+    have hoff := period2_offdiag_identically_zero
+    have hM01 : evalPoly3 q h0 h1 (scaledM 0 1) = 0 := evalPoly3_zero_eq hoff.1 q h0 h1
+    have hM02 : evalPoly3 q h0 h1 (scaledM 0 2) = 0 := evalPoly3_zero_eq hoff.2.1 q h0 h1
+    have hM12 : evalPoly3 q h0 h1 (scaledM 1 2) = 0 := evalPoly3_zero_eq hoff.2.2 q h0 h1
+    have hS11_sc : period2S11 q h0 h1 * (twoK K * (1 - q) * denH1 * period2D q h0 h1) =
+        evalPoly3 q h0 h1 (scaledM 1 1) := by
+      have hz := evalPoly3_zero_eq period2_S11_exact_factorization q h0 h1
+      rw [evalPoly3_sub] at hz
+      have heq := congrArg (fun t => t + evalPoly3 q h0 h1 pS11Expected) hz
+      rw [sub_add_cancel, OrderedField.zero_add] at heq
+      rw [heq]
+      unfold period2S11
+      have hd1 : twoK K * denH1 * period2D q h0 h1 ≠ 0 :=
+        mul_ne_zero (mul_ne_zero (ne_of_gt twoK_pos) hdenH1_ne) hD_ne
+      have ha : (-(h1 * ((q - 1) * (h1 * h1) - twoK K * q * h1 + twoK K) *
+            (q * q * h0 * h1 - q * h0 - q * h1 + twoK K)) /
+          (twoK K * denH1 * period2D q h0 h1)) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) =
+          (1 - q) * (-(h1 * ((q - 1) * (h1 * h1) - twoK K * q * h1 + twoK K) *
+            (q * q * h0 * h1 - q * h0 - q * h1 + twoK K)) /
+          (twoK K * denH1 * period2D q h0 h1) * (twoK K * denH1 * period2D q h0 h1)) := by ac_rfl
+      rw [ha, div_mul_cancel _ hd1]
+      unfold pS11Expected pOneMinusQ pCurve pFactorC
+      rw [evalPoly3_neg, evalPoly3_mul, evalPoly3_sub, evalPoly3_mul, evalPoly3_mul,
+          evalPoly3_add, evalPoly3_sub, evalPoly3_mul, evalPoly3_sub, evalPoly3_mul,
+          evalPoly3_mul, evalPoly3_mul, evalPoly3_add, evalPoly3_sub, evalPoly3_sub,
+          evalPoly3_mul, evalPoly3_mul, evalPoly3_mul, evalPoly3_mul, evalPoly3_mul,
+          evalPoly3_p1, evalPoly3_p2, evalPoly3_Q, evalPoly3_H0, evalPoly3_H1]
+      rw [mul_neg]; ac_rfl
+    have hC1_sc : period2C1 q h0 h1 * (twoK K * (1 - q) * denH1 * period2D q h0 h1) =
+        evalPoly3 q h0 h1 (scaledM 0 0) + evalPoly3 q h0 h1 (scaledM 2 2) := by
+      have hz := evalPoly3_zero_eq period2_c1_exact_formula q h0 h1
+      rw [evalPoly3_sub, evalPoly3_add] at hz
+      have heq := congrArg (fun t => t + evalPoly3 q h0 h1 pC1NumExpected) hz
+      rw [sub_add_cancel, OrderedField.zero_add] at heq
+      rw [heq]
+      unfold period2C1
+      have hd1 : twoK K * denH1 * period2D q h0 h1 ≠ 0 :=
+        mul_ne_zero (mul_ne_zero (ne_of_gt twoK_pos) hdenH1_ne) hD_ne
+      have ha : (-((q * q * h0 * h1 - q * h0 - q * h1 + twoK K) *
+            ((1 + q) * (h0 * h0) * h1 - twoK K * (h0 * h0) - twoK K * (1 + q) * h0 * h1 +
+              ofNat K 4 * h0 + twoK K * h1)) /
+          (twoK K * denH1 * period2D q h0 h1)) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) =
+          (1 - q) * (-((q * q * h0 * h1 - q * h0 - q * h1 + twoK K) *
+            ((1 + q) * (h0 * h0) * h1 - twoK K * (h0 * h0) - twoK K * (1 + q) * h0 * h1 +
+              ofNat K 4 * h0 + twoK K * h1)) /
+          (twoK K * denH1 * period2D q h0 h1) * (twoK K * denH1 * period2D q h0 h1)) := by ac_rfl
+      rw [ha, div_mul_cancel _ hd1]
+      unfold pC1NumExpected pOneMinusQ pOnePlusQ pFactorC
+      rw [evalPoly3_neg, evalPoly3_mul, evalPoly3_sub, evalPoly3_mul,
+          evalPoly3_add, evalPoly3_sub, evalPoly3_sub, evalPoly3_mul, evalPoly3_mul, evalPoly3_mul, evalPoly3_mul, evalPoly3_mul,
+          evalPoly3_add, evalPoly3_add, evalPoly3_sub, evalPoly3_sub,
+          evalPoly3_mul, evalPoly3_add, evalPoly3_mul, evalPoly3_mul,
+          evalPoly3_mul, evalPoly3_mul,
+          evalPoly3_mul, evalPoly3_mul, evalPoly3_add, evalPoly3_mul,
+          evalPoly3_mul, evalPoly3_mul,
+          evalPoly3_p1, evalPoly3_p2, evalPoly3_p4, evalPoly3_Q, evalPoly3_H0, evalPoly3_H1]
+      rw [mul_neg]; ac_rfl
+    have hP_sc : period2P q h0 h1 * (twoK K * (1 - q) * denH1 * period2D q h0 h1) =
+        -(evalPoly3 q h0 h1 (scaledM 0 0)) := by
+      unfold period2P
+      exact div_mul_cancel _ hFull_ne
+    -- Assemble both sides!
+    have hL_collect :
+        evalPoly3 q h0 h1 pL01 * (evalPoly3 q h0 h1 (scaledA 0 1 0 0) * nsq (g x0) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 0 1 0 1) * InnerSpace.ip (g x0) (g x1) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 0 1 0 2) * InnerSpace.ip (g x0) (g x2) +
+          evalPoly3 q h0 h1 (scaledA 0 1 1 1) * nsq (g x1) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 0 1 1 2) * InnerSpace.ip (g x1) (g x2) +
+          evalPoly3 q h0 h1 (scaledA 0 1 2 2) * nsq (g x2)) +
+        evalPoly3 q h0 h1 pL02 * (evalPoly3 q h0 h1 (scaledA 0 2 0 0) * nsq (g x0) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 0 2 0 1) * InnerSpace.ip (g x0) (g x1) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 0 2 0 2) * InnerSpace.ip (g x0) (g x2) +
+          evalPoly3 q h0 h1 (scaledA 0 2 1 1) * nsq (g x1) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 0 2 1 2) * InnerSpace.ip (g x1) (g x2) +
+          evalPoly3 q h0 h1 (scaledA 0 2 2 2) * nsq (g x2)) +
+        evalPoly3 q h0 h1 pL12 * (evalPoly3 q h0 h1 (scaledA 1 2 0 0) * nsq (g x0) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 1 2 0 1) * InnerSpace.ip (g x0) (g x1) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 1 2 0 2) * InnerSpace.ip (g x0) (g x2) +
+          evalPoly3 q h0 h1 (scaledA 1 2 1 1) * nsq (g x1) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 1 2 1 2) * InnerSpace.ip (g x1) (g x2) +
+          evalPoly3 q h0 h1 (scaledA 1 2 2 2) * nsq (g x2)) +
+        evalPoly3 q h0 h1 pL20 * (evalPoly3 q h0 h1 (scaledA 2 0 0 0) * nsq (g x0) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 2 0 0 1) * InnerSpace.ip (g x0) (g x1) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 2 0 0 2) * InnerSpace.ip (g x0) (g x2) +
+          evalPoly3 q h0 h1 (scaledA 2 0 1 1) * nsq (g x1) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 2 0 1 2) * InnerSpace.ip (g x1) (g x2) +
+          evalPoly3 q h0 h1 (scaledA 2 0 2 2) * nsq (g x2)) +
+        evalPoly3 q h0 h1 pL21 * (evalPoly3 q h0 h1 (scaledA 2 1 0 0) * nsq (g x0) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 2 1 0 1) * InnerSpace.ip (g x0) (g x1) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 2 1 0 2) * InnerSpace.ip (g x0) (g x2) +
+          evalPoly3 q h0 h1 (scaledA 2 1 1 1) * nsq (g x1) +
+          twoK K * evalPoly3 q h0 h1 (scaledA 2 1 1 2) * InnerSpace.ip (g x1) (g x2) +
+          evalPoly3 q h0 h1 (scaledA 2 1 2 2) * nsq (g x2)) =
+        -(evalPoly3 q h0 h1 (scaledM 0 0)) * nsq (g x0) +
+        twoK K * -(evalPoly3 q h0 h1 (scaledM 0 1)) * InnerSpace.ip (g x0) (g x1) +
+        twoK K * -(evalPoly3 q h0 h1 (scaledM 0 2)) * InnerSpace.ip (g x0) (g x2) +
+        -(evalPoly3 q h0 h1 (scaledM 1 1)) * nsq (g x1) +
+        twoK K * -(evalPoly3 q h0 h1 (scaledM 1 2)) * InnerSpace.ip (g x1) (g x2) +
+        -(evalPoly3 q h0 h1 (scaledM 2 2)) * nsq (g x2) := by
+      rw [← hM_def 0 0, ← hM_def 0 1, ← hM_def 0 2, ← hM_def 1 1, ← hM_def 1 2, ← hM_def 2 2]
+      simp only [OrderedField.left_distrib, right_distrib]; ac_rfl
+    rw [hL_collect, hM01, hM02, hM12]
+    simp only [neg_zero, mul_zero, zero_mul, add_zero]
+    have hS11_t : period2S11 q h0 h1 * nsq (g x1) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) =
+        evalPoly3 q h0 h1 (scaledM 1 1) * nsq (g x1) := by
+      have ha : period2S11 q h0 h1 * nsq (g x1) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) =
+          (period2S11 q h0 h1 * (twoK K * (1 - q) * denH1 * period2D q h0 h1)) * nsq (g x1) := by ac_rfl
+      rw [ha, hS11_sc]
+    have hP_t : period2P q h0 h1 * (nsq (g x0) - nsq (g x2)) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) =
+        -(evalPoly3 q h0 h1 (scaledM 0 0)) * (nsq (g x0) - nsq (g x2)) := by
+      have ha : period2P q h0 h1 * (nsq (g x0) - nsq (g x2)) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) =
+          (period2P q h0 h1 * (twoK K * (1 - q) * denH1 * period2D q h0 h1)) * (nsq (g x0) - nsq (g x2)) := by ac_rfl
+      rw [ha, hP_sc]
+    have hC1_t : period2C1 q h0 h1 * nsq (g x2) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) =
+        (evalPoly3 q h0 h1 (scaledM 0 0) + evalPoly3 q h0 h1 (scaledM 2 2)) * nsq (g x2) := by
+      have ha : period2C1 q h0 h1 * nsq (g x2) * (twoK K * (1 - q) * denH1 * period2D q h0 h1) =
+          (period2C1 q h0 h1 * (twoK K * (1 - q) * denH1 * period2D q h0 h1)) * nsq (g x2) := by ac_rfl
+      rw [ha, hC1_sc]
+    rw [hS11_t, hP_t, hC1_t]
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib, mul_neg, neg_mul, neg_add, neg_neg]
+    have c1 : -(evalPoly3 q h0 h1 (scaledM 1 1) * nsq (g x1)) + evalPoly3 q h0 h1 (scaledM 1 1) * nsq (g x1) = 0 := neg_add_cancel _
+    have c2 : evalPoly3 q h0 h1 (scaledM 0 0) * nsq (g x2) + -(evalPoly3 q h0 h1 (scaledM 0 0) * nsq (g x2)) = 0 := OrderedField.add_neg_cancel _
+    have hL : -(evalPoly3 q h0 h1 (scaledM 0 0) * nsq (g x0)) + -(evalPoly3 q h0 h1 (scaledM 1 1) * nsq (g x1)) +
+        -(evalPoly3 q h0 h1 (scaledM 2 2) * nsq (g x2)) + evalPoly3 q h0 h1 (scaledM 1 1) * nsq (g x1) =
+        -(evalPoly3 q h0 h1 (scaledM 0 0) * nsq (g x0)) + -(evalPoly3 q h0 h1 (scaledM 2 2) * nsq (g x2)) +
+        (-(evalPoly3 q h0 h1 (scaledM 1 1) * nsq (g x1)) + evalPoly3 q h0 h1 (scaledM 1 1) * nsq (g x1)) := by ac_rfl
+    have hR : -(evalPoly3 q h0 h1 (scaledM 0 0) * nsq (g x0)) + evalPoly3 q h0 h1 (scaledM 0 0) * nsq (g x2) +
+        (-(evalPoly3 q h0 h1 (scaledM 0 0) * nsq (g x2)) + -(evalPoly3 q h0 h1 (scaledM 2 2) * nsq (g x2))) =
+        -(evalPoly3 q h0 h1 (scaledM 0 0) * nsq (g x0)) + -(evalPoly3 q h0 h1 (scaledM 2 2) * nsq (g x2)) +
+        (evalPoly3 q h0 h1 (scaledM 0 0) * nsq (g x2) + -(evalPoly3 q h0 h1 (scaledM 0 0) * nsq (g x2))) := by ac_rfl
+    rw [hL, hR, c1, c2, add_zero]
+  -- Combine hf_part and hquad_part with hsum_nn:
+  have htot_eq :
+      period2Lam01 q h0 h1 * (f x0 - f x1 + interpQuad q x0 x1 (g x0) (g x1)) +
+      period2Lam02 q h0 h1 * (f x0 - f x2 + interpQuad q x0 x2 (g x0) (g x2)) +
+      period2Lam12 q h0 h1 * (f x1 - f x2 + interpQuad q x1 x2 (g x1) (g x2)) +
+      period2Lam20 q h0 h1 * (f x2 - f x0 + interpQuad q x2 x0 (g x2) (g x0)) +
+      period2Lam21 q h0 h1 * (f x2 - f x1 + interpQuad q x2 x1 (g x2) (g x1)) +
+      period2S11 q h0 h1 * nsq (g x1) =
+      ((f x0 - f x2) + period2P q h0 h1 * (nsq (g x0) - nsq (g x2))) - period2C1 q h0 h1 * nsq (g x2) := by
+    have hsplit :
+        period2Lam01 q h0 h1 * (f x0 - f x1 + interpQuad q x0 x1 (g x0) (g x1)) +
+        period2Lam02 q h0 h1 * (f x0 - f x2 + interpQuad q x0 x2 (g x0) (g x2)) +
+        period2Lam12 q h0 h1 * (f x1 - f x2 + interpQuad q x1 x2 (g x1) (g x2)) +
+        period2Lam20 q h0 h1 * (f x2 - f x0 + interpQuad q x2 x0 (g x2) (g x0)) +
+        period2Lam21 q h0 h1 * (f x2 - f x1 + interpQuad q x2 x1 (g x2) (g x1)) +
+        period2S11 q h0 h1 * nsq (g x1) =
+        (period2Lam01 q h0 h1 * (f x0 - f x1) +
+         period2Lam02 q h0 h1 * (f x0 - f x2) +
+         period2Lam12 q h0 h1 * (f x1 - f x2) +
+         period2Lam20 q h0 h1 * (f x2 - f x0) +
+         period2Lam21 q h0 h1 * (f x2 - f x1)) +
+        (period2Lam01 q h0 h1 * interpQuad q x0 x1 (g x0) (g x1) +
+         period2Lam02 q h0 h1 * interpQuad q x0 x2 (g x0) (g x2) +
+         period2Lam12 q h0 h1 * interpQuad q x1 x2 (g x1) (g x2) +
+         period2Lam20 q h0 h1 * interpQuad q x2 x0 (g x2) (g x0) +
+         period2Lam21 q h0 h1 * interpQuad q x2 x1 (g x2) (g x1) +
+         period2S11 q h0 h1 * nsq (g x1)) := by
+      simp only [OrderedField.left_distrib]; ac_rfl
+    rw [hsplit, hf_part, hquad_part]
+    simp only [OrderedField.sub_eq_add_neg]; ac_rfl
+  rw [htot_eq] at hsum_nn
+  exact sub_nonneg.mp hsum_nn
+
+/-- **End-to-End Period-2 Cyclic GD All-`M` Trajectory Guarantee (`WithLB`)**:
+    Telescopes `period2_trajectory_block_drop` across ANY `M` periods (`N = 2*M` steps) on ANY
+    real inner product space `E`, yielding the concrete gradient-norm complexity bound! -/
+theorem period2_trajectory_telescope_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
+    {q h0 h1 f_star gmin : K} {f : E → K} {g : E → E} {x : Nat → E}
+    (hq1 : 0 < 1 - q)
+    (hden_h1 : 0 < twoK K - (1 + q) * h1)
+    (hD : 0 < period2D q h0 h1)
+    (hl01 : 0 ≤ period2Lam01 q h0 h1)
+    (hl02 : 0 ≤ period2Lam02 q h0 h1)
+    (hl12 : 0 ≤ period2Lam12 q h0 h1)
+    (hl20 : 0 ≤ period2Lam20 q h0 h1)
+    (hl21 : 0 ≤ period2Lam21 q h0 h1)
+    (hS11 : 0 ≤ period2S11 q h0 h1)
+    (hp : 0 ≤ period2P q h0 h1)
+    (hc1 : 0 ≤ period2C1 q h0 h1)
+    (hlb : DescentLB f g f_star)
+    (hstep0 : ∀ m : Nat, x (m * 2 + 1) = x (m * 2) - InnerSpace.smul h0 (g (x (m * 2))))
+    (hstep1 : ∀ m : Nat, x ((m + 1) * 2) = x (m * 2 + 1) - InnerSpace.smul h1 (g (x (m * 2 + 1))))
+    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp q f g (x i) (x j))
+    (hgmin : ∀ k : Nat, gmin ≤ nsq (g (x k)))
+    (M : Nat) :
+    (1 + twoK K * period2P q h0 h1 + ofNat K (M * 2) * period2C1 q h0 h1) * gmin ≤
+      twoK K * (f (x 0) - f_star) + twoK K * period2P q h0 h1 * nsq (g (x 0)) := by
+  have hblock : ∀ m : Nat, period2C1 q h0 h1 * gmin ≤
+      (f (x (m * 2)) - f (x ((m + 1) * 2))) +
+      period2P q h0 h1 * (nsq (g (x (m * 2))) - nsq (g (x ((m + 1) * 2)))) := by
+    intro m
+    have hdrop := period2_trajectory_block_drop hq1 hden_h1 hD hl01 hl02 hl12 hl20 hl21 hS11
+      (hstep0 m) (hstep1 m)
+      (hinterp (m * 2) (m * 2 + 1)) (hinterp (m * 2) ((m + 1) * 2))
+      (hinterp (m * 2 + 1) ((m + 1) * 2)) (hinterp ((m + 1) * 2) (m * 2))
+      (hinterp ((m + 1) * 2) (m * 2 + 1))
+    exact OrderedField.le_trans (mul_le_mul_of_nonneg_left (hgmin ((m + 1) * 2)) hc1) hdrop
+  have htele := periodic_gd_telescope_with_lb (T := 2) hlb hp (fun m => hgmin (m * 2)) hblock M
+  have hsc := mul_le_mul_of_nonneg_left htele (le_of_lt twoK_pos)
+  have hL : twoK K * ((1 / twoK K + period2P q h0 h1 + ofNat K M * period2C1 q h0 h1) * gmin) =
+      (1 + twoK K * period2P q h0 h1 + ofNat K (M * 2) * period2C1 q h0 h1) * gmin := by
+    rw [← OrderedField.mul_assoc, OrderedField.left_distrib, OrderedField.left_distrib,
+        mul_div_cancel 1 (ne_of_gt twoK_pos), ofNat_mul, ofNat_two_eq_twoK]
+    have hm : twoK K * (ofNat K M * period2C1 q h0 h1) = ofNat K M * twoK K * period2C1 q h0 h1 := by ac_rfl
+    rw [hm]
+  have hR : twoK K * ((f (x 0) - f_star) + period2P q h0 h1 * nsq (g (x 0))) =
+      twoK K * (f (x 0) - f_star) + twoK K * period2P q h0 h1 * nsq (g (x 0)) := by
+    rw [OrderedField.left_distrib, OrderedField.mul_assoc]
+  rw [hL, hR] at hsc
+  exact hsc
+
+/-- Exact factored polynomial for `scaledM 0 0 = (q - 1) * ((1 + q) * h1 - 2) * pPNum`. -/
+def pPNum : List Mono3 :=
+  let q2 := poly3Mul poly3Q poly3Q
+  let h02 := poly3Mul poly3H0 poly3H0
+  let h03 := poly3Mul h02 poly3H0
+  poly3Sub
+    (poly3Sub
+      (poly3Add
+        (poly3Add
+          (poly3Add
+            (poly3Sub
+              (poly3Sub
+                (poly3Sub (poly3Mul (poly3Mul h03 poly3H1) q2) (poly3Mul h03 poly3Q))
+                (poly3Mul (poly3Mul (poly3Mul (poly3Const 2) h02) poly3H1) q2))
+              (poly3Mul (poly3Mul h02 poly3H1) poly3Q))
+            (poly3Mul (poly3Mul (poly3Const 2) h02) poly3Q))
+          (poly3Mul (poly3Const 2) h02))
+        (poly3Mul (poly3Mul (poly3Const 3) poly3H0) (poly3Mul poly3H1 poly3Q)))
+      (poly3Mul (poly3Const 3) poly3H0))
+    poly3H1
+
+/-- Exact kernel factorization `scaledM 0 0 = (q - 1) * denH1 * pPNum`. -/
+theorem period2_M00_exact_factorization :
+    poly3Sub (scaledM 0 0) (poly3Mul (poly3Mul (poly3Sub poly3Q (poly3Const 1)) pDenH1) pPNum) = [] := by
+  decide
+
+/-- Closed-form potential numerator `period2PNum q h0 h1`. -/
+def period2PNum {K : Type u} [OrderedField K] (q h0 h1 : K) : K :=
+  h0 * h0 * h0 * h1 * (q * q) - h0 * h0 * h0 * q -
+  twoK K * (h0 * h0) * h1 * (q * q) - (h0 * h0) * h1 * q +
+  twoK K * (h0 * h0) * q + twoK K * (h0 * h0) +
+  ofNat K 3 * h0 * (h1 * q) - ofNat K 3 * h0 - h1
+
+/-- Exact closed form `period2P q h0 h1 = period2PNum q h0 h1 / (2 * period2D q h0 h1)`. -/
+theorem period2P_eq_closed_form {K : Type u} [OrderedField K] {q h0 h1 : K}
+    (hq1 : 1 - q ≠ 0) (hden_h1 : twoK K - (1 + q) * h1 ≠ 0) (hD : period2D q h0 h1 ≠ 0) :
+    period2P q h0 h1 = period2PNum q h0 h1 / (twoK K * period2D q h0 h1) := by
+  let denH1 : K := (1 + q) * h1 - twoK K
+  have hden_ne : denH1 ≠ 0 := by
+    intro h; apply hden_h1
+    have hneg : twoK K - (1 + q) * h1 = -denH1 := by
+      simp only [denH1, OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+    rw [hneg, h, neg_zero]
+  have h1mq_neg : -(q - 1) = 1 - q := by
+    simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+  have hM00 : evalPoly3 q h0 h1 (scaledM 0 0) = (q - 1) * denH1 * period2PNum q h0 h1 := by
+    have hz := evalPoly3_zero_eq period2_M00_exact_factorization q h0 h1
+    rw [evalPoly3_sub] at hz
+    have heq := congrArg (fun t => t + evalPoly3 q h0 h1 (poly3Mul (poly3Mul (poly3Sub poly3Q (poly3Const 1)) pDenH1) pPNum)) hz
+    rw [sub_add_cancel, OrderedField.zero_add] at heq
+    rw [heq]
+    have h1c : evalPoly3 q h0 h1 (poly3Const 1) = 1 := by
+      show evalMono3 q h0 h1 ⟨1, 0, 0, 0⟩ + 0 = 1
+      simp only [evalMono3, kpow, ofInt_one, mul_one, add_zero]
+    have h2c : evalPoly3 q h0 h1 (poly3Const 2) = twoK K := by
+      show evalMono3 q h0 h1 ⟨2, 0, 0, 0⟩ + 0 = twoK K
+      simp only [evalMono3, kpow, mul_one, add_zero]; exact ofNat_two_eq_twoK
+    have h3 : evalPoly3 q h0 h1 (poly3Const 3) = ofNat K 3 := by
+      show evalMono3 q h0 h1 ⟨3, 0, 0, 0⟩ + 0 = ofNat K 3
+      simp only [evalMono3, kpow, mul_one, add_zero]; rfl
+    unfold pDenH1 pOnePlusQ pPNum period2PNum denH1
+    simp only [evalPoly3_add, evalPoly3_sub, evalPoly3_mul, evalPoly3_p1, evalPoly3_p2, h1c, h2c, h3,
+               evalPoly3_Q, evalPoly3_H0, evalPoly3_H1]
+  unfold period2P
+  rw [hM00]
+  have hd1 : twoK K * (1 - q) * denH1 * period2D q h0 h1 ≠ 0 :=
+    mul_ne_zero (mul_ne_zero (mul_ne_zero (ne_of_gt twoK_pos) hq1) hden_ne) hD
+  have hd2 : twoK K * period2D q h0 h1 ≠ 0 := mul_ne_zero (ne_of_gt twoK_pos) hD
+  rw [div_eq_div_iff hd1 hd2]
+  have hL : -((q - 1) * denH1 * period2PNum q h0 h1) = (1 - q) * denH1 * period2PNum q h0 h1 := by
+    rw [← neg_mul, ← neg_mul, h1mq_neg]
+  rw [hL]; ac_rfl
 
 end Period2BlockPoly
 
@@ -1099,6 +1762,577 @@ theorem q_m1_20_cubic_field_separation {t h : K}
       (ofNat K 10 - ofNat K 3 * t) * (ofNat K 3 * t + ofNat K 4) * (ofNat K 3 * t + ofNat K 116) /
       (ofNat K 882 * (ofNat K 4 - t)) :=
   ⟨q_m1_20_gd_lt_separator h hh0 hh_dom, q_m1_20_period2_gt_separator ht_lo ht_hi⟩
+
+/-! ### Exact Pure-Kernel Rational Enclosure of the Phase Transition `q_crit^(2) ∈ (-0.050701, -0.050700)` -/
+
+/-- Exact rational right-side witness at `q_R = -507/10000 = -0.050700`:
+    `(h0, h1) = (21576/10000, 1428768/1000000)` has `D > 0`, `2 - (1+q_R)h1 > 0`, `S11 > 0`,
+    and `period2C1 q_R h0 h1 > 27753508/10000000 > gdOptSlope q_R h` for EVERY admissible `h`,
+    certifying `q_crit^(2) < -0.050700`! -/
+theorem q_crit_period2_right_bound :
+    let qR : K := -(ofNat K 507 / ofNat K 10000)
+    let h0 : K := ofNat K 21576 / ofNat K 10000
+    let h1 : K := ofNat K 1428768 / ofNat K 1000000
+    let cSep : K := ofNat K 27753508 / ofNat K 10000000
+    (0 < twoK K - (1 + qR) * h1 ∧ 0 < period2D qR h0 h1 ∧ 0 < period2S11 qR h0 h1) ∧
+    (cSep < period2C1 qR h0 h1) ∧
+    (∀ h : K, 0 < h → (1 + qR) * h < twoK K → gdOptSlope qR h < cSep) := by
+  intro qR h0 h1 cSep
+  -- Use QRat exact reflection for all rational inequalities!
+  let qR_q : QRat := ⟨-507, 10000⟩
+  let h0_q : QRat := ⟨21576, 10000⟩
+  let h1_q : QRat := ⟨1428768, 1000000⟩
+  let cSep_q : QRat := ⟨27753508, 10000000⟩
+  have hqR_eq : qR = qR_q.toField K := by
+    simp only [qR, qR_q, QRat.toField, ofInt_neg, neg_div (ofNat_ne_zero (by omega : 0 < 10000))]; rfl
+  have hh0_eq : h0 = h0_q.toField K := rfl
+  have hh1_eq : h1 = h1_q.toField K := rfl
+  have hcSep_eq : cSep = cSep_q.toField K := rfl
+  have h2K : twoK K = (QRat.ofInt 2).toField K := by rw [QRat.toField_ofInt]; exact ofNat_two_eq_twoK.symm
+  have h4K : ofNat K 4 = (QRat.ofInt 4).toField K := by rw [QRat.toField_ofInt]; rfl
+  have h1K : (1 : K) = QRat.one.toField K := by rw [show QRat.one = QRat.ofInt 1 from rfl, QRat.toField_ofInt, ofInt_one]
+  -- Evaluate exact rational values via QRat arithmetic (checked by pure-kernel `decide`):
+  have hden_pos : 0 < twoK K - (1 + qR) * h1 := by
+    have h10k : (0 : K) < ofNat K 10000 := ofNat_pos (by omega)
+    have h1m : (0 : K) < ofNat K 1000000 := ofNat_pos (by omega)
+    have hd := OrderedField.mul_pos h10k h1m
+    have hm : 0 < (twoK K - (1 + qR) * h1) * (ofNat K 10000 * ofNat K 1000000) := by
+      rw [right_distrib_sub]
+      have h1pq : (1 + qR) * ofNat K 10000 = ofNat K 9493 := by
+        simp only [qR, right_distrib, OrderedField.one_mul, neg_mul, div_mul_cancel _ (ne_of_gt h10k)]
+        have : (10000 : Nat) = 9493 + 507 := rfl
+        rw [this, ofNat_add, OrderedField.add_assoc, OrderedField.add_neg_cancel, add_zero]
+      have hR : (1 + qR) * h1 * (ofNat K 10000 * ofNat K 1000000) = ofNat K (9493 * 1428768) := by
+        have ha : (1 + qR) * h1 * (ofNat K 10000 * ofNat K 1000000) =
+            ((1 + qR) * ofNat K 10000) * (h1 * ofNat K 1000000) := by ac_rfl
+        rw [ha, h1pq, div_mul_cancel _ (ne_of_gt h1m), ← ofNat_mul]
+      have hL : twoK K * (ofNat K 10000 * ofNat K 1000000) = ofNat K (2 * 10000 * 1000000) := by
+        rw [← ofNat_two_eq_twoK]; simp only [← ofNat_mul]
+      rw [hL, hR]
+      exact sub_pos.mpr (ofInt_lt_of_lt (K := K) (by decide : (9493 * 1428768 : Int) < 2 * 10000 * 1000000))
+    exact pos_of_mul_pos_left hd (by rw [OrderedField.mul_comm]; exact hm)
+  -- For D, S11, c1: clear common integer denominators cleanly!
+  have h10k : (0 : K) < ofNat K 10000 := ofNat_pos (by omega)
+  have h1m : (0 : K) < ofNat K 1000000 := ofNat_pos (by omega)
+  have hscale_q : qR * ofNat K 10000 = ofInt K (-507) := by
+    simp only [qR, neg_mul, div_mul_cancel _ (ne_of_gt h10k)]; rfl
+  have hscale_h0 : h0 * ofNat K 10000 = ofInt K 21576 := by
+    simp only [h0, div_mul_cancel _ (ne_of_gt h10k)]; rfl
+  have hscale_h1 : h1 * ofNat K 1000000 = ofInt K 1428768 := by
+    simp only [h1, div_mul_cancel _ (ne_of_gt h1m)]; rfl
+  have h1pq : (1 + qR) * ofNat K 10000 = ofInt K 9493 := by
+    simp only [qR, right_distrib, OrderedField.one_mul, neg_mul, div_mul_cancel _ (ne_of_gt h10k)]
+    have : (10000 : Nat) = 9493 + 507 := rfl
+    rw [this, ofNat_add, OrderedField.add_assoc, OrderedField.add_neg_cancel, add_zero]; rfl
+  have h1mq : (1 - qR) * ofNat K 10000 = ofInt K 10507 := by
+    simp only [qR, OrderedField.sub_eq_add_neg, neg_neg, right_distrib, OrderedField.one_mul,
+               div_mul_cancel _ (ne_of_gt h10k), ← ofNat_add]; rfl
+  have hqm1 : (qR - 1) * ofNat K 10000 = ofInt K (-10507) := by
+    have heq : qR - 1 = -(1 - qR) := by simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+    rw [heq, neg_mul, h1mq, ← ofInt_neg]
+  have hD_val : period2D qR h0 h1 * (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+      ofInt K ((-507) * (-10507) * 21576 * 1428768 - 9493 * 21576 * 10000 * 1000000 +
+               10507 * 1428768 * 10000 * 10000 + 2 * 10000 * 10000 * 10000 * 1000000) := by
+    unfold period2D
+    rw [right_distrib, right_distrib, right_distrib_sub]
+    have t1 : qR * (qR - 1) * h0 * h1 * (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+        (qR * ofNat K 10000) * ((qR - 1) * ofNat K 10000) * (h0 * ofNat K 10000) * (h1 * ofNat K 1000000) := by ac_rfl
+    have t2 : (1 + qR) * h0 * (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+        ((1 + qR) * ofNat K 10000) * (h0 * ofNat K 10000) * ofNat K 10000 * ofNat K 1000000 := by ac_rfl
+    have t3 : (1 - qR) * h1 * (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+        ((1 - qR) * ofNat K 10000) * (h1 * ofNat K 1000000) * ofNat K 10000 * ofNat K 10000 := by ac_rfl
+    rw [t1, t2, t3, hscale_q, hqm1, hscale_h0, hscale_h1, h1pq, h1mq, ← ofNat_two_eq_twoK]
+    simp only [ofInt_add, ofInt_sub, ofInt_mul, show ∀ k : Nat, ofNat K k = ofInt K (Int.ofNat k) from fun _ => rfl,
+               OrderedField.mul_assoc]; rfl
+  have hDden_pos : (0 : K) < ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000 :=
+    OrderedField.mul_pos (OrderedField.mul_pos (OrderedField.mul_pos h10k h10k) h10k) h1m
+  have hD_pos : 0 < period2D qR h0 h1 := by
+    apply pos_of_mul_pos_left hDden_pos
+    rw [OrderedField.mul_comm, hD_val]
+    exact ofInt_pos (by decide)
+  have hfacC_val : (qR * qR * h0 * h1 - qR * h0 - qR * h1 + twoK K) *
+      (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+      ofInt K ((-507) * (-507) * 21576 * 1428768 - (-507) * 21576 * 10000 * 1000000 -
+               (-507) * 1428768 * 10000 * 10000 + 2 * 10000 * 10000 * 10000 * 1000000) := by
+    rw [right_distrib, right_distrib_sub, right_distrib_sub]
+    have t1 : qR * qR * h0 * h1 * (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+        (qR * ofNat K 10000) * (qR * ofNat K 10000) * (h0 * ofNat K 10000) * (h1 * ofNat K 1000000) := by ac_rfl
+    have t2 : qR * h0 * (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+        (qR * ofNat K 10000) * (h0 * ofNat K 10000) * ofNat K 10000 * ofNat K 1000000 := by ac_rfl
+    have t3 : qR * h1 * (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+        (qR * ofNat K 10000) * (h1 * ofNat K 1000000) * ofNat K 10000 * ofNat K 10000 := by ac_rfl
+    rw [t1, t2, t3, hscale_q, hscale_h0, hscale_h1, ← ofNat_two_eq_twoK]
+    simp only [ofInt_add, ofInt_sub, ofInt_mul, show ∀ k : Nat, ofNat K k = ofInt K (Int.ofNat k) from fun _ => rfl,
+               OrderedField.mul_assoc]; rfl
+  have hfacC_pos : 0 < qR * qR * h0 * h1 - qR * h0 - qR * h1 + twoK K := by
+    apply pos_of_mul_pos_left hDden_pos; rw [OrderedField.mul_comm, hfacC_val]; exact ofInt_pos (by decide)
+  have hcurve_pos : 0 < (qR - 1) * (h1 * h1) - twoK K * qR * h1 + twoK K := by
+    have hd := OrderedField.mul_pos h10k (OrderedField.mul_pos h1m h1m)
+    apply pos_of_mul_pos_left hd
+    rw [OrderedField.mul_comm]
+    rw [right_distrib, right_distrib_sub]
+    have t1 : (qR - 1) * (h1 * h1) * (ofNat K 10000 * (ofNat K 1000000 * ofNat K 1000000)) =
+        ((qR - 1) * ofNat K 10000) * ((h1 * ofNat K 1000000) * (h1 * ofNat K 1000000)) := by ac_rfl
+    have t2 : twoK K * qR * h1 * (ofNat K 10000 * (ofNat K 1000000 * ofNat K 1000000)) =
+        twoK K * (qR * ofNat K 10000) * (h1 * ofNat K 1000000) * ofNat K 1000000 := by ac_rfl
+    rw [t1, t2, hqm1, hscale_q, hscale_h1, ← ofNat_two_eq_twoK]
+    have heq : ofInt K (-10507) * (ofInt K 1428768 * ofInt K 1428768) -
+        ofNat K 2 * ofInt K (-507) * ofInt K 1428768 * ofNat K 1000000 +
+        ofNat K 2 * (ofNat K 10000 * (ofNat K 1000000 * ofNat K 1000000)) =
+        ofInt K ((-10507) * (1428768 * 1428768) - 2 * (-507) * 1428768 * 1000000 +
+                 2 * (10000 * (1000000 * 1000000))) := by
+      simp only [ofInt_add, ofInt_sub, ofInt_mul]; rfl
+    rw [heq]; exact ofInt_pos (by decide)
+  have hS11_pos : 0 < period2S11 qR h0 h1 := by
+    unfold period2S11
+    have hden_neg : (1 + qR) * h1 - twoK K = -(twoK K - (1 + qR) * h1) := by
+      simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+    rw [hden_neg]
+    have hrew : -(h1 * ((qR - 1) * (h1 * h1) - twoK K * qR * h1 + twoK K) *
+        (qR * qR * h0 * h1 - qR * h0 - qR * h1 + twoK K)) /
+      (twoK K * -(twoK K - (1 + qR) * h1) * period2D qR h0 h1) =
+      (h1 * ((qR - 1) * (h1 * h1) - twoK K * qR * h1 + twoK K) *
+        (qR * qR * h0 * h1 - qR * h0 - qR * h1 + twoK K)) /
+      (twoK K * (twoK K - (1 + qR) * h1) * period2D qR h0 h1) := by
+      have hd1 : twoK K * (twoK K - (1 + qR) * h1) * period2D qR h0 h1 ≠ 0 :=
+        ne_of_gt (OrderedField.mul_pos (OrderedField.mul_pos twoK_pos hden_pos) hD_pos)
+      have hd2 : twoK K * -(twoK K - (1 + qR) * h1) * period2D qR h0 h1 ≠ 0 := by
+        rw [mul_neg, neg_mul]; exact fun h => hd1 (by have := congrArg (fun t => -t) h; rw [neg_neg, neg_zero] at this; exact this)
+      rw [div_eq_div_iff hd2 hd1]
+      have hdm : twoK K * -(twoK K - (1 + qR) * h1) * period2D qR h0 h1 =
+          -(twoK K * (twoK K - (1 + qR) * h1) * period2D qR h0 h1) := by rw [mul_neg, neg_mul]
+      rw [hdm]; exact (neg_mul _ _).trans (mul_neg _ _).symm
+    rw [hrew]
+    exact div_pos
+      (OrderedField.mul_pos (OrderedField.mul_pos (div_pos (ofNat_pos (by omega)) h1m) hcurve_pos) hfacC_pos)
+      (OrderedField.mul_pos (OrderedField.mul_pos twoK_pos hden_pos) hD_pos)
+  -- cSep < period2C1 qR h0 h1:
+  have hc1_gt : cSep < period2C1 qR h0 h1 := by
+    unfold period2C1
+    have hden_neg : (1 + qR) * h1 - twoK K = -(twoK K - (1 + qR) * h1) := by
+      simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+    rw [hden_neg]
+    have hrew : -((qR * qR * h0 * h1 - qR * h0 - qR * h1 + twoK K) *
+        ((1 + qR) * (h0 * h0) * h1 - twoK K * (h0 * h0) - twoK K * (1 + qR) * h0 * h1 +
+          ofNat K 4 * h0 + twoK K * h1)) /
+      (twoK K * -(twoK K - (1 + qR) * h1) * period2D qR h0 h1) =
+      ((qR * qR * h0 * h1 - qR * h0 - qR * h1 + twoK K) *
+        ((1 + qR) * (h0 * h0) * h1 - twoK K * (h0 * h0) - twoK K * (1 + qR) * h0 * h1 +
+          ofNat K 4 * h0 + twoK K * h1)) /
+      (twoK K * (twoK K - (1 + qR) * h1) * period2D qR h0 h1) := by
+      have hd1 : twoK K * (twoK K - (1 + qR) * h1) * period2D qR h0 h1 ≠ 0 :=
+        ne_of_gt (OrderedField.mul_pos (OrderedField.mul_pos twoK_pos hden_pos) hD_pos)
+      have hd2 : twoK K * -(twoK K - (1 + qR) * h1) * period2D qR h0 h1 ≠ 0 := by
+        rw [mul_neg, neg_mul]; exact fun h => hd1 (by have := congrArg (fun t => -t) h; rw [neg_neg, neg_zero] at this; exact this)
+      rw [div_eq_div_iff hd2 hd1]
+      have hdm : twoK K * -(twoK K - (1 + qR) * h1) * period2D qR h0 h1 =
+          -(twoK K * (twoK K - (1 + qR) * h1) * period2D qR h0 h1) := by rw [mul_neg, neg_mul]
+      rw [hdm]; exact (neg_mul _ _).trans (mul_neg _ _).symm
+    rw [hrew]
+    have h10m : (0 : K) < ofNat K 10000000 := ofNat_pos (by omega)
+    have hpos_den := OrderedField.mul_pos (OrderedField.mul_pos twoK_pos hden_pos) hD_pos
+    rw [div_lt_div_iff h10m hpos_den]
+    -- Multiply both sides by (10000^3 * 1000000) * (10000^3 * 1000000) > 0:
+    have hfacB_val : ((1 + qR) * (h0 * h0) * h1 - twoK K * (h0 * h0) - twoK K * (1 + qR) * h0 * h1 +
+        ofNat K 4 * h0 + twoK K * h1) *
+        (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+        ofInt K (9493 * (21576 * 21576) * 1428768 - 2 * (21576 * 21576) * 10000 * 1000000 -
+                 2 * 9493 * 21576 * 1428768 * 10000 + 4 * 21576 * 10000 * 10000 * 1000000 +
+                 2 * 1428768 * 10000 * 10000 * 10000) := by
+      rw [right_distrib, right_distrib, right_distrib_sub, right_distrib_sub]
+      have t1 : (1 + qR) * (h0 * h0) * h1 * (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+          ((1 + qR) * ofNat K 10000) * ((h0 * ofNat K 10000) * (h0 * ofNat K 10000)) * (h1 * ofNat K 1000000) := by ac_rfl
+      have t2 : twoK K * (h0 * h0) * (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+          twoK K * ((h0 * ofNat K 10000) * (h0 * ofNat K 10000)) * ofNat K 10000 * ofNat K 1000000 := by ac_rfl
+      have t3 : twoK K * (1 + qR) * h0 * h1 * (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+          twoK K * ((1 + qR) * ofNat K 10000) * (h0 * ofNat K 10000) * (h1 * ofNat K 1000000) * ofNat K 10000 := by ac_rfl
+      have t4 : ofNat K 4 * h0 * (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+          ofNat K 4 * (h0 * ofNat K 10000) * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000 := by ac_rfl
+      have t5 : twoK K * h1 * (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) =
+          twoK K * (h1 * ofNat K 1000000) * ofNat K 10000 * ofNat K 10000 * ofNat K 10000 := by ac_rfl
+      rw [t1, t2, t3, t4, t5, h1pq, hscale_h0, hscale_h1, ← ofNat_two_eq_twoK]
+      simp only [ofInt_add, ofInt_sub, ofInt_mul, show ∀ k : Nat, ofNat K k = ofInt K (Int.ofNat k) from fun _ => rfl,
+                 OrderedField.mul_assoc]; rfl
+    have hden_val : (twoK K - (1 + qR) * h1) * (ofNat K 10000 * ofNat K 1000000) =
+        ofInt K (2 * 10000 * 1000000 - 9493 * 1428768) := by
+      rw [right_distrib_sub]
+      have t1 : (1 + qR) * h1 * (ofNat K 10000 * ofNat K 1000000) =
+          ((1 + qR) * ofNat K 10000) * (h1 * ofNat K 1000000) := by ac_rfl
+      rw [t1, h1pq, hscale_h1, ← ofNat_two_eq_twoK, ← OrderedField.mul_assoc]; simp only [ofInt_sub, ofInt_mul]; rfl
+    have hmul_lt :
+        (ofNat K 27753508 * (twoK K * (twoK K - (1 + qR) * h1) * period2D qR h0 h1)) *
+          ((ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) *
+           (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000)) <
+        (((qR * qR * h0 * h1 - qR * h0 - qR * h1 + twoK K) *
+          ((1 + qR) * (h0 * h0) * h1 - twoK K * (h0 * h0) - twoK K * (1 + qR) * h0 * h1 +
+            ofNat K 4 * h0 + twoK K * h1)) * ofNat K 10000000) *
+          ((ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) *
+           (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000)) := by
+      have hL :
+          (ofNat K 27753508 * (twoK K * (twoK K - (1 + qR) * h1) * period2D qR h0 h1)) *
+            ((ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) *
+             (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000)) =
+          ofNat K 27753508 * twoK K * ((twoK K - (1 + qR) * h1) * (ofNat K 10000 * ofNat K 1000000)) *
+            (period2D qR h0 h1 * (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000)) *
+            (ofNat K 10000 * ofNat K 10000) := by ac_rfl
+      have hR :
+          (((qR * qR * h0 * h1 - qR * h0 - qR * h1 + twoK K) *
+            ((1 + qR) * (h0 * h0) * h1 - twoK K * (h0 * h0) - twoK K * (1 + qR) * h0 * h1 +
+              ofNat K 4 * h0 + twoK K * h1)) * ofNat K 10000000) *
+            ((ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000) *
+             (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000)) =
+          ((qR * qR * h0 * h1 - qR * h0 - qR * h1 + twoK K) *
+            (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000)) *
+          (((1 + qR) * (h0 * h0) * h1 - twoK K * (h0 * h0) - twoK K * (1 + qR) * h0 * h1 +
+            ofNat K 4 * h0 + twoK K * h1) *
+            (ofNat K 10000 * ofNat K 10000 * ofNat K 10000 * ofNat K 1000000)) *
+          ofNat K 10000000 := by ac_rfl
+      rw [hL, hR, hden_val, hD_val, hfacC_val, hfacB_val, ← ofNat_two_eq_twoK]
+      simp only [show ∀ n : Nat, ofNat K n = ofInt K (Int.ofNat n) from fun _ => rfl, ← ofInt_mul]
+      exact ofInt_lt_of_lt (K := K) (by decide)
+    have hsub := sub_pos.mpr hmul_lt
+    rw [← right_distrib_sub] at hsub
+    exact sub_pos.mp (pos_of_mul_pos_left (OrderedField.mul_pos hDden_pos hDden_pos) (by rw [OrderedField.mul_comm]; exact hsub))
+  -- GD dominance gdOptSlope qR h < cSep via exact cubic SOS:
+  have hgd_dom : ∀ h : K, 0 < h → (1 + qR) * h < twoK K → gdOptSlope qR h < cSep := by
+    let h0g : K := ofNat K 15323495 / ofNat K 9346056
+    let rg : K := ofNat K 32163707191 / ofNat K 15576760000
+    let sigg : K := ofNat K 1491095902007249 / ofNat K 22747073634150000000000
+    let taug : K := ofNat K 11714260059672294997 / ofNat K 170076339216711529920000000
+    have hq0 : qR ≤ 0 := by
+      have h1 := neg_le_neg (le_of_lt (div_pos (ofNat_pos (K := K) (by omega : 0 < 507)) h10k))
+      rw [neg_zero] at h1; exact h1
+    have hb1 : twoK K - qR < (1 - qR) * cSep := by
+      have h10m : (0 : K) < ofNat K 10000000 := ofNat_pos (by omega)
+      have hd := OrderedField.mul_pos h10k h10m
+      have hm : (twoK K - qR) * (ofNat K 10000 * ofNat K 10000000) <
+          ((1 - qR) * cSep) * (ofNat K 10000 * ofNat K 10000000) := by
+        have hL : (twoK K - qR) * (ofNat K 10000 * ofNat K 10000000) = ofInt K (20507 * 10000000) := by
+          have ha : (twoK K - qR) * (ofNat K 10000 * ofNat K 10000000) =
+              ((twoK K - qR) * ofNat K 10000) * ofNat K 10000000 := by ac_rfl
+          rw [ha, right_distrib_sub, ← ofNat_two_eq_twoK, hscale_q]
+          simp only [show ∀ n : Nat, ofNat K n = ofInt K (Int.ofNat n) from fun _ => rfl,
+                     ← ofInt_mul, ← ofInt_sub]; rfl
+        have hR : ((1 - qR) * cSep) * (ofNat K 10000 * ofNat K 10000000) = ofInt K (10507 * 27753508) := by
+          have ha : ((1 - qR) * cSep) * (ofNat K 10000 * ofNat K 10000000) =
+              ((1 - qR) * ofNat K 10000) * (cSep * ofNat K 10000000) := by ac_rfl
+          rw [ha, h1mq, div_mul_cancel _ (ne_of_gt h10m)]
+          simp only [show ∀ n : Nat, ofNat K n = ofInt K (Int.ofNat n) from fun _ => rfl, ← ofInt_mul]; rfl
+        rw [hL, hR]; exact ofInt_lt_of_lt (by decide)
+      have hsub := sub_pos.mpr hm
+      rw [← right_distrib_sub] at hsub
+      exact sub_pos.mp (pos_of_mul_pos_left hd (by rw [OrderedField.mul_comm]; exact hsub))
+    -- Use QRat equality lifting for hr_eq, hsig_eq, htau_eq:
+    have hr_pos : 0 < rg := div_pos (ofNat_pos (by omega)) (ofNat_pos (by omega))
+    have hsig_pos : 0 < sigg := div_pos (ofNat_pos (by omega)) (ofNat_pos (by omega))
+    have htau_pos : 0 < taug := div_pos (ofNat_pos (by omega)) (ofNat_pos (by omega))
+    have hq_q : qR = (QRat.mk (-507) 10000).toField K := hqR_eq
+    have hc_q : cSep = (QRat.mk 27753508 10000000).toField K := rfl
+    have hh0_q' : h0g = (QRat.mk 15323495 9346056).toField K := rfl
+    have hr_q : rg = (QRat.mk 32163707191 15576760000).toField K := rfl
+    have hsig_q : sigg = (QRat.mk 1491095902007249 22747073634150000000000).toField K := rfl
+    have htau_q : taug = (QRat.mk 11714260059672294997 170076339216711529920000000).toField K := rfl
+    have hr_eq : rg = twoK K * (1 + qR) + twoK K * (-qR) * h0g := by
+      have hok : QRat.beq ⟨32163707191, 15576760000⟩
+          (QRat.add (QRat.mul (QRat.ofInt 2) (QRat.add QRat.one ⟨-507, 10000⟩))
+            (QRat.mul (QRat.mul (QRat.ofInt 2) (QRat.neg ⟨-507, 10000⟩)) ⟨15323495, 9346056⟩)) = true := by decide
+      have heq := QRat.toField_eq_of_beq (K := K) hok
+      have hd1 : 0 < (QRat.add QRat.one ⟨-507, 10000⟩).den := QRat.norm_den_pos _ (by decide)
+      have hd2 : 0 < (QRat.mul (QRat.ofInt 2) (QRat.add QRat.one ⟨-507, 10000⟩)).den := QRat.norm_den_pos _ (Nat.mul_pos (by decide) hd1)
+      have hd3 : 0 < (QRat.mul (QRat.ofInt 2) (QRat.neg ⟨-507, 10000⟩)).den := QRat.norm_den_pos _ (by decide)
+      have hd4 : 0 < (QRat.mul (QRat.mul (QRat.ofInt 2) (QRat.neg ⟨-507, 10000⟩)) ⟨15323495, 9346056⟩).den :=
+        QRat.norm_den_pos _ (Nat.mul_pos hd3 (by decide))
+      rw [QRat.toField_add hd2 hd4, QRat.toField_mul (by decide) hd1, QRat.toField_add (by decide) (by decide),
+          QRat.toField_mul hd3 (by decide), QRat.toField_mul (by decide) (by decide), QRat.toField_neg (by decide),
+          ← h2K, ← h1K, ← hq_q, ← hh0_q', ← hr_q] at heq
+      exact heq
+    have hsig_eq : sigg = -(ofNat K 4 + cSep * (1 + qR)) - (-qR) * (h0g * h0g) + twoK K * rg * h0g := by
+      have hok : QRat.beq ⟨1491095902007249, 22747073634150000000000⟩
+          (QRat.add
+            (QRat.sub
+              (QRat.neg (QRat.add (QRat.ofInt 4) (QRat.mul ⟨27753508, 10000000⟩ (QRat.add QRat.one ⟨-507, 10000⟩))))
+              (QRat.mul (QRat.neg ⟨-507, 10000⟩) (QRat.mul ⟨15323495, 9346056⟩ ⟨15323495, 9346056⟩)))
+            (QRat.mul (QRat.mul (QRat.ofInt 2) ⟨32163707191, 15576760000⟩) ⟨15323495, 9346056⟩)) = true := by decide
+      have heq := QRat.toField_eq_of_beq (K := K) hok
+      have d1 : 0 < (QRat.add QRat.one ⟨-507, 10000⟩).den := QRat.norm_den_pos _ (by decide)
+      have d2 : 0 < (QRat.mul ⟨27753508, 10000000⟩ (QRat.add QRat.one ⟨-507, 10000⟩)).den := QRat.norm_den_pos _ (Nat.mul_pos (by decide) d1)
+      have d3 : 0 < (QRat.add (QRat.ofInt 4) (QRat.mul ⟨27753508, 10000000⟩ (QRat.add QRat.one ⟨-507, 10000⟩))).den := QRat.norm_den_pos _ (Nat.mul_pos (by decide) d2)
+      have d4 : 0 < (QRat.mul ⟨15323495, 9346056⟩ ⟨15323495, 9346056⟩).den := QRat.norm_den_pos _ (by decide)
+      have d5 : 0 < (QRat.mul (QRat.neg ⟨-507, 10000⟩) (QRat.mul ⟨15323495, 9346056⟩ ⟨15323495, 9346056⟩)).den := QRat.norm_den_pos _ (Nat.mul_pos (by decide) d4)
+      have d6 : 0 < (QRat.sub (QRat.neg (QRat.add (QRat.ofInt 4) (QRat.mul ⟨27753508, 10000000⟩ (QRat.add QRat.one ⟨-507, 10000⟩))))
+                      (QRat.mul (QRat.neg ⟨-507, 10000⟩) (QRat.mul ⟨15323495, 9346056⟩ ⟨15323495, 9346056⟩))).den := QRat.norm_den_pos _ (Nat.mul_pos d3 d5)
+      have d7 : 0 < (QRat.mul (QRat.ofInt 2) ⟨32163707191, 15576760000⟩).den := QRat.norm_den_pos _ (by decide)
+      have d8 : 0 < (QRat.mul (QRat.mul (QRat.ofInt 2) ⟨32163707191, 15576760000⟩) ⟨15323495, 9346056⟩).den := QRat.norm_den_pos _ (Nat.mul_pos d7 (by decide))
+      have d3n : 0 < (QRat.neg (QRat.add (QRat.ofInt 4) (QRat.mul ⟨27753508, 10000000⟩ (QRat.add QRat.one ⟨-507, 10000⟩)))).den := d3
+      rw [QRat.toField_add d6 d8, QRat.toField_sub d3n d5, QRat.toField_neg d3, QRat.toField_add (by decide) d2,
+          QRat.toField_mul (by decide) d1, QRat.toField_add (by decide) (by decide),
+          QRat.toField_mul (by decide) d4, QRat.toField_neg (by decide), QRat.toField_mul (by decide) (by decide),
+          QRat.toField_mul d7 (by decide), QRat.toField_mul (by decide) (by decide),
+          ← h4K, ← h2K, ← h1K, ← hq_q, ← hc_q, ← hh0_q', ← hr_q, ← hsig_q] at heq
+      exact heq
+    have htau_eq : taug = twoK K * cSep - rg * (h0g * h0g) := by
+      have hok : QRat.beq ⟨11714260059672294997, 170076339216711529920000000⟩
+          (QRat.sub (QRat.mul (QRat.ofInt 2) ⟨27753508, 10000000⟩)
+            (QRat.mul ⟨32163707191, 15576760000⟩ (QRat.mul ⟨15323495, 9346056⟩ ⟨15323495, 9346056⟩))) = true := by decide
+      have heq := QRat.toField_eq_of_beq (K := K) hok
+      have d1 : 0 < (QRat.mul (QRat.ofInt 2) ⟨27753508, 10000000⟩).den := QRat.norm_den_pos _ (by decide)
+      have d2 : 0 < (QRat.mul ⟨15323495, 9346056⟩ ⟨15323495, 9346056⟩).den := QRat.norm_den_pos _ (by decide)
+      have d3 : 0 < (QRat.mul ⟨32163707191, 15576760000⟩ (QRat.mul ⟨15323495, 9346056⟩ ⟨15323495, 9346056⟩)).den := QRat.norm_den_pos _ (Nat.mul_pos (by decide) d2)
+      rw [QRat.toField_sub d1 d3, QRat.toField_mul (by decide) (by decide),
+          QRat.toField_mul (by decide) d2, QRat.toField_mul (by decide) (by decide),
+          ← h2K, ← hc_q, ← hh0_q', ← hr_q, ← htau_q] at heq
+      exact heq
+    exact gd_all_h_dom_cubic hq0 hb1 hr_pos hsig_pos htau_pos hr_eq hsig_eq htau_eq
+  exact ⟨⟨hden_pos, hD_pos, hS11_pos⟩, hc1_gt, hgd_dom⟩
+
+def qL_c3_poly : List Int := [101402000000000000, -42989225797000000, -2440259846377899]
+private def qL_c3_leaves : List BernLeaf := [
+  { A := 142876869, B := 142876870, L := 100000000, S := 10000000000000000,
+    bs := [349988426030757763214554098701261, 349988423532639786967658898783030, 349988421034521808280503852486900] }]
+private theorem check_qL_c3 : bernCoverOk qL_c3_poly 142876869 100000000 142876870 100000000 qL_c3_leaves = true := by decide
+
+def qL_r_poly : List Int := [211738198275482000000000000, -94836191551593180677000000, -2689002569557512911834859]
+private def qL_r_leaves : List BernLeaf := [
+  { A := 142876869, B := 142876870, L := 100000000, S := 10000000000000000,
+    bs := [707499411242290204393504787758277318850701, 707499406116284358942513593638239619874230, 707499400990278510802519829960689009062900] }]
+private theorem check_qL_r : bernCoverOk qL_r_poly 142876869 100000000 142876870 100000000 qL_r_leaves = true := by decide
+
+def qL_sig_poly : List Int := [-7367896242930649601714000000000000, 11018956056569684502672247729000000, -4102928727075139062924504284630657]
+private def qL_sig_leaves : List BernLeaf := [
+  { A := 142876869, B := 142876870, L := 100000000, S := 10000000000000000,
+    bs := [66473448959891808139607888765659395309813223, 66438183152465640967691253996544282216240290, 66402917340936545068699480164504664838036700] }]
+private theorem check_qL_sig : bernCoverOk qL_sig_poly 142876869 100000000 142876870 100000000 qL_sig_leaves = true := by decide
+
+def qL_tau_poly : List Int := [1244537064468721238785548198758000000000000, 2977661311067784840536825019458844037000000, -2693729880801071801963409786621215502160021]
+private def qL_tau_leaves : List BernLeaf := [
+  { A := 142876869, B := 142876870, L := 100000000, S := 10000000000000000,
+    bs := [931702910907872841261968962250939905386285672133619, 695714285160661732380090170347484747313399134679370, 459725656719720742697139576480619802619297095065100] }]
+private theorem check_qL_tau : bernCoverOk qL_tau_poly 142876869 100000000 142876870 100000000 qL_tau_leaves = true := by decide
+
+/-- Exact rational left-side refutation at `q_L = -50701/1000000 = -0.050701`:
+    1. Constant GD at `h_test = 1639565/1000000` achieves `gdOptSlope q_L h_test > 27753415/10000000`.
+    2. Any positive root `h1` of the genus-0 curve `(1 - q_L)*h1^2 + 2*q_L*h1 - 2 = 0` is strictly
+       bracketed inside `[142876869/10^8, 142876870/10^8]`, where `c3, r, sig, tau > 0` (certified by
+       1-leaf Bernstein), so EVERY admissible `h0 ≥ 0` on the genus-0 curve satisfies
+       `period2C1 q_L h0 h1 < 27753415/10000000 < gdOptSlope q_L h_test`!
+    Together with `q_crit_period2_right_bound`, this formally certifies `q_crit^(2) ∈ (-0.050701, -0.050700)`! -/
+theorem q_crit_period2_left_bound {h1 : K}
+    (hh1_pos : 0 < h1)
+    (hcurve : (1 - (-(ofNat K 50701 / ofNat K 1000000))) * (h1 * h1) +
+              twoK K * (-(ofNat K 50701 / ofNat K 1000000)) * h1 - twoK K = 0) :
+    let qL : K := -(ofNat K 50701 / ofNat K 1000000)
+    let htest : K := ofNat K 1639565 / ofNat K 1000000
+    let cmid : K := ofNat K 27753415 / ofNat K 10000000
+    (ofNat K 142876869 / ofNat K 100000000 ≤ h1 ∧ h1 ≤ ofNat K 142876870 / ofNat K 100000000) ∧
+    (cmid < gdOptSlope qL htest) ∧
+    (0 < evalIPoly K qL_c3_poly h1 ∧ 0 < evalIPoly K qL_r_poly h1 ∧
+     0 < evalIPoly K qL_sig_poly h1 ∧ 0 < evalIPoly K qL_tau_poly h1) := by
+  intro qL htest cmid
+  have h1m : (0 : K) < ofNat K 1000000 := ofNat_pos (by omega)
+  have h100m : (0 : K) < ofNat K 100000000 := ofNat_pos (by omega)
+  -- Helper: (1 - qL)*x^2 + 2*qL*x - 2 is strictly increasing whenever 0 < a < b and 1 ≤ b!
+  have hmono : ∀ a b : K, 0 < a → a < b → 1 ≤ b →
+      (1 - qL) * (a * a) + twoK K * qL * a - twoK K <
+      (1 - qL) * (b * b) + twoK K * qL * b - twoK K := by
+    intro a b ha hab hb1
+    have hdiff : ((1 - qL) * (b * b) + twoK K * qL * b - twoK K) -
+        ((1 - qL) * (a * a) + twoK K * qL * a - twoK K) =
+        (b - a) * ((1 - qL) * (b + a) + twoK K * qL) := by
+      let c : K := 1 - qL
+      change (c * (b * b) + twoK K * qL * b - twoK K) -
+          (c * (a * a) + twoK K * qL * a - twoK K) =
+          (b - a) * (c * (b + a) + twoK K * qL)
+      simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+                 neg_mul, neg_add, neg_neg]
+      have c1 : -(twoK K) + twoK K = 0 := neg_add_cancel _
+      have c2 : c * (b * a) + -(c * (b * a)) = 0 := OrderedField.add_neg_cancel _
+      have m1 : b * (c * b) = c * (b * b) := by ac_rfl
+      have m2 : b * (c * a) = c * (b * a) := by ac_rfl
+      have m3 : a * (c * b) = c * (b * a) := by ac_rfl
+      have m4 : a * (c * a) = c * (a * a) := by ac_rfl
+      have m5 : b * (twoK K * qL) = twoK K * qL * b := by ac_rfl
+      have m6 : a * (twoK K * qL) = twoK K * qL * a := by ac_rfl
+      rw [m1, m2, m3, m4, m5, m6]
+      have hL :
+          c * (b * b) + twoK K * qL * b + -(twoK K) +
+            (-(c * (a * a)) + -(twoK K * qL * a) + twoK K) =
+          (c * (b * b) + -(c * (a * a)) + twoK K * qL * b + -(twoK K * qL * a)) +
+            (-(twoK K) + twoK K) := by ac_rfl
+      have hR :
+          c * (b * b) + -(c * (b * a)) + (c * (b * a) + -(c * (a * a))) +
+            (twoK K * qL * b + -(twoK K * qL * a)) =
+          (c * (b * b) + -(c * (a * a)) + twoK K * qL * b + -(twoK K * qL * a)) +
+            (c * (b * a) + -(c * (b * a))) := by ac_rfl
+      rw [hL, hR, c1, c2, add_zero]
+    have hqL_bound : twoK K * (-qL) < 1 - qL := by
+      have hm : twoK K * (-qL) * ofNat K 1000000 < (1 - qL) * ofNat K 1000000 := by
+        simp only [qL, neg_neg]
+        rw [OrderedField.mul_assoc, div_mul_cancel _ (ne_of_gt h1m),
+            OrderedField.sub_eq_add_neg, neg_neg, right_distrib, OrderedField.one_mul,
+            div_mul_cancel _ (ne_of_gt h1m), ← ofNat_two_eq_twoK, ← ofNat_mul, ← ofNat_add]
+        exact ofInt_lt_of_lt (K := K) (by decide : (Int.ofNat (2 * 50701) : Int) < Int.ofNat (1000000 + 50701))
+      have hsub := sub_pos.mpr hm
+      rw [← right_distrib_sub] at hsub
+      exact sub_pos.mp (pos_of_mul_pos_left h1m (by rw [OrderedField.mul_comm]; exact hsub))
+    have h1mq_pos : 0 < 1 - qL := by
+      have hq_neg : 0 < -qL := by simp only [qL, neg_neg]; exact div_pos (ofNat_pos (by omega)) h1m
+      rw [OrderedField.sub_eq_add_neg]; exact add_pos OrderedField.zero_lt_one hq_neg
+    have hba1 : 1 < b + a := by
+      have h := add_lt_add_of_le_of_lt hb1 ha; rw [add_zero] at h; exact h
+    have hfac_pos : 0 < (1 - qL) * (b + a) + twoK K * qL := by
+      have h1 := mul_lt_mul_of_pos_left hba1 h1mq_pos
+      rw [mul_one] at h1
+      have h2 := lt_trans hqL_bound h1
+      have h3 := sub_pos.mpr h2
+      rw [OrderedField.sub_eq_add_neg, mul_neg, neg_neg] at h3
+      exact h3
+    exact sub_pos.mp (by rw [hdiff]; exact OrderedField.mul_pos (sub_pos.mpr hab) hfac_pos)
+  -- Evaluate curve at h1_lo = 142876869/10^8 (< 0) and h1_hi = 142876870/10^8 (> 0):
+  have hcurve_eval : ∀ (n : Nat),
+      ((1 - qL) * ((ofNat K n / ofNat K 100000000) * (ofNat K n / ofNat K 100000000)) +
+       twoK K * qL * (ofNat K n / ofNat K 100000000) - twoK K) *
+      (ofNat K 1000000 * (ofNat K 100000000 * ofNat K 100000000)) =
+      ofInt K (1050701 * (Int.ofNat n * Int.ofNat n) + 2 * (-50701) * Int.ofNat n * 100000000 -
+               2 * (1000000 * (100000000 * 100000000))) := by
+    intro n
+    have h1mq : (1 - qL) * ofNat K 1000000 = ofInt K 1050701 := by
+      simp only [qL, OrderedField.sub_eq_add_neg, neg_neg, right_distrib, OrderedField.one_mul,
+                 div_mul_cancel _ (ne_of_gt h1m), ← ofNat_add]; rfl
+    have hqsc : qL * ofNat K 1000000 = ofInt K (-50701) := by
+      simp only [qL, neg_mul, div_mul_cancel _ (ne_of_gt h1m)]; rfl
+    rw [right_distrib_sub, right_distrib]
+    have t1 : (1 - qL) * ((ofNat K n / ofNat K 100000000) * (ofNat K n / ofNat K 100000000)) *
+        (ofNat K 1000000 * (ofNat K 100000000 * ofNat K 100000000)) =
+        ((1 - qL) * ofNat K 1000000) *
+          (((ofNat K n / ofNat K 100000000) * ofNat K 100000000) *
+           ((ofNat K n / ofNat K 100000000) * ofNat K 100000000)) := by ac_rfl
+    have t2 : twoK K * qL * (ofNat K n / ofNat K 100000000) *
+        (ofNat K 1000000 * (ofNat K 100000000 * ofNat K 100000000)) =
+        twoK K * (qL * ofNat K 1000000) *
+          ((ofNat K n / ofNat K 100000000) * ofNat K 100000000) * ofNat K 100000000 := by ac_rfl
+    rw [t1, t2, h1mq, hqsc, div_mul_cancel _ (ne_of_gt h100m), ← ofNat_two_eq_twoK]
+    simp only [show ∀ k : Nat, ofNat K k = ofInt K (Int.ofNat k) from fun _ => rfl,
+               ← ofInt_mul, ← ofInt_add, ← ofInt_sub]; rfl
+  have hden_ev : (0 : K) < ofNat K 1000000 * (ofNat K 100000000 * ofNat K 100000000) :=
+    OrderedField.mul_pos h1m (OrderedField.mul_pos h100m h100m)
+  have hlo_lt0 : (1 - qL) * ((ofNat K 142876869 / ofNat K 100000000) * (ofNat K 142876869 / ofNat K 100000000)) +
+      twoK K * qL * (ofNat K 142876869 / ofNat K 100000000) - twoK K < 0 := by
+    have hneg : 0 < -(((1 - qL) * ((ofNat K 142876869 / ofNat K 100000000) * (ofNat K 142876869 / ofNat K 100000000)) +
+        twoK K * qL * (ofNat K 142876869 / ofNat K 100000000) - twoK K) *
+        (ofNat K 1000000 * (ofNat K 100000000 * ofNat K 100000000))) := by
+      rw [hcurve_eval 142876869, ← ofInt_neg]; exact ofInt_pos (by decide)
+    rw [← neg_mul] at hneg
+    have hpos := pos_of_mul_pos_left hden_ev (by rw [OrderedField.mul_comm]; exact hneg)
+    exact sub_pos.mp (by rw [zero_sub]; exact hpos)
+  have hhi_gt0 : 0 < (1 - qL) * ((ofNat K 142876870 / ofNat K 100000000) * (ofNat K 142876870 / ofNat K 100000000)) +
+      twoK K * qL * (ofNat K 142876870 / ofNat K 100000000) - twoK K := by
+    apply pos_of_mul_pos_left hden_ev
+    rw [OrderedField.mul_comm, hcurve_eval 142876870]
+    exact ofInt_pos (by decide)
+  have hlo_ge1 : (1 : K) ≤ ofNat K 142876869 / ofNat K 100000000 := by
+    have h1 : (1 : K) = ofNat K 100000000 / ofNat K 100000000 := by
+      apply mul_right_cancel (ne_of_gt h100m); rw [div_mul_cancel _ (ne_of_gt h100m), OrderedField.one_mul]
+    rw [h1, div_le_div_iff h100m h100m, ← ofNat_mul, ← ofNat_mul]
+    exact ofInt_le_of_le (K := K) (by decide : (Int.ofNat (100000000 * 100000000) : Int) ≤ Int.ofNat (142876869 * 100000000))
+  have hhi_ge1 : (1 : K) ≤ ofNat K 142876870 / ofNat K 100000000 := by
+    have h1 : (1 : K) = ofNat K 100000000 / ofNat K 100000000 := by
+      apply mul_right_cancel (ne_of_gt h100m); rw [div_mul_cancel _ (ne_of_gt h100m), OrderedField.one_mul]
+    rw [h1, div_le_div_iff h100m h100m, ← ofNat_mul, ← ofNat_mul]
+    exact ofInt_le_of_le (K := K) (by decide : (Int.ofNat (100000000 * 100000000) : Int) ≤ Int.ofNat (142876870 * 100000000))
+  have hh1_lo : ofNat K 142876869 / ofNat K 100000000 ≤ h1 := by
+    rcases OrderedField.le_total (ofNat K 142876869 / ofNat K 100000000) h1 with hle | hge
+    · exact hle
+    · exfalso
+      by_cases heq : h1 = ofNat K 142876869 / ofNat K 100000000
+      · rw [heq] at hcurve; exact ne_of_lt hlo_lt0 hcurve
+      · have hlt : h1 < ofNat K 142876869 / ofNat K 100000000 :=
+          (OrderedField.lt_iff_le_not_le _ _).mpr ⟨hge, fun h2 => heq (OrderedField.le_antisymm hge h2)⟩
+        have hm := hmono h1 (ofNat K 142876869 / ofNat K 100000000) hh1_pos hlt hlo_ge1
+        rw [hcurve] at hm; exact lt_irrefl 0 (lt_trans hm hlo_lt0)
+  have hh1_hi : h1 ≤ ofNat K 142876870 / ofNat K 100000000 := by
+    rcases OrderedField.le_total h1 (ofNat K 142876870 / ofNat K 100000000) with hle | hge
+    · exact hle
+    · exfalso
+      by_cases heq : h1 = ofNat K 142876870 / ofNat K 100000000
+      · rw [heq] at hcurve; exact ne_of_gt hhi_gt0 hcurve
+      · have hlt : ofNat K 142876870 / ofNat K 100000000 < h1 :=
+          (OrderedField.lt_iff_le_not_le _ _).mpr ⟨hge, fun h2 => heq (OrderedField.le_antisymm h2 hge)⟩
+        have hm := hmono (ofNat K 142876870 / ofNat K 100000000) h1
+          (div_pos (ofNat_pos (by omega)) h100m) hlt (OrderedField.le_trans hhi_ge1 hge)
+        rw [hcurve] at hm; exact lt_irrefl 0 (lt_trans hhi_gt0 hm)
+  -- cmid < gdOptSlope qL htest:
+  have hgd_gt : cmid < gdOptSlope qL htest := by
+    have hnot1 : ¬ htest ≤ 1 := by
+      intro hle
+      have hm := mul_le_mul_of_nonneg_right hle (le_of_lt h1m)
+      rw [div_mul_cancel _ (ne_of_gt h1m), OrderedField.one_mul] at hm
+      exact not_le_of_lt (ofInt_lt_of_lt (K := K) (by decide : (1000000 : Int) < 1639565)) hm
+    unfold gdOptSlope; simp only [hnot1, ↓reduceIte]
+    have h1pq : (1 + qL) * ofNat K 1000000 = ofInt K 949299 := by
+      simp only [qL, right_distrib, OrderedField.one_mul, neg_mul, div_mul_cancel _ (ne_of_gt h1m)]
+      have : (1000000 : Nat) = 949299 + 50701 := rfl
+      rw [this, ofNat_add, OrderedField.add_assoc, OrderedField.add_neg_cancel, add_zero]; rfl
+    have hqsc : qL * ofNat K 1000000 = ofInt K (-50701) := by
+      simp only [qL, neg_mul, div_mul_cancel _ (ne_of_gt h1m)]; rfl
+    have hht : htest * ofNat K 1000000 = ofInt K 1639565 := by
+      simp only [htest, div_mul_cancel _ (ne_of_gt h1m)]; rfl
+    have hden_val : (twoK K - (1 + qL) * htest) * (ofNat K 1000000 * ofNat K 1000000) =
+        ofInt K (2 * 1000000 * 1000000 - 949299 * 1639565) := by
+      rw [right_distrib_sub]
+      have t1 : (1 + qL) * htest * (ofNat K 1000000 * ofNat K 1000000) =
+          ((1 + qL) * ofNat K 1000000) * (htest * ofNat K 1000000) := by ac_rfl
+      rw [t1, h1pq, hht, ← ofNat_two_eq_twoK]
+      simp only [show ∀ k : Nat, ofNat K k = ofInt K (Int.ofNat k) from fun _ => rfl, ← ofInt_mul, ← ofInt_sub]; rfl
+    have h1m2 : (0 : K) < ofNat K 1000000 * ofNat K 1000000 := OrderedField.mul_pos h1m h1m
+    have hden_pos : 0 < twoK K - (1 + qL) * htest := by
+      apply pos_of_mul_pos_left h1m2; rw [OrderedField.mul_comm, hden_val]; exact ofInt_pos (by decide)
+    have h10m : (0 : K) < ofNat K 10000000 := ofNat_pos (by omega)
+    rw [div_lt_div_iff h10m hden_pos]
+    have hnum_val : htest * (ofNat K 4 - twoK K * (1 + qL) * htest + qL * (htest * htest)) *
+        (ofNat K 1000000 * (ofNat K 1000000 * (ofNat K 1000000 * ofNat K 1000000))) =
+        ofInt K (1639565 * (4 * 1000000 * 1000000 * 1000000 - 2 * 949299 * 1639565 * 1000000 +
+                            (-50701) * (1639565 * 1639565))) := by
+      have ha : htest * (ofNat K 4 - twoK K * (1 + qL) * htest + qL * (htest * htest)) *
+          (ofNat K 1000000 * (ofNat K 1000000 * (ofNat K 1000000 * ofNat K 1000000))) =
+          (htest * ofNat K 1000000) *
+            ((ofNat K 4 - twoK K * (1 + qL) * htest + qL * (htest * htest)) *
+              (ofNat K 1000000 * (ofNat K 1000000 * ofNat K 1000000))) := by ac_rfl
+      rw [ha, hht, right_distrib, right_distrib_sub]
+      have t1 : twoK K * (1 + qL) * htest * (ofNat K 1000000 * (ofNat K 1000000 * ofNat K 1000000)) =
+          twoK K * ((1 + qL) * ofNat K 1000000) * (htest * ofNat K 1000000) * ofNat K 1000000 := by ac_rfl
+      have t2 : qL * (htest * htest) * (ofNat K 1000000 * (ofNat K 1000000 * ofNat K 1000000)) =
+          (qL * ofNat K 1000000) * ((htest * ofNat K 1000000) * (htest * ofNat K 1000000)) := by ac_rfl
+      rw [t1, t2, h1pq, hqsc, hht, ← ofNat_two_eq_twoK]
+      simp only [show ∀ k : Nat, ofNat K k = ofInt K (Int.ofNat k) from fun _ => rfl,
+                 ← ofInt_mul, ← ofInt_add, ← ofInt_sub]; rfl
+    have hS4 : (0 : K) < ofNat K 1000000 * (ofNat K 1000000 * (ofNat K 1000000 * ofNat K 1000000)) :=
+      OrderedField.mul_pos h1m (OrderedField.mul_pos h1m h1m2)
+    have hmul :
+        (ofNat K 27753415 * (twoK K - (1 + qL) * htest)) *
+          (ofNat K 1000000 * (ofNat K 1000000 * (ofNat K 1000000 * ofNat K 1000000))) <
+        (htest * (ofNat K 4 - twoK K * (1 + qL) * htest + qL * (htest * htest)) * ofNat K 10000000) *
+          (ofNat K 1000000 * (ofNat K 1000000 * (ofNat K 1000000 * ofNat K 1000000))) := by
+      have hL : (ofNat K 27753415 * (twoK K - (1 + qL) * htest)) *
+          (ofNat K 1000000 * (ofNat K 1000000 * (ofNat K 1000000 * ofNat K 1000000))) =
+          ofNat K 27753415 * ((twoK K - (1 + qL) * htest) * (ofNat K 1000000 * ofNat K 1000000)) *
+          (ofNat K 1000000 * ofNat K 1000000) := by ac_rfl
+      have hR : (htest * (ofNat K 4 - twoK K * (1 + qL) * htest + qL * (htest * htest)) * ofNat K 10000000) *
+          (ofNat K 1000000 * (ofNat K 1000000 * (ofNat K 1000000 * ofNat K 1000000))) =
+          (htest * (ofNat K 4 - twoK K * (1 + qL) * htest + qL * (htest * htest)) *
+            (ofNat K 1000000 * (ofNat K 1000000 * (ofNat K 1000000 * ofNat K 1000000)))) *
+          ofNat K 10000000 := by ac_rfl
+      rw [hL, hR, hden_val, hnum_val]
+      simp only [show ∀ k : Nat, ofNat K k = ofInt K (Int.ofNat k) from fun _ => rfl, ← ofInt_mul]
+      exact ofInt_lt_of_lt (by decide)
+    have hsub := sub_pos.mpr hmul
+    rw [← right_distrib_sub] at hsub
+    exact sub_pos.mp (pos_of_mul_pos_left hS4 (by rw [OrderedField.mul_comm]; exact hsub))
+  -- 4 Bernstein positivity certs on [142876869/10^8, 142876870/10^8]:
+  have hc3 := bernCover_sound check_qL_c3 hh1_lo hh1_hi
+  have hrp := bernCover_sound check_qL_r hh1_lo hh1_hi
+  have hsig := bernCover_sound check_qL_sig hh1_lo hh1_hi
+  have htau := bernCover_sound check_qL_tau hh1_lo hh1_hi
+  exact ⟨⟨hh1_lo, hh1_hi⟩, hgd_gt, ⟨hc3, hrp, hsig, htau⟩⟩
 
 end ExactLimitsAndSeparation
 

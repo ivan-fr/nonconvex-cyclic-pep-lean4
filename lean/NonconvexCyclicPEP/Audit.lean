@@ -3,33 +3,38 @@ import NonconvexCyclicPEP
 /-!
 # Pure-Kernel Axiom Audit (`NonconvexCyclicPEP.Audit`)
 
-Prints `#print axioms` for 161 headline theorems across every module of `NonconvexCyclicPEP`.
+Prints `#print axioms` for all headline theorems across every module of `NonconvexCyclicPEP` (v1.1.0).
 All theorems must depend strictly on a subset of `{propext, Classical.choice, Quot.sound}`
 (with zero custom axioms, zero `Lean.ofReduceBool`, zero `Lean.trustCompiler`, zero `sorryAx`).
 -/
 
--- 1. Core Exact Field, Bernstein, Vanishing-Margin, & PSD Reflection (8)
+-- 1. Core Exact Field, Bernstein, Vanishing-Margin, & PSD Reflection
 #print axioms NonconvexCyclicPEP.bernLeaf_sound
 #print axioms NonconvexCyclicPEP.bernCover_sound
 #print axioms NonconvexCyclicPEP.regime1Ord2_sound
 #print axioms NonconvexCyclicPEP.hybrid_ord2_sound
 #print axioms NonconvexCyclicPEP.sylvester2_nonneg
 #print axioms NonconvexCyclicPEP.sylvester3_nonneg
+#print axioms NonconvexCyclicPEP.sylvester4_nonneg
 #print axioms NonconvexCyclicPEP.sylvester4_schur_nonneg
 #print axioms NonconvexCyclicPEP.factored_quadMat_nonneg
 
--- 2. Smooth Class, Exact Piecewise GD Formula, & Abstract Telescoping (9)
+-- 2. Smooth Class, Exact Piecewise GD Formula, Counterexample, & All-Integer Telescoping
 #print axioms NonconvexCyclicPEP.gd_branch1_dom
 #print axioms NonconvexCyclicPEP.gd_branch2_cubic_sos_dom
 #print axioms NonconvexCyclicPEP.gd_all_h_dom_cubic
 #print axioms NonconvexCyclicPEP.gd_branch2_t_sos_dom
 #print axioms NonconvexCyclicPEP.gd_all_h_dom_t
+#print axioms NonconvexCyclicPEP.gd_finite_horizon_counterexample_q_m1_h19
+#print axioms NonconvexCyclicPEP.gd_quadratic_ge2_no_decrease
 #print axioms NonconvexCyclicPEP.periodic_lyapunov_steady
 #print axioms NonconvexCyclicPEP.periodic_gd_telescope_no_lb
 #print axioms NonconvexCyclicPEP.periodic_hb_direct_no_lb
 #print axioms NonconvexCyclicPEP.periodic_hb_direct_with_lb
+#print axioms NonconvexCyclicPEP.periodic_hb_direct_all_N_no_lb
+#print axioms NonconvexCyclicPEP.periodic_hb_direct_all_N_with_lb
 
--- 3. Genus-0 Period-2 Curve & Exact Cubic Number-Field Separation (10)
+-- 3. Genus-0 Period-2 Curve, Cubic Separation, & Phase-Transition Enclosure
 #print axioms NonconvexCyclicPEP.genus0_curve_iff
 #print axioms NonconvexCyclicPEP.period2_rank0_collapse
 #print axioms NonconvexCyclicPEP.period2_offdiag_identically_zero
@@ -41,8 +46,10 @@ All theorems must depend strictly on a subset of `{propext, Classical.choice, Qu
 #print axioms NonconvexCyclicPEP.cubic_GD_sign_change
 #print axioms NonconvexCyclicPEP.cubic_GD_strictly_decreasing
 #print axioms NonconvexCyclicPEP.q_m1_20_cubic_field_separation
+#print axioms NonconvexCyclicPEP.q_crit_period2_right_bound
+#print axioms NonconvexCyclicPEP.q_crit_period2_left_bound
 
--- 4. Continuum Theorem I: Period-2 Cyclic GD on q ∈ [-0.050176, 0) (14)
+-- 4. Continuum Theorem I: Period-2 Cyclic GD on q ∈ [-0.050176, 0) (Reconstruction + Trajectory)
 #print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.pos_D_pos
 #print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.pos_den_h1_pos
 #print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.pos_M_c1_pos
@@ -56,28 +63,50 @@ All theorems must depend strictly on a subset of `{propext, Classical.choice, Qu
 #print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.pos_gd_a0
 #print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.pos_gd_u_vanishing_ord2
 #print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.pos_gd_v
+#print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.alg_id_S11
+#print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.alg_id_lam01
+#print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.alg_id_lam02
+#print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.alg_id_lam20
+#print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.alg_id_lam21
+#print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.alg_id_lam12
+#print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.alg_id_p_num
 #print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.continuum_period2_cyclic_gd_beats_gd
+#print axioms NonconvexCyclicPEP.ContinuumPeriod2GD.continuum_period2_cyclic_gd_trajectory_with_lb
 
--- 5. Continuum Theorem II: Zero-Gap Heavy-Ball on q ∈ [-1, 0) across 4 Patches (13)
+-- 5. Continuum Theorem II: Zero-Gap Heavy-Ball on q ∈ [-1, 0) across 4 Patches (4x4 Reconstruction + Trajectory)
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch0.pos_P_d3
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch0.pos_S_d4
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch0.pos_gd_u_vanishing_ord2
+#print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch0.check_reconstruct
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch0.patch_beats_gd
+#print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch0.patch_trajectory_with_lb
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch1.pos_P_d3
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch1.pos_S_d4
+#print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch1.check_reconstruct
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch1.patch_beats_gd
+#print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch1.patch_trajectory_with_lb
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch2.pos_P_d3
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch2.pos_S_d4
+#print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch2.check_reconstruct
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch2.patch_beats_gd
+#print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch2.patch_trajectory_with_lb
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch3.pos_P_d3
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch3.pos_S_d4
+#print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch3.check_reconstruct
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch3.patch_beats_gd
+#print axioms NonconvexCyclicPEP.ContinuumHeavyBall.Patch3.patch_trajectory_with_lb
 #print axioms NonconvexCyclicPEP.ContinuumHeavyBall.continuum_all_q_heavy_ball_beats_gd
+#print axioms NonconvexCyclicPEP.ContinuumHeavyBall.continuum_all_q_heavy_ball_trajectory
 
--- 6. Discrete Reflection Engine (3)
+-- 6. Discrete Reflection & Trajectory Engine
 #print axioms NonconvexCyclicPEP.gdDomRat_sound
 #print axioms NonconvexCyclicPEP.crossoverRat_sound
+#print axioms NonconvexCyclicPEP.crossoverAllRat_sound
 #print axioms NonconvexCyclicPEP.matFactor_sound
+#print axioms NonconvexCyclicPEP.periodicGD_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.periodicHB_steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.periodicHB_direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.periodicHB_direct_all_N_trajectory
 
 -- 7. All 6/6 Discrete Periodic GD Certificates (18)
 #print axioms NonconvexCyclicPEP.DiscreteGD.cyclic_gd_T2_q_m1_100.check_assembly
@@ -179,10 +208,95 @@ All theorems must depend strictly on a subset of `{propext, Classical.choice, Qu
 #print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_4.S_init_psd
 #print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_4.beats_gd_from_N0
 
--- 9. Master Synthesis Theorems (6)
+-- 9. Discrete End-to-End Trajectories & Unconditional All-Integer Crossovers
+#print axioms NonconvexCyclicPEP.DiscreteGD.cyclic_gd_T2_q_m1_100.trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteGD.cyclic_gd_T2_q_m1_20.trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteGD.cyclic_gd_T2_q_m1_50.trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteGD.cyclic_gd_T3_q_m1_100.trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteGD.cyclic_gd_T3_q_m1_50.trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteGD.cyclic_gd_T4_q_m1_100.trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1.direct_all_N_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_10.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_10.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_10.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_10.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_10.direct_all_N_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_2.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_2.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_2.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_2.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_2.direct_all_N_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_4.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_4.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_4.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_4.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_2block_q_m1_4.direct_all_N_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_3block_q_m1.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_3block_q_m1.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_3block_q_m1.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_3block_q_m1.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.const_hb_3block_q_m1.direct_all_N_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_10.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_10.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_10.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_10.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_10.direct_all_N_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_100.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_2.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_2.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_2.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_2.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_2.direct_all_N_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_20.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_20.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_20.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_20.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_20.direct_all_N_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_4.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_4.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_4.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_4.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T2_q_m1_4.direct_all_N_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1.direct_all_N_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_10.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_10.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_10.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_10.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_10.direct_all_N_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_100.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_2.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_2.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_2.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_2.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_2.direct_all_N_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_20.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_20.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_20.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_20.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_20.direct_all_N_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_4.steady_trajectory_with_lb
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_4.beats_gd_from_N0_aligned
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_4.beats_gd_all_N_from_N0_all
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_4.direct_aligned_trajectory
+#print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_4.direct_all_N_trajectory
+
+-- 10. Master Synthesis Theorems (11)
 #print axioms NonconvexCyclicPEP.Main.main_genus0_period2_and_cubic_separation
 #print axioms NonconvexCyclicPEP.Main.main_continuum_period2_gd
 #print axioms NonconvexCyclicPEP.Main.main_continuum_heavy_ball_zero_gap
 #print axioms NonconvexCyclicPEP.Main.main_all_6_periodic_gd_certified
 #print axioms NonconvexCyclicPEP.Main.main_all_16_heavy_ball_certified
 #print axioms NonconvexCyclicPEP.Main.main_all_14_direct_crossovers_certified
+#print axioms NonconvexCyclicPEP.Main.main_finite_horizon_gd_counterexample
+#print axioms NonconvexCyclicPEP.Main.main_period2_phase_transition_enclosure
+#print axioms NonconvexCyclicPEP.Main.main_continuum_period2_gd_trajectory
+#print axioms NonconvexCyclicPEP.Main.main_continuum_heavy_ball_zero_gap_trajectory
+#print axioms NonconvexCyclicPEP.Main.main_all_14_aligned_and_all_N_crossovers_certified

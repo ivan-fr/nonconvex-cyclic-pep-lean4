@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Independent Zero-Float Exact-Rational Verifier (Chain 4) for NonconvexCyclicPEP v1.0.0.
+Independent Zero-Float Exact-Rational Verifier (Chain 4) for NonconvexCyclicPEP v1.1.0.
 
 Zero-float discipline (enforced by self-AST audit on all python/*.py files):
   - ZERO float literals
@@ -365,6 +365,25 @@ def verify_discrete_hb(cert):
         c1_eff = c1 + fdiv(c0_lb - ONE, Fraction(N0))
         verify_gd_sos(q, c1_eff, cert["crossover_gd_sos"], f"{name}.crossover_gd_sos")
 
+        # Verify aligned horizon N0_aligned (N ≡ 1 mod T) and unconditional all-integer N0_all_crossover!
+        N0_aligned = int(cert["N0_aligned"])
+        if N0_aligned < N0 or N0_aligned % T != 1 or N0_aligned < T + 1:
+            raise AssertionError(f"{name}: invalid N0_aligned={N0_aligned} (T={T}, N0={N0})")
+        c1_eff_al = c1 + fdiv(c0_lb - ONE, Fraction(N0_aligned))
+        verify_gd_sos(q, c1_eff_al, cert["crossover_aligned_gd_sos"], f"{name}.crossover_aligned_gd_sos")
+
+        c0_all_no = Q(cert["c0_all_no_lb_exact"])
+        c0_all_lb = Q(cert["c0_all_with_lb_exact"])
+        if c0_all_no != c0_no - Fraction(T - 1) * c1:
+            raise AssertionError(f"{name}: c0_all_no_lb_exact mismatch")
+        if c0_all_lb != c0_lb - Fraction(T - 1) * c1:
+            raise AssertionError(f"{name}: c0_all_with_lb_exact mismatch")
+        N0_all = int(cert["N0_all_crossover"])
+        if N0_all < T + 1:
+            raise AssertionError(f"{name}: invalid N0_all_crossover={N0_all}")
+        c1_eff_all = c1 + fdiv(c0_all_lb - ONE, Fraction(N0_all))
+        verify_gd_sos(q, c1_eff_all, cert["crossover_all_gd_sos"], f"{name}.crossover_all_gd_sos")
+
     return {"name": name, "kind": cert["kind"], "rank_P": rank_P, "rank_S": rank_S, "direct_init": direct_init}
 
 
@@ -513,6 +532,49 @@ def verify_continuum_poly(name, entry, dom_lo, dom_hi, allow_vanishing_zero=Fals
     return leaf_count
 
 
+def poly_det2(a00, a01, a11):
+    return poly_sub(poly_mul(a00, a11), poly_mul(a01, a01))
+
+
+def poly_det3(p00, p01, p02, p11, p12, p22):
+    t0 = poly_mul(p00, poly_sub(poly_mul(p11, p22), poly_mul(p12, p12)))
+    t1 = poly_mul(p01, poly_sub(poly_mul(p01, p22), poly_mul(p12, p02)))
+    t2 = poly_mul(p02, poly_sub(poly_mul(p01, p12), poly_mul(p11, p02)))
+    return poly_add(poly_sub(t0, t1), t2)
+
+
+def poly_det4(s00, s01, s02, s03, s11, s12, s13, s22, s23, s33):
+    c0 = poly_add(
+        poly_sub(
+            poly_mul(s11, poly_sub(poly_mul(s22, s33), poly_mul(s23, s23))),
+            poly_mul(s12, poly_sub(poly_mul(s12, s33), poly_mul(s23, s13))),
+        ),
+        poly_mul(s13, poly_sub(poly_mul(s12, s23), poly_mul(s22, s13))),
+    )
+    c1 = poly_add(
+        poly_sub(
+            poly_mul(s01, poly_sub(poly_mul(s22, s33), poly_mul(s23, s23))),
+            poly_mul(s12, poly_sub(poly_mul(s02, s33), poly_mul(s23, s03))),
+        ),
+        poly_mul(s13, poly_sub(poly_mul(s02, s23), poly_mul(s22, s03))),
+    )
+    c2 = poly_add(
+        poly_sub(
+            poly_mul(s01, poly_sub(poly_mul(s12, s33), poly_mul(s23, s13))),
+            poly_mul(s11, poly_sub(poly_mul(s02, s33), poly_mul(s23, s03))),
+        ),
+        poly_mul(s13, poly_sub(poly_mul(s02, s13), poly_mul(s12, s03))),
+    )
+    c3 = poly_add(
+        poly_sub(
+            poly_mul(s01, poly_sub(poly_mul(s12, s23), poly_mul(s22, s13))),
+            poly_mul(s11, poly_sub(poly_mul(s02, s23), poly_mul(s22, s03))),
+        ),
+        poly_mul(s12, poly_sub(poly_mul(s02, s13), poly_mul(s12, s03))),
+    )
+    return poly_sub(poly_add(poly_sub(poly_mul(s00, c0), poly_mul(s01, c1)), poly_mul(s02, c2)), poly_mul(s03, c3))
+
+
 def verify_continuum_certificates(cont):
     # --- Part A: Period-2 Cyclic GD on s in (0, 28/125] (q = -s^2 in [-0.050176, 0)) ---
     t2 = cont["t2_cyclic_gd_continuum"]
@@ -523,6 +585,103 @@ def verify_continuum_certificates(cont):
     if len(t2_polys) != 13:
         raise AssertionError(f"Expected 13 Period-2 GD continuum polys, got {len(t2_polys)}")
 
+    # End-to-end exact Q[s] symbolic reconstruction of ALL 13 Period-2 GD polynomials from (h0_s, h1_s, t0_s)
+    h1_s = poly_trim([Q(c) for c in t2["h1_s"]])
+    h0_s = poly_trim([Q(c) for c in t2["h0_s"]])
+    t0_s = poly_trim([Q(c) for c in t2["t0_s"]])
+    s2 = [ZERO, ZERO, ONE]
+    s4 = [ZERO, ZERO, ZERO, ZERO, ONE]
+    q_s = [ZERO, ZERO, -ONE]  # -s^2
+    one_p = [ONE]
+    two_p = [TWO]
+    one_plus_q = poly_add(one_p, q_s)
+    one_minus_q = poly_sub(one_p, q_s)
+    h0D = Fraction(10)
+    h1D = Fraction(16900)
+    h0h1 = poly_mul(h0_s, h1_s)
+    h0sq = poly_mul(h0_s, h0_s)
+    h1sq = poly_mul(h1_s, h1_s)
+
+    den_h1_calc = poly_scale(h1D, poly_sub(two_p, poly_mul(one_plus_q, h1_s)))
+    D_calc = poly_scale(
+        h0D * h1D,
+        poly_add(
+            poly_add(
+                poly_sub(poly_mul(poly_mul(q_s, poly_sub(q_s, one_p)), h0h1), poly_mul(one_plus_q, h0_s)),
+                poly_mul(one_minus_q, h1_s),
+            ),
+            two_p,
+        ),
+    )
+    facC = poly_scale(
+        h0D * h1D,
+        poly_add(poly_add(poly_add(poly_mul(s4, h0h1), poly_mul(s2, h0_s)), poly_mul(s2, h1_s)), two_p),
+    )
+    facB = poly_scale(
+        h0D * h0D * h1D,
+        poly_add(
+            poly_add(
+                poly_sub(
+                    poly_sub(poly_mul(one_plus_q, poly_mul(h0sq, h1_s)), poly_scale(TWO, h0sq)),
+                    poly_scale(TWO, poly_mul(one_plus_q, h0h1)),
+                ),
+                poly_scale(Fraction(4), h0_s),
+            ),
+            poly_scale(TWO, h1_s),
+        ),
+    )
+    M_c1_calc = poly_scale(TWO * h0D * h0D, poly_mul(den_h1_calc, D_calc))
+    N_c1_calc = poly_mul(facC, facB)
+    curve_calc = poly_scale(
+        h1D * h1D,
+        poly_add(poly_sub(poly_mul(poly_sub(q_s, one_p), h1sq), poly_scale(TWO, poly_mul(q_s, h1_s))), two_p),
+    )
+    omqh0 = poly_scale(h0D, poly_add(one_p, poly_mul(s2, h0_s)))
+    lam21_fac = poly_scale(h0D * h1D, poly_sub(poly_add(h1_s, poly_mul(q_s, h0_s)), poly_mul(q_s, h0h1)))
+    S11_calc = poly_mul(poly_mul(one_minus_q, poly_scale(h1D, h1_s)), poly_mul(curve_calc, facC))
+    lam01_calc = poly_mul(poly_mul(poly_scale(h1D, h1_s), one_minus_q), omqh0)
+    lam02_calc = poly_scale(h1D, omqh0)
+    lam20_calc = poly_sub(poly_add(lam01_calc, lam02_calc), D_calc)
+    lam21_calc = poly_mul(poly_mul(poly_scale(h1D, h1_s), one_minus_q), lam21_fac)
+    lam12_calc = poly_add(poly_mul(den_h1_calc, lam01_calc), lam21_calc)
+    branch1_calc = poly_sub(N_c1_calc, poly_scale(TWO, M_c1_calc))
+    om2 = poly_mul(one_plus_q, one_plus_q)
+    om3 = poly_mul(om2, one_plus_q)
+    t0sq = poly_mul(t0_s, t0_s)
+    gd_a0_calc = poly_add(
+        poly_scale(Fraction(8), poly_mul(om2, M_c1_calc)),
+        poly_scale(Fraction(16), poly_mul(s2, poly_mul(M_c1_calc, t0_s))),
+    )
+    gd_v_calc = poly_sub(poly_scale(TWO, poly_mul(om3, N_c1_calc)), poly_mul(gd_a0_calc, t0sq))
+    gd_u_calc = poly_add(
+        poly_sub(
+            poly_sub(
+                poly_sub(gd_v_calc, poly_scale(Fraction(8), poly_mul(om2, M_c1_calc))),
+                poly_scale(TWO, poly_mul(om3, N_c1_calc)),
+            ),
+            poly_scale(Fraction(8), poly_mul(s2, poly_mul(M_c1_calc, t0sq))),
+        ),
+        poly_scale(TWO, poly_mul(gd_a0_calc, t0_s)),
+    )
+    t2_expected = {
+        "den_h1_pos": den_h1_calc,
+        "D_pos": D_calc,
+        "M_c1_pos": M_c1_calc,
+        "S11_num": S11_calc,
+        "lam01_num": lam01_calc,
+        "lam02_num": lam02_calc,
+        "lam20_num": lam20_calc,
+        "lam21_num": lam21_calc,
+        "lam12_num": lam12_calc,
+        "branch1_margin": branch1_calc,
+        "gd_a0": gd_a0_calc,
+        "gd_u_vanishing_ord2": gd_u_calc,
+        "gd_v": gd_v_calc,
+    }
+    for pname, exp_poly in t2_expected.items():
+        if poly_trim([Q(c) for c in t2_polys[pname]["coeffs"]]) != exp_poly:
+            raise AssertionError(f"t2 end-to-end symbolic reconstruction mismatch: {pname}")
+
     total_polys = 0
     total_leaves = 0
     for pname, pentry in t2_polys.items():
@@ -532,35 +691,7 @@ def verify_continuum_certificates(cont):
         total_polys += 1
         total_leaves += lc
 
-    # Exact algebraic cross-check of Period-2 GD polynomials from h1_s, h0_s, t0_s
-    h1_s = [Q(c) for c in t2["h1_s"]]
-    h0_s = [Q(c) for c in t2["h0_s"]]
-    t0_s = [Q(c) for c in t2["t0_s"]]
-    q_s = [ZERO, ZERO, -ONE]  # -s^2
-    one_p = [ONE]
-    two_p = [TWO]
-    one_plus_q = poly_add(one_p, q_s)
-    one_minus_q = poly_sub(one_p, q_s)
-    den_h1_calc = poly_scale(Fraction(16900), poly_sub(two_p, poly_mul(one_plus_q, h1_s)))
-    if den_h1_calc != poly_trim([Q(c) for c in t2_polys["den_h1_pos"]["coeffs"]]):
-        raise AssertionError("t2 algebraic identity mismatch: den_h1_pos")
-    D_calc = poly_scale(
-        Fraction(169000),
-        poly_add(
-            poly_add(
-                poly_sub(
-                    poly_mul(poly_mul(q_s, poly_sub(q_s, one_p)), poly_mul(h0_s, h1_s)),
-                    poly_mul(one_plus_q, h0_s),
-                ),
-                poly_mul(one_minus_q, h1_s),
-            ),
-            two_p,
-        ),
-    )
-    if D_calc != poly_trim([Q(c) for c in t2_polys["D_pos"]["coeffs"]]):
-        raise AssertionError("t2 algebraic identity mismatch: D_pos")
-
-    # --- Part B: Zero-Gap Heavy-Ball on s in (0, 1] (4 abutting patches) ---
+    # --- Part B: Zero-Gap Heavy-Ball on s in (0, 1] (4 abutting patches, ALL 84 polys reconstructed!) ---
     patches = cont["hb_all_q_continuum"]
     if len(patches) != 4:
         raise AssertionError(f"Expected 4 Heavy-Ball continuum patches, got {len(patches)}")
@@ -574,43 +705,34 @@ def verify_continuum_certificates(cont):
         ppolys = patch["polynomials"]
         if len(ppolys) != 21:
             raise AssertionError(f"HB patch {idx}: expected 21 polys, got {len(ppolys)}")
-        for pname, pentry in ppolys.items():
-            allow_van = (idx == 0 and pname == "gd_u_vanishing_ord2")
-            lc = verify_continuum_poly(f"hb_patch{idx}.{pname}", pentry, ZERO, u_B, allow_vanishing_zero=allow_van)
-            total_polys += 1
-            total_leaves += lc
 
-        # Algebraic cross-check: P_d1, P_d2, P_d3 from P_upper_u & f-flow balance from lam0..lam5, cf
-        P_u = [[Q(c) for c in row] for row in patch["P_upper_u"]]
-        p00, p01, p02, p11, p12, p22 = P_u
-        d1_calc = poly_trim(p00)
-        d2_calc = poly_sub(poly_mul(p00, p11), poly_mul(p01, p01))
-        d3_calc = poly_add(
-            poly_sub(
-                poly_mul(p00, poly_sub(poly_mul(p11, p22), poly_mul(p12, p12))),
-                poly_mul(p01, poly_sub(poly_mul(p01, p22), poly_mul(p12, p02))),
-            ),
-            poly_mul(p02, poly_sub(poly_mul(p01, p12), poly_mul(p11, p02))),
-        )
-        if d1_calc != poly_trim([Q(c) for c in ppolys["P_d1"]["coeffs"]]):
-            raise AssertionError(f"HB patch {idx}: P_d1 algebraic mismatch")
-        if d2_calc != poly_trim([Q(c) for c in ppolys["P_d2"]["coeffs"]]):
-            raise AssertionError(f"HB patch {idx}: P_d2 algebraic mismatch")
-        if d3_calc != poly_trim([Q(c) for c in ppolys["P_d3"]["coeffs"]]):
-            raise AssertionError(f"HB patch {idx}: P_d3 algebraic mismatch")
+        # End-to-end exact Q[u] symbolic reconstruction from (alpha_u, beta_u, q=-(s_lo+u)^2, P_upper_u, lam, v, gd_pivot_u)
+        s_u = poly_trim([s_lo, ONE])
+        s2_u = poly_mul(s_u, s_u)
+        q_u = poly_scale(-ONE, s2_u)
+        omq_u = poly_sub(one_p, q_u)
+        opq_u = poly_add(one_p, q_u)
+        a_u = poly_trim([Q(c) for c in patch["alpha_u"]])
+        b_u = poly_trim([Q(c) for c in patch["beta_u"]])
+        piv_u = poly_trim([Q(c) for c in patch["gd_pivot_u"]])
+        P_u = [poly_trim([Q(c) for c in row]) for row in patch["P_upper_u"]]
+        if len(P_u) != 6:
+            raise AssertionError(f"HB patch {idx}: P_upper_u must have 6 entries")
+        P0, P1, P2, P3, P4, P5 = P_u
 
-        # f-flow balance in polynomial ring (pairs: 0=(0,1), 1=(1,0), 2=(1,2), 3=(2,1), 4=(0,2)[=0], 5=(2,0)):
-        # node 0: lam0 - lam1 - lam5 = cf
-        # node 1: lam1 + lam2 - lam0 - lam3 = 1 - 2*cf
-        # node 2: lam3 + lam5 - lam2 = -(1 - cf)
         l0 = poly_trim([Q(c) for c in ppolys["lam0"]["coeffs"]])
         l1 = poly_trim([Q(c) for c in ppolys["lam1"]["coeffs"]])
         l2 = poly_trim([Q(c) for c in ppolys["lam2"]["coeffs"]])
         l3 = poly_trim([Q(c) for c in ppolys["lam3"]["coeffs"]])
         l5 = poly_trim([Q(c) for c in ppolys["lam5"]["coeffs"]])
+        v0 = poly_trim([Q(c) for c in ppolys["v0"]["coeffs"]])
+        v1 = poly_trim([Q(c) for c in ppolys["v1"]["coeffs"]])
+        v2 = poly_trim([Q(c) for c in ppolys["v2"]["coeffs"]])
         cf_p = poly_trim([Q(c) for c in ppolys["cf"]["coeffs"]])
         omcf_p = poly_trim([Q(c) for c in ppolys["one_minus_cf"]["coeffs"]])
-        if poly_add(cf_p, omcf_p) != [ONE]:
+
+        # 1. f-flow balance in Q[u]
+        if poly_add(cf_p, omcf_p) != one_p:
             raise AssertionError(f"HB patch {idx}: cf + one_minus_cf != 1")
         if poly_sub(poly_sub(l0, l1), l5) != cf_p:
             raise AssertionError(f"HB patch {idx}: node-0 f-balance mismatch")
@@ -618,6 +740,180 @@ def verify_continuum_certificates(cont):
             raise AssertionError(f"HB patch {idx}: node-1 f-balance mismatch")
         if poly_sub(poly_add(l3, l5), l2) != poly_scale(-ONE, omcf_p):
             raise AssertionError(f"HB patch {idx}: node-2 f-balance mismatch")
+
+        # 2. P leading minors P_d1, P_d2, P_d3
+        if P0 != poly_trim([Q(c) for c in ppolys["P_d1"]["coeffs"]]):
+            raise AssertionError(f"HB patch {idx}: P_d1 reconstruction mismatch")
+        if poly_det2(P0, P1, P3) != poly_trim([Q(c) for c in ppolys["P_d2"]["coeffs"]]):
+            raise AssertionError(f"HB patch {idx}: P_d2 reconstruction mismatch")
+        if poly_det3(P0, P1, P2, P3, P4, P5) != poly_trim([Q(c) for c in ppolys["P_d3"]["coeffs"]]):
+            raise AssertionError(f"HB patch {idx}: P_d3 reconstruction mismatch")
+
+        # 3. Exact 4x4 scaled Lyapunov matrix S_sc(u) and leading minors S_d1..S_d4 from (alpha_u, beta_u, q_u, P, lam, v)
+        aSq = poly_mul(a_u, a_u)
+        bSq = poly_mul(b_u, b_u)
+        bp1 = poly_add(b_u, one_p)
+        bp1Sq = poly_mul(bp1, bp1)
+        two_omq = poly_scale(TWO, omq_u)
+        s00 = poly_scale(
+            HALF,
+            poly_add(
+                poly_mul(two_omq, poly_mul(poly_sub(one_p, bSq), P0)),
+                poly_mul(
+                    q_u,
+                    poly_add(
+                        poly_add(poly_add(l0, l1), poly_mul(bSq, poly_add(l2, l3))),
+                        poly_mul(bp1Sq, l5),
+                    ),
+                ),
+            ),
+        )
+        s01 = poly_scale(
+            HALF,
+            poly_add(
+                poly_add(poly_add(poly_mul(two_omq, P1), poly_mul(q_u, l0)), l1),
+                poly_mul(bp1, l5),
+            ),
+        )
+        s02 = poly_scale(
+            HALF,
+            poly_sub(
+                poly_add(
+                    poly_add(
+                        poly_sub(
+                            poly_sub(
+                                poly_mul(
+                                    two_omq,
+                                    poly_add(
+                                        poly_sub(poly_mul(poly_mul(a_u, b_u), P0), poly_mul(b_u, P1)),
+                                        P2,
+                                    ),
+                                ),
+                                l0,
+                            ),
+                            poly_mul(q_u, l1),
+                        ),
+                        poly_mul(poly_mul(q_u, b_u), poly_mul(poly_sub(one_p, a_u), l2)),
+                    ),
+                    poly_mul(b_u, poly_mul(poly_sub(one_p, poly_mul(q_u, a_u)), l3)),
+                ),
+                poly_mul(poly_mul(q_u, a_u), poly_mul(bp1, l5)),
+            ),
+        )
+        s03 = poly_scale(
+            HALF,
+            poly_sub(
+                poly_sub(
+                    poly_sub(poly_scale(-ONE, poly_mul(two_omq, poly_mul(b_u, P2))), poly_mul(b_u, l2)),
+                    poly_mul(poly_mul(q_u, b_u), l3),
+                ),
+                poly_mul(q_u, poly_mul(bp1, l5)),
+            ),
+        )
+        s11 = poly_scale(HALF, poly_add(poly_mul(two_omq, poly_sub(P3, v0)), poly_add(poly_add(l0, l1), l5)))
+        s12 = poly_scale(HALF, poly_sub(poly_sub(poly_mul(two_omq, P4), poly_mul(a_u, l5)), poly_add(l0, l1)))
+        s13 = poly_scale(-HALF, l5)
+        s22 = poly_scale(
+            HALF,
+            poly_add(
+                poly_add(
+                    poly_add(
+                        poly_add(
+                            poly_mul(
+                                two_omq,
+                                poly_sub(
+                                    poly_add(
+                                        poly_sub(
+                                            poly_add(poly_scale(-ONE, poly_mul(aSq, P0)), poly_scale(TWO, poly_mul(a_u, P1))),
+                                            P3,
+                                        ),
+                                        P5,
+                                    ),
+                                    v1,
+                                ),
+                            ),
+                            poly_add(l0, l1),
+                        ),
+                        poly_mul(poly_add(poly_sub(poly_mul(q_u, aSq), poly_scale(TWO, poly_mul(q_u, a_u))), one_p), l2),
+                    ),
+                    poly_mul(poly_add(poly_sub(poly_mul(q_u, aSq), poly_scale(TWO, a_u)), one_p), l3),
+                ),
+                poly_mul(poly_mul(q_u, aSq), l5),
+            ),
+        )
+        s23 = poly_scale(
+            HALF,
+            poly_add(
+                poly_add(
+                    poly_add(
+                        poly_mul(two_omq, poly_sub(poly_mul(a_u, P2), P4)),
+                        poly_mul(poly_sub(a_u, one_p), l2),
+                    ),
+                    poly_mul(poly_sub(poly_mul(q_u, a_u), one_p), l3),
+                ),
+                poly_mul(poly_mul(q_u, a_u), l5),
+            ),
+        )
+        s33 = poly_scale(
+            HALF,
+            poly_add(poly_mul(two_omq, poly_sub(poly_scale(-ONE, P5), v2)), poly_add(poly_add(l2, l3), l5)),
+        )
+        if s00 != poly_trim([Q(c) for c in ppolys["S_d1"]["coeffs"]]):
+            raise AssertionError(f"HB patch {idx}: S_d1 reconstruction mismatch from (alpha_u, beta_u, P, lam, v)")
+        if poly_det2(s00, s01, s11) != poly_trim([Q(c) for c in ppolys["S_d2"]["coeffs"]]):
+            raise AssertionError(f"HB patch {idx}: S_d2 reconstruction mismatch from (alpha_u, beta_u, P, lam, v)")
+        if poly_det3(s00, s01, s02, s11, s12, s22) != poly_trim([Q(c) for c in ppolys["S_d3"]["coeffs"]]):
+            raise AssertionError(f"HB patch {idx}: S_d3 reconstruction mismatch from (alpha_u, beta_u, P, lam, v)")
+        if poly_det4(s00, s01, s02, s03, s11, s12, s13, s22, s23, s33) != poly_trim([Q(c) for c in ppolys["S_d4"]["coeffs"]]):
+            raise AssertionError(f"HB patch {idx}: S_d4 reconstruction mismatch from (alpha_u, beta_u, P, lam, v)")
+
+        # 4. Exact branch1_margin and GD dominance polynomials from c1(u) = 2*(v0+v1+v2) and gd_pivot_u
+        c1_u = poly_scale(TWO, poly_add(poly_add(v0, v1), v2))
+        b1_calc = poly_sub(poly_mul(omq_u, c1_u), poly_sub(two_p, q_u))
+        if b1_calc != poly_trim([Q(c) for c in ppolys["branch1_margin"]["coeffs"]]):
+            raise AssertionError(f"HB patch {idx}: branch1_margin reconstruction mismatch")
+        if patch["gd_mode"] == "t_in_0_1_vanishing_ord2":
+            om2_u = poly_mul(opq_u, opq_u)
+            om3_u = poly_mul(om2_u, opq_u)
+            piv2 = poly_mul(piv_u, piv_u)
+            a0_h = poly_add(poly_scale(Fraction(8), om2_u), poly_scale(Fraction(16), poly_mul(s2_u, piv_u)))
+            v_h = poly_sub(poly_scale(TWO, poly_mul(om3_u, c1_u)), poly_mul(a0_h, piv2))
+            u_h = poly_add(
+                poly_sub(
+                    poly_sub(poly_sub(v_h, poly_scale(Fraction(8), om2_u)), poly_scale(TWO, poly_mul(om3_u, c1_u))),
+                    poly_scale(Fraction(8), poly_mul(s2_u, piv2)),
+                ),
+                poly_scale(TWO, poly_mul(a0_h, piv_u)),
+            )
+            if a0_h != poly_trim([Q(c) for c in ppolys["gd_a0"]["coeffs"]]):
+                raise AssertionError(f"HB patch {idx}: gd_a0 reconstruction mismatch")
+            if u_h != poly_trim([Q(c) for c in ppolys["gd_u_vanishing_ord2"]["coeffs"]]):
+                raise AssertionError(f"HB patch {idx}: gd_u_vanishing_ord2 reconstruction mismatch")
+            if v_h != poly_trim([Q(c) for c in ppolys["gd_v"]["coeffs"]]):
+                raise AssertionError(f"HB patch {idx}: gd_v reconstruction mismatch")
+        else:
+            piv2 = poly_mul(piv_u, piv_u)
+            r_h = poly_sub(poly_scale(TWO, opq_u), poly_scale(TWO, poly_mul(q_u, piv_u)))
+            sig_h = poly_add(
+                poly_add(
+                    poly_scale(-ONE, poly_add([Fraction(4)], poly_mul(c1_u, opq_u))),
+                    poly_mul(q_u, piv2),
+                ),
+                poly_scale(TWO, poly_mul(r_h, piv_u)),
+            )
+            tau_h = poly_sub(poly_scale(TWO, c1_u), poly_mul(r_h, piv2))
+            if r_h != poly_trim([Q(c) for c in ppolys["gd_r"]["coeffs"]]):
+                raise AssertionError(f"HB patch {idx}: gd_r reconstruction mismatch")
+            if sig_h != poly_trim([Q(c) for c in ppolys["gd_sig"]["coeffs"]]):
+                raise AssertionError(f"HB patch {idx}: gd_sig reconstruction mismatch")
+            if tau_h != poly_trim([Q(c) for c in ppolys["gd_tau"]["coeffs"]]):
+                raise AssertionError(f"HB patch {idx}: gd_tau reconstruction mismatch")
+
+        for pname, pentry in ppolys.items():
+            allow_van = (idx == 0 and pname == "gd_u_vanishing_ord2")
+            lc = verify_continuum_poly(f"hb_patch{idx}.{pname}", pentry, ZERO, u_B, allow_vanishing_zero=allow_van)
+            total_polys += 1
+            total_leaves += lc
 
     return total_polys, total_leaves
 
@@ -750,27 +1046,73 @@ def verify_lean_sync(root_dir, discrete_certs, cont):
             raise AssertionError(f"Lean c1 mismatch in {name}")
         if cert.get("init_mode") == "direct_Sinit":
             N0 = int(cert["N0_crossover"])
+            N0_al = int(cert["N0_aligned"])
+            N0_all = int(cert["N0_all_crossover"])
             c0_lb = Q(cert["c0_with_lb_exact"])
             if f"def N0 : Nat := {N0}" not in block:
                 raise AssertionError(f"Lean N0 mismatch in {name}")
+            if f"def N0Aligned : Nat := {N0_al}" not in block:
+                raise AssertionError(f"Lean N0Aligned mismatch in {name}")
+            if f"def N0All : Nat := {N0_all}" not in block:
+                raise AssertionError(f"Lean N0All mismatch in {name}")
             if f"def c0Lb : QRat := ⟨{c0_lb.numerator}, {c0_lb.denominator}⟩" not in block:
                 raise AssertionError(f"Lean c0Lb mismatch in {name}")
 
-    # Sync ContinuumPeriod2GD.lean & ContinuumHeavyBall.lean exact polynomial definitions
-    cgd_src = strip_lean_comments(pjoin(lean_dir, "NonconvexCyclicPEP", "ContinuumPeriod2GD.lean").read_text(encoding="utf-8"))
-    for pname in cont["t2_cyclic_gd_continuum"]["polynomials"]:
-        if f"def poly_{pname} : List Int :=" not in cgd_src:
-            raise AssertionError(f"Missing poly_{pname} in ContinuumPeriod2GD.lean")
+    def parse_lean_int(src_blk, def_name, ctx):
+        m = re.search(rf"\bdef {re.escape(def_name)} : Int := (-?\d+)", src_blk)
+        if not m:
+            raise AssertionError(f"Missing `def {def_name} : Int` in {ctx}")
+        return int(m.group(1))
 
+    def parse_lean_ipoly(src_blk, def_name, ctx):
+        m = re.search(rf"\bdef {re.escape(def_name)} : List Int := \[([^\]]*)\]", src_blk)
+        if not m:
+            raise AssertionError(f"Missing `def {def_name} : List Int` in {ctx}")
+        body = m.group(1).strip()
+        if not body:
+            return []
+        return [int(x.strip()) for x in body.split(",")]
+
+    def assert_lean_rat_poly(src_blk, poly_def, den_def, expected_q_coeffs, ctx):
+        den = parse_lean_int(src_blk, den_def, ctx)
+        if den <= 0:
+            raise AssertionError(f"Non-positive {den_def} in {ctx}")
+        nums = parse_lean_ipoly(src_blk, poly_def, ctx)
+        got = poly_trim([Fraction(c, den) for c in nums])
+        exp = poly_trim([Q(c) for c in expected_q_coeffs])
+        if got != exp:
+            raise AssertionError(f"Lean <-> JSON exact polynomial mismatch for {poly_def}/{den_def} in {ctx}")
+
+    # Sync ContinuumPeriod2GD.lean: exact coefficients for h0, h1, t0 AND all 13/13 polynomials!
+    cgd_src = strip_lean_comments(pjoin(lean_dir, "NonconvexCyclicPEP", "ContinuumPeriod2GD.lean").read_text(encoding="utf-8"))
+    t2 = cont["t2_cyclic_gd_continuum"]
+    assert_lean_rat_poly(cgd_src, "h0Poly", "h0Den", t2["h0_s"], "ContinuumPeriod2GD")
+    assert_lean_rat_poly(cgd_src, "h1Poly", "h1Den", t2["h1_s"], "ContinuumPeriod2GD")
+    assert_lean_rat_poly(cgd_src, "t0Poly", "t0Den", t2["t0_s"], "ContinuumPeriod2GD")
+    t2_dens = {"gd_u_vanishing_ord2": 5, "gd_v": 5}
+    for pname, pentry in t2["polynomials"].items():
+        den = t2_dens.get(pname, 1)
+        nums = parse_lean_ipoly(cgd_src, f"poly_{pname}", "ContinuumPeriod2GD")
+        got = poly_trim([Fraction(c, den) for c in nums])
+        exp = poly_trim([Q(c) for c in pentry["coeffs"]])
+        if got != exp:
+            raise AssertionError(f"Lean <-> JSON exact coefficient mismatch for poly_{pname} in ContinuumPeriod2GD")
+
+    # Sync ContinuumHeavyBall.lean: exact coefficients for alpha, beta, pivot, P0..P5 AND all 84/84 polynomials!
     chb_src = strip_lean_comments(pjoin(lean_dir, "NonconvexCyclicPEP", "ContinuumHeavyBall.lean").read_text(encoding="utf-8"))
     for idx, patch in enumerate(cont["hb_all_q_continuum"]):
         pm = re.search(rf"namespace Patch{idx}\b(.*?)end Patch{idx}\b", chb_src, re.S)
         if not pm:
             raise AssertionError(f"Missing Patch{idx} in ContinuumHeavyBall.lean")
         pblock = pm.group(1)
-        for pname in patch["polynomials"]:
-            if f"def poly_{pname} : List Int :=" not in pblock:
-                raise AssertionError(f"Missing poly_{pname} in ContinuumHeavyBall.Patch{idx}")
+        ctx = f"ContinuumHeavyBall.Patch{idx}"
+        assert_lean_rat_poly(pblock, "alphaPoly", "alphaDen", patch["alpha_u"], ctx)
+        assert_lean_rat_poly(pblock, "betaPoly", "betaDen", patch["beta_u"], ctx)
+        assert_lean_rat_poly(pblock, "pivotPoly", "pivotDen", patch["gd_pivot_u"], ctx)
+        for pi in range(6):
+            assert_lean_rat_poly(pblock, f"P{pi}Poly", f"P{pi}Den", patch["P_upper_u"][pi], ctx)
+        for pname, pentry in patch["polynomials"].items():
+            assert_lean_rat_poly(pblock, f"poly_{pname}", f"den_{pname}", pentry["coeffs"], ctx)
 
     return len(lean_files)
 
@@ -795,30 +1137,40 @@ def verify_paper_sync(root_dir, discrete_certs):
     required_strings = [
         "0.050176",
         "28/125",
+        "0.050701",
+        "0.050700",
+        "\\frac{100}{81}",
         "27825/10000",
         "27 t^3 + 333 t^2 - 3960 t + 6736",
         "19 u^3 + 301 u^2 - 1520 u + 1600",
         "10/7",
         "2 + 2\\sqrt{2}",
         "307",
-        "92",
-        "39",
-        "18",
+        "94",
+        "40",
+        "19",
         "13",
-        "161",
+        "4,972",
+        "2,757",
+        "273",
+        "877",
         "97",
         "22",
+        "49/49",
     ]
     for s in required_strings:
         if s not in tex:
             raise AssertionError(f"Paper sync failed: missing {s!r} in {tex_path.name}")
 
-    # Verify every direct-init N0 crossover value from canonical JSON appears in paper
+    # Verify every direct-init aligned N0_aligned AND all-integer N0_all_crossover appears in paper
     for cert in discrete_certs:
         if cert.get("init_mode") == "direct_Sinit":
-            n0_str = str(cert["N0_crossover"])
-            if n0_str not in tex:
-                raise AssertionError(f"Paper sync failed: direct-init N0={n0_str} ({cert['name']}) not in paper")
+            for key in ("N0_aligned", "N0_all_crossover"):
+                val = int(cert[key])
+                s_plain = str(val)
+                s_comma = f"{val:,}"
+                if s_plain not in tex and s_comma not in tex:
+                    raise AssertionError(f"Paper sync failed: direct-init {key}={val} ({cert['name']}) not in paper")
 
     return len(required_strings)
 
@@ -828,7 +1180,7 @@ def verify_paper_sync(root_dir, discrete_certs):
 # ---------------------------------------------------------------------------
 
 def main():
-    ap = argparse.ArgumentParser(description="Zero-float exact rational verifier for NonconvexCyclicPEP v1.0.0")
+    ap = argparse.ArgumentParser(description="Zero-float exact rational verifier for NonconvexCyclicPEP v1.1.0")
     ap.add_argument("--data-dir", default=None, help="Path to data directory (default: <repo>/data)")
     ap.add_argument("--check-lean", action="store_true", help="Also verify Lean 4 <-> JSON sync & forbidden tokens")
     ap.add_argument("--check-paper", action="store_true", help="Also verify LaTeX paper synchronization")

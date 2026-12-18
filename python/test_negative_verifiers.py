@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 """
-Negative Tamper Regression Suite (20/20 Python+C99, 30/30 with Julia) for NonconvexCyclicPEP v1.0.0.
+Negative Tamper Regression Suite (30/30 Python+C99, 45/45 with Julia + Lean/SHA256 tamper)
+for NonconvexCyclicPEP v1.1.0.
 
 Zero-float AST-clean Python (0 float literals, 0 bare '/', 0 float() calls).
-Constructs 10 adversarial tampered certificates in a temporary directory and asserts
-that EVERY verifier chain strictly rejects EVERY tampered input (non-zero exit code).
+Constructs 15 adversarial tampered certificates (including the exact referee alpha = -100
+attack with recomputed SHA-256 manifest, beta/h0/gd_pivot tampers, forged N0_all_crossover,
+and Lean coefficient tampers) in a temporary directory and asserts that EVERY verifier chain
+strictly rejects EVERY tampered input (non-zero exit code).
 """
 
 import argparse
 import copy
+import hashlib
 import json
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -122,7 +127,95 @@ def build_tampered_cases(data_dir, tmp_dir):
     save_json(p10, k10)
     cases.append(("neg_10_continuum_patch_gap", "continuum", p10))
 
+    # 11. EXACT REFEREE ATTACK: mutate Patch 0 alpha_u from ["19/10"] to ["-100"]
+    k11 = copy.deepcopy(cont)
+    k11["hb_all_q_continuum"][0]["alpha_u"] = ["-100"]
+    p11 = pjoin(tmp_dir, "neg_11_referee_alpha_m100.json")
+    save_json(p11, k11)
+    cases.append(("neg_11_referee_alpha_m100", "continuum", p11))
+
+    # 12. Mutate Patch 1 beta_u[0] (must fail 4x4 S_sc reconstruction!)
+    k12 = copy.deepcopy(cont)
+    k12["hb_all_q_continuum"][1]["beta_u"][0] = qstr(Fraction(k12["hb_all_q_continuum"][1]["beta_u"][0]) + Fraction(1, 100))
+    p12 = pjoin(tmp_dir, "neg_12_tampered_hb_beta.json")
+    save_json(p12, k12)
+    cases.append(("neg_12_tampered_hb_beta", "continuum", p12))
+
+    # 13. Mutate Period-2 GD h0_s[0] (must fail 13-poly symbolic reconstruction!)
+    k13 = copy.deepcopy(cont)
+    k13["t2_cyclic_gd_continuum"]["h0_s"][0] = qstr(Fraction(k13["t2_cyclic_gd_continuum"]["h0_s"][0]) + Fraction(1, 100))
+    p13 = pjoin(tmp_dir, "neg_13_tampered_t2_h0.json")
+    save_json(p13, k13)
+    cases.append(("neg_13_tampered_t2_h0", "continuum", p13))
+
+    # 14. Forged unconditional all-integer crossover threshold N0_all_crossover = 4
+    c14 = copy.deepcopy(hb3)
+    c14["N0_all_crossover"] = 4
+    p14 = pjoin(tmp_dir, "neg_14_forged_N0_all.json")
+    save_json(p14, c14)
+    cases.append(("neg_14_forged_N0_all", "cert", p14))
+
+    # 15. Mutate Patch 2 gd_pivot_u[0] (must fail GD polynomial reconstruction!)
+    k15 = copy.deepcopy(cont)
+    k15["hb_all_q_continuum"][2]["gd_pivot_u"][0] = qstr(Fraction(k15["hb_all_q_continuum"][2]["gd_pivot_u"][0]) + Fraction(1, 10))
+    p15 = pjoin(tmp_dir, "neg_15_tampered_gd_pivot.json")
+    save_json(p15, k15)
+    cases.append(("neg_15_tampered_gd_pivot", "continuum", p15))
+
     return cases
+
+
+def run_recomputed_sha256_alpha_attack(data_dir, tmp_dir, chains, repo_root, c99_bin):
+    """Exact referee full-manifest attack: mutate alpha_u = -100 AND recompute SHA256SUMS.txt."""
+    atk_dir = pjoin(tmp_dir, "alpha_m100_manifest_attack")
+    shutil.copytree(data_dir, atk_dir)
+    cpath = pjoin(atk_dir, "continuum_certificates.json")
+    cont = load_json(cpath)
+    cont["hb_all_q_continuum"][0]["alpha_u"] = ["-100"]
+    save_json(cpath, cont)
+    # Recompute SHA256SUMS.txt so manifest integrity passes — symbolic reconstruction MUST reject!
+    lines = []
+    for p in sorted(atk_dir.glob("*.json")):
+        h = hashlib.sha256(p.read_bytes()).hexdigest()
+        lines.append(f"{h}  {p.name}")
+    pjoin(atk_dir, "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    rejected = 0
+    for ch in chains:
+        if ch == "python":
+            cmd = [sys.executable, str(pjoin(repo_root, "python", "verify_cyclic_pep.py")), "--data-dir", str(atk_dir)]
+        elif ch == "c99":
+            cmd = [str(c99_bin), str(atk_dir)]
+        elif ch == "julia":
+            cmd = ["julia", "--startup-file=no", str(pjoin(repo_root, "julia", "verify_cyclic_pep.jl")), str(atk_dir)]
+        else:
+            raise ValueError(f"Unknown chain: {ch}")
+        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        if res.returncode == 0:
+            raise AssertionError(f"[{ch}] FAILED to reject recomputed-SHA256 alpha=-100 attack!")
+        rejected += 1
+    return rejected
+
+
+def run_lean_coeff_tamper_test(repo_root, tmp_dir):
+    """Verify Python --check-lean rejects a 1-coefficient tamper inside ContinuumHeavyBall.lean."""
+    fake_root = pjoin(tmp_dir, "lean_tamper_repo")
+    shutil.copytree(pjoin(repo_root, "lean", "NonconvexCyclicPEP"), pjoin(fake_root, "lean", "NonconvexCyclicPEP"))
+    shutil.copytree(pjoin(repo_root, "data"), pjoin(fake_root, "data"))
+    hb_lean = pjoin(fake_root, "lean", "NonconvexCyclicPEP", "ContinuumHeavyBall.lean")
+    txt = hb_lean.read_text(encoding="utf-8")
+    if "def alphaPoly : List Int := [19]" not in txt:
+        raise AssertionError("Expected Patch0 alphaPoly := [19] in ContinuumHeavyBall.lean")
+    hb_lean.write_text(txt.replace("def alphaPoly : List Int := [19]", "def alphaPoly : List Int := [-100]", 1), encoding="utf-8")
+    sys.path.insert(0, str(pjoin(repo_root, "python")))
+    import verify_cyclic_pep as vcp
+    cont = load_json(pjoin(fake_root, "data", "continuum_certificates.json"))
+    disc = [load_json(p) for p in sorted(pjoin(fake_root, "data").glob("*.json")) if p.name != "continuum_certificates.json"]
+    try:
+        vcp.verify_lean_sync(fake_root, disc, cont)
+    except AssertionError:
+        return 1
+    raise AssertionError("verify_lean_sync FAILED to reject alphaPoly := [-100] tamper in ContinuumHeavyBall.lean!")
 
 
 def run_chain_negative(chain, cases, repo_root, c99_bin):
@@ -162,7 +255,13 @@ def main():
             n_ok = run_chain_negative(ch, cases, repo_root, args.c99_bin)
             total_passed += n_ok
             summary.append(f"{ch}={n_ok}/{len(cases)}")
-        print(f"PASS [Negative Tamper Suite]: {total_passed}/{len(cases) * len(chains)} rejected ({', '.join(summary)})")
+        n_sha = run_recomputed_sha256_alpha_attack(data_dir, tmp, chains, repo_root, args.c99_bin)
+        n_lean = run_lean_coeff_tamper_test(repo_root, tmp)
+        print(
+            f"PASS [Negative Tamper Suite]: {total_passed}/{len(cases) * len(chains)} single-file rejected "
+            f"({', '.join(summary)}) | Recomputed-SHA256 alpha=-100 rejected ({n_sha}/{len(chains)}) | "
+            f"Lean coeff tamper rejected ({n_lean}/1)"
+        )
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@ cff-version: 1.2.0
 title: "Periodic Stepsizes, Hypoconvex Phase Transitions, and Full-Continuum Heavy-Ball Dominance on Nonconvex Smooth Functions: A Pure-Kernel Lean 4.37.0 Formalization"
 message: "If you use this Lean 4 formalization, exact rational certificates, or verification suite, please cite it using the metadata below."
 type: software
-version: "1.0.0"
+version: "1.1.0"
 date-released: "2026-12-18"
 license: MIT
 authors:

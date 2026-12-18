@@ -1713,6 +1713,168 @@ theorem sylvester4_schur_nonneg
     rw [hrhs, c11, c22, c33, c12, c13, c23, add_zero, add_zero, add_zero, add_zero, add_zero, add_zero]
   exact nonneg_of_mul_nonneg_left hd1 (by rw [hquad_id]; exact add_nonneg (nsq_nonneg w) hschur)
 
+/-- Exact `4 × 4` determinant of symmetric matrix via cofactor expansion along row 0. -/
+def det4 (s00 s01 s02 s03 s11 s12 s13 s22 s23 s33 : K) : K :=
+  let c0 := s11 * (s22 * s33 - s23 * s23) - s12 * (s12 * s33 - s23 * s13) + s13 * (s12 * s23 - s22 * s13)
+  let c1 := s01 * (s22 * s33 - s23 * s23) - s12 * (s02 * s33 - s23 * s03) + s13 * (s02 * s23 - s22 * s03)
+  let c2 := s01 * (s12 * s33 - s23 * s13) - s11 * (s02 * s33 - s23 * s03) + s13 * (s02 * s13 - s12 * s03)
+  let c3 := s01 * (s12 * s23 - s22 * s13) - s11 * (s02 * s23 - s22 * s03) + s12 * (s02 * s13 - s12 * s03)
+  s00 * c0 - s01 * c1 + s02 * c2 - s03 * c3
+
+/-- Sylvester determinant identity: the `3 × 3` determinant of the scaled Schur complement
+    `T = s00 * S_{1..3, 1..3} - s0 * s0ᵀ` equals `s00² * det4(S)`. -/
+theorem det3_schur_eq_sq_mul_det4 (s00 s01 s02 s03 s11 s12 s13 s22 s23 s33 : K) :
+    det3 (s00 * s11 - s01 * s01) (s00 * s12 - s01 * s02) (s00 * s13 - s01 * s03)
+         (s00 * s22 - s02 * s02) (s00 * s23 - s02 * s03) (s00 * s33 - s03 * s03) =
+      (s00 * s00) * det4 s00 s01 s02 s03 s11 s12 s13 s22 s23 s33 := by
+  -- Use multilinearity of 3x3 determinant on rows R_i = s00 * A_i - s0i * v where v = (s01, s02, s03):
+  -- Any two rows containing v give 0 (linearly dependent!), so:
+  -- det(s00*A1 - s01*v, s00*A2 - s02*v, s00*A3 - s03*v)
+  -- = s00^3 * det(A1, A2, A3) - s00^2 * (s01*det(v, A2, A3) + s02*det(A1, v, A3) + s03*det(A1, A2, v))
+  -- = s00^2 * (s00 * c0 - s01 * c1 + s02 * c2 - s03 * c3)!
+  let d3 := fun (a1 a2 a3 b1 b2 b3 c1 c2 c3 : K) =>
+    a1 * (b2 * c3 - b3 * c2) - a2 * (b1 * c3 - b3 * c1) + a3 * (b1 * c2 - b2 * c1)
+  have hd3_row1 : ∀ a1 a2 a3 p1 p2 p3 b1 b2 b3 c1 c2 c3 : K,
+      d3 (a1 - p1) (a2 - p2) (a3 - p3) b1 b2 b3 c1 c2 c3 =
+      d3 a1 a2 a3 b1 b2 b3 c1 c2 c3 - d3 p1 p2 p3 b1 b2 b3 c1 c2 c3 := by
+    intro a1 a2 a3 p1 p2 p3 b1 b2 b3 c1 c2 c3
+    simp only [d3, OrderedField.sub_eq_add_neg, right_distrib, neg_mul, neg_add, neg_neg]; ac_rfl
+  have hd3_row2 : ∀ a1 a2 a3 b1 b2 b3 q1 q2 q3 c1 c2 c3 : K,
+      d3 a1 a2 a3 (b1 - q1) (b2 - q2) (b3 - q3) c1 c2 c3 =
+      d3 a1 a2 a3 b1 b2 b3 c1 c2 c3 - d3 a1 a2 a3 q1 q2 q3 c1 c2 c3 := by
+    intro a1 a2 a3 b1 b2 b3 q1 q2 q3 c1 c2 c3
+    simp only [d3, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, right_distrib,
+               mul_neg, neg_mul, neg_add, neg_neg]; ac_rfl
+  have hd3_row3 : ∀ a1 a2 a3 b1 b2 b3 c1 c2 c3 r1 r2 r3 : K,
+      d3 a1 a2 a3 b1 b2 b3 (c1 - r1) (c2 - r2) (c3 - r3) =
+      d3 a1 a2 a3 b1 b2 b3 c1 c2 c3 - d3 a1 a2 a3 b1 b2 b3 r1 r2 r3 := by
+    intro a1 a2 a3 b1 b2 b3 c1 c2 c3 r1 r2 r3
+    simp only [d3, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg, neg_add, neg_neg]; ac_rfl
+  have hd3_scale1 : ∀ k a1 a2 a3 b1 b2 b3 c1 c2 c3 : K,
+      d3 (k * a1) (k * a2) (k * a3) b1 b2 b3 c1 c2 c3 = k * d3 a1 a2 a3 b1 b2 b3 c1 c2 c3 := by
+    intro k a1 a2 a3 b1 b2 b3 c1 c2 c3
+    simp only [d3, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg, OrderedField.mul_assoc]
+  have hd3_scale2 : ∀ k a1 a2 a3 b1 b2 b3 c1 c2 c3 : K,
+      d3 a1 a2 a3 (k * b1) (k * b2) (k * b3) c1 c2 c3 = k * d3 a1 a2 a3 b1 b2 b3 c1 c2 c3 := by
+    intro k a1 a2 a3 b1 b2 b3 c1 c2 c3
+    simp only [d3, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg]
+    have t1 : a1 * (k * b2 * c3) = k * (a1 * (b2 * c3)) := by ac_rfl
+    have t2 : a1 * (k * b3 * c2) = k * (a1 * (b3 * c2)) := by ac_rfl
+    have t3 : a2 * (k * b1 * c3) = k * (a2 * (b1 * c3)) := by ac_rfl
+    have t4 : a2 * (k * b3 * c1) = k * (a2 * (b3 * c1)) := by ac_rfl
+    have t5 : a3 * (k * b1 * c2) = k * (a3 * (b1 * c2)) := by ac_rfl
+    have t6 : a3 * (k * b2 * c1) = k * (a3 * (b2 * c1)) := by ac_rfl
+    rw [t1, t2, t3, t4, t5, t6]
+  have hd3_scale3 : ∀ k a1 a2 a3 b1 b2 b3 c1 c2 c3 : K,
+      d3 a1 a2 a3 b1 b2 b3 (k * c1) (k * c2) (k * c3) = k * d3 a1 a2 a3 b1 b2 b3 c1 c2 c3 := by
+    intro k a1 a2 a3 b1 b2 b3 c1 c2 c3
+    simp only [d3, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg]
+    have t1 : a1 * (b2 * (k * c3)) = k * (a1 * (b2 * c3)) := by ac_rfl
+    have t2 : a1 * (b3 * (k * c2)) = k * (a1 * (b3 * c2)) := by ac_rfl
+    have t3 : a2 * (b1 * (k * c3)) = k * (a2 * (b1 * c3)) := by ac_rfl
+    have t4 : a2 * (b3 * (k * c1)) = k * (a2 * (b3 * c1)) := by ac_rfl
+    have t5 : a3 * (b1 * (k * c2)) = k * (a3 * (b1 * c2)) := by ac_rfl
+    have t6 : a3 * (b2 * (k * c1)) = k * (a3 * (b2 * c1)) := by ac_rfl
+    rw [t1, t2, t3, t4, t5, t6]
+  have hd3_dup12 : ∀ v1 v2 v3 c1 c2 c3 : K, d3 v1 v2 v3 v1 v2 v3 c1 c2 c3 = 0 := by
+    intro v1 v2 v3 c1 c2 c3
+    simp only [d3, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg, neg_add, neg_neg]
+    have m1 : v1 * (v2 * c3) = v2 * (v1 * c3) := by ac_rfl
+    have m2 : v1 * (v3 * c2) = v3 * (v1 * c2) := by ac_rfl
+    have m3 : v2 * (v3 * c1) = v3 * (v2 * c1) := by ac_rfl
+    rw [m1, m2, m3]
+    have r : (v2 * (v1 * c3) + -(v3 * (v1 * c2))) + (-(v2 * (v1 * c3)) + v3 * (v2 * c1)) +
+        (v3 * (v1 * c2) + -(v3 * (v2 * c1))) =
+      (v2 * (v1 * c3) + -(v2 * (v1 * c3))) + (v3 * (v1 * c2) + -(v3 * (v1 * c2))) +
+        (v3 * (v2 * c1) + -(v3 * (v2 * c1))) := by ac_rfl
+    rw [r, OrderedField.add_neg_cancel, OrderedField.add_neg_cancel, OrderedField.add_neg_cancel, add_zero, add_zero]
+  have hd3_dup13 : ∀ v1 v2 v3 b1 b2 b3 : K, d3 v1 v2 v3 b1 b2 b3 v1 v2 v3 = 0 := by
+    intro v1 v2 v3 b1 b2 b3
+    simp only [d3, OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg, neg_add, neg_neg]
+    have m1 : v1 * (b2 * v3) = v3 * (b2 * v1) := by ac_rfl
+    have m2 : v1 * (b3 * v2) = v2 * (b3 * v1) := by ac_rfl
+    have m3 : v2 * (b1 * v3) = v3 * (b1 * v2) := by ac_rfl
+    rw [m1, m2, m3]
+    have r : (v3 * (b2 * v1) + -(v2 * (b3 * v1))) + (-(v3 * (b1 * v2)) + v2 * (b3 * v1)) +
+        (v3 * (b1 * v2) + -(v3 * (b2 * v1))) =
+      (v3 * (b2 * v1) + -(v3 * (b2 * v1))) + (v2 * (b3 * v1) + -(v2 * (b3 * v1))) +
+        (v3 * (b1 * v2) + -(v3 * (b1 * v2))) := by ac_rfl
+    rw [r, OrderedField.add_neg_cancel, OrderedField.add_neg_cancel, OrderedField.add_neg_cancel, add_zero, add_zero]
+  have hd3_dup23 : ∀ a1 a2 a3 v1 v2 v3 : K, d3 a1 a2 a3 v1 v2 v3 v1 v2 v3 = 0 := by
+    intro a1 a2 a3 v1 v2 v3
+    simp only [d3, OrderedField.sub_eq_add_neg]
+    have c1 : v2 * v3 + -(v3 * v2) = 0 := by rw [OrderedField.mul_comm v3 v2, OrderedField.add_neg_cancel]
+    have c2 : v1 * v3 + -(v3 * v1) = 0 := by rw [OrderedField.mul_comm v3 v1, OrderedField.add_neg_cancel]
+    have c3 : v1 * v2 + -(v2 * v1) = 0 := by rw [OrderedField.mul_comm v2 v1, OrderedField.add_neg_cancel]
+    rw [c1, c2, c3, mul_zero, mul_zero, mul_zero, neg_zero, add_zero, add_zero]
+  have hgoal_lhs :
+      det3 (s00 * s11 - s01 * s01) (s00 * s12 - s01 * s02) (s00 * s13 - s01 * s03)
+           (s00 * s22 - s02 * s02) (s00 * s23 - s02 * s03) (s00 * s33 - s03 * s03) =
+      d3 (s00 * s11 - s01 * s01) (s00 * s12 - s01 * s02) (s00 * s13 - s01 * s03)
+         (s00 * s12 - s02 * s01) (s00 * s22 - s02 * s02) (s00 * s23 - s02 * s03)
+         (s00 * s13 - s03 * s01) (s00 * s23 - s03 * s02) (s00 * s33 - s03 * s03) := by
+    unfold det3; dsimp only [d3]
+    have e1 : s01 * s02 = s02 * s01 := OrderedField.mul_comm _ _
+    have e2 : s01 * s03 = s03 * s01 := OrderedField.mul_comm _ _
+    have e3 : s02 * s03 = s03 * s02 := OrderedField.mul_comm _ _
+    rw [e1, e2, e3]
+  rw [hgoal_lhs]
+  rw [hd3_row1, hd3_row2, hd3_row2, hd3_row3, hd3_row3, hd3_row3, hd3_row3]
+  simp only [hd3_scale1, hd3_scale2, hd3_scale3, hd3_dup12, hd3_dup13, hd3_dup23,
+             mul_zero, sub_zero]
+  -- Match the 4 surviving terms with (s00 * s00) * det4:
+  have hterm1 : d3 s01 s02 s03 s12 s22 s23 s13 s23 s33 =
+      s01 * (s22 * s33 - s23 * s23) - s12 * (s02 * s33 - s23 * s03) + s13 * (s02 * s23 - s22 * s03) := by
+    dsimp only [d3]
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg, neg_add, neg_neg]
+    have t1 : s02 * (s12 * s33) = s12 * (s02 * s33) := by ac_rfl
+    have t2 : s02 * (s23 * s13) = s13 * (s02 * s23) := by ac_rfl
+    have t3 : s03 * (s12 * s23) = s12 * (s23 * s03) := by ac_rfl
+    have t4 : s03 * (s22 * s13) = s13 * (s22 * s03) := by ac_rfl
+    rw [t1, t2, t3, t4]; ac_rfl
+  have hterm2 : d3 s11 s12 s13 s01 s02 s03 s13 s23 s33 =
+      -(s01 * (s12 * s33 - s23 * s13) - s11 * (s02 * s33 - s23 * s03) + s13 * (s02 * s13 - s12 * s03)) := by
+    dsimp only [d3]
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg, neg_add, neg_neg]
+    have t1 : s11 * (s02 * s33) = s11 * (s02 * s33) := rfl
+    have t2 : s11 * (s03 * s23) = s11 * (s23 * s03) := by ac_rfl
+    have t3 : s12 * (s01 * s33) = s01 * (s12 * s33) := by ac_rfl
+    have t4 : s12 * (s03 * s13) = s13 * (s12 * s03) := by ac_rfl
+    have t5 : s13 * (s01 * s23) = s01 * (s23 * s13) := by ac_rfl
+    have t6 : s13 * (s02 * s13) = s13 * (s02 * s13) := rfl
+    rw [t2, t3, t4, t5]; ac_rfl
+  have hterm3 : d3 s11 s12 s13 s12 s22 s23 s01 s02 s03 =
+      s01 * (s12 * s23 - s22 * s13) - s11 * (s02 * s23 - s22 * s03) + s12 * (s02 * s13 - s12 * s03) := by
+    dsimp only [d3]
+    simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg, neg_add, neg_neg]
+    have t1 : s11 * (s22 * s03) = s11 * (s22 * s03) := rfl
+    have t2 : s11 * (s23 * s02) = s11 * (s02 * s23) := by ac_rfl
+    have t3 : s12 * (s12 * s03) = s12 * (s12 * s03) := rfl
+    have t4 : s12 * (s23 * s01) = s01 * (s12 * s23) := by ac_rfl
+    have t5 : s13 * (s12 * s02) = s12 * (s02 * s13) := by ac_rfl
+    have t6 : s13 * (s22 * s01) = s01 * (s22 * s13) := by ac_rfl
+    rw [t2, t4, t5, t6]; ac_rfl
+  have hterm0 : d3 s11 s12 s13 s12 s22 s23 s13 s23 s33 =
+      s11 * (s22 * s33 - s23 * s23) - s12 * (s12 * s33 - s23 * s13) + s13 * (s12 * s23 - s22 * s13) := by
+    dsimp only [d3]
+  rw [hterm0, hterm1, hterm2, hterm3]
+  unfold det4
+  simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_neg, neg_neg, neg_add]
+  ac_rfl
+
+/-- Direct `4 × 4` symmetric matrix Sylvester PSD theorem using standard leading minors `d1, d2, d3, d4`! -/
+theorem sylvester4_nonneg
+    {s00 s01 s02 s03 s11 s12 s13 s22 s23 s33 : K}
+    (hd1 : 0 < s00)
+    (hd2 : 0 < s00 * s11 - s01 * s01)
+    (hd3 : 0 < det3 s00 s01 s02 s11 s12 s22)
+    (hd4 : 0 ≤ det4 s00 s01 s02 s03 s11 s12 s13 s22 s23 s33)
+    (z0 z1 z2 z3 : E) :
+    0 ≤ quad4 s00 s01 s02 s03 s11 s12 s13 s22 s23 s33 z0 z1 z2 z3 := by
+  apply sylvester4_schur_nonneg hd1 hd2 hd3
+  rw [det3_schur_eq_sq_mul_det4]
+  exact OrderedField.mul_nonneg (sq_nonneg s00) hd4
+
 /-! ### General Finite-Sum Quadratic Form & Exact Factored `Wᵀ D W` PSD Theorem -/
 
 def vecSum (d : Nat) (f : Fin d → E) : E :=
@@ -1837,6 +1999,145 @@ theorem factored_quadMat_nonneg {d r : Nat}
     rw [ip_smul_right]; ac_rfl
   rw [hid]
   exact kSum_nonneg (fun k => OrderedField.mul_nonneg (hD k) (nsq_nonneg _))
+
+theorem kSum_sub {d : Nat} (f g : Fin d → K) :
+    kSum d (fun i => f i - g i) = kSum d f - kSum d g := by
+  unfold kSum
+  suffices ∀ (k : Nat) (hk : k ≤ d),
+      kSum.go d (fun i => f i - g i) k hk = kSum.go d f k hk - kSum.go d g k hk from
+    this d (Nat.le_refl d)
+  intro k
+  induction k with
+  | zero => intro _; simp [kSum.go, sub_self]
+  | succ m ih =>
+    intro hk
+    simp only [kSum.go]
+    rw [ih (Nat.le_of_succ_le hk)]
+    simp only [OrderedField.sub_eq_add_neg, neg_add]
+    ac_rfl
+
+theorem kSum_zero {d : Nat} : kSum d (fun _ : Fin d => (0 : K)) = 0 := by
+  unfold kSum
+  suffices ∀ (k : Nat) (hk : k ≤ d), kSum.go d (fun _ => (0 : K)) k hk = 0 from this d (Nat.le_refl d)
+  intro k
+  induction k with
+  | zero => intro _; rfl
+  | succ m ih => intro hk; simp only [kSum.go, ih (Nat.le_of_succ_le hk), add_zero]
+
+theorem kSum_single {d : Nat} (j : Fin d) (v : K) :
+    kSum d (fun i => if i.val == j.val then v else (0 : K)) = v := by
+  unfold kSum
+  suffices ∀ (k : Nat) (hk : k ≤ d),
+      kSum.go d (fun i => if i.val == j.val then v else (0 : K)) k hk =
+        if j.val < k then v else 0 by
+    have h := this d (Nat.le_refl d)
+    simp only [j.isLt, ↓reduceIte] at h
+    exact h
+  intro k
+  induction k with
+  | zero => intro _; simp [kSum.go]
+  | succ m ih =>
+    intro hk
+    simp only [kSum.go, ih (Nat.le_of_succ_le hk)]
+    by_cases hlt : j.val < m
+    · have hne : (m == j.val) = false := by
+        cases h : (m == j.val) with
+        | true => exfalso; have := beq_iff_eq.mp h; omega
+        | false => rfl
+      have hlt2 : j.val < m + 1 := by omega
+      simp [hlt, hlt2, hne, add_zero]
+    · by_cases heq : j.val = m
+      · have hbe : (m == j.val) = true := beq_iff_eq.mpr heq.symm
+        have hlt2 : j.val < m + 1 := by omega
+        simp [hlt, hlt2, hbe, OrderedField.zero_add]
+      · have hbe : (m == j.val) = false := by
+          cases h : (m == j.val) with
+          | true => exfalso; exact heq (beq_iff_eq.mp h).symm
+          | false => rfl
+        have hlt2 : ¬ j.val < m + 1 := by omega
+        simp [hlt, hlt2, hbe, add_zero]
+
+theorem quadMat_congr {d : Nat} {M1 M2 : Fin d → Fin d → K} (h : ∀ i j, M1 i j = M2 i j) (z : Fin d → E) :
+    quadMat d M1 z = quadMat d M2 z := by
+  unfold quadMat
+  apply kSum_congr; intro i
+  apply kSum_congr; intro j
+  rw [h i j]
+
+theorem quadMat_add {d : Nat} (M1 M2 : Fin d → Fin d → K) (z : Fin d → E) :
+    quadMat d (fun i j => M1 i j + M2 i j) z = quadMat d M1 z + quadMat d M2 z := by
+  unfold quadMat
+  rw [← kSum_add]
+  apply kSum_congr; intro i
+  rw [← kSum_add]
+  apply kSum_congr; intro j
+  rw [right_distrib]
+
+theorem quadMat_sub {d : Nat} (M1 M2 : Fin d → Fin d → K) (z : Fin d → E) :
+    quadMat d (fun i j => M1 i j - M2 i j) z = quadMat d M1 z - quadMat d M2 z := by
+  unfold quadMat
+  rw [← kSum_sub]
+  apply kSum_congr; intro i
+  rw [← kSum_sub]
+  apply kSum_congr; intro j
+  rw [right_distrib_sub]
+
+theorem quadMat_scale {d : Nat} (c : K) (M : Fin d → Fin d → K) (z : Fin d → E) :
+    quadMat d (fun i j => c * M i j) z = c * quadMat d M z := by
+  unfold quadMat
+  rw [kSum_mul_left]
+  apply kSum_congr; intro i
+  rw [kSum_mul_left]
+  apply kSum_congr; intro j
+  rw [OrderedField.mul_assoc]
+
+theorem quadMat_zero {d : Nat} (z : Fin d → E) :
+    quadMat d (fun _ _ => (0 : K)) z = 0 := by
+  unfold quadMat
+  have h1 : ∀ i : Fin d, kSum d (fun j => (0 : K) * InnerSpace.ip (z i) (z j)) = 0 := by
+    intro i
+    rw [kSum_congr (fun j => zero_mul _)]
+    exact kSum_zero
+  rw [kSum_congr h1]
+  exact kSum_zero
+
+theorem quadMat_single {d : Nat} (r : Fin d) (c : K) (z : Fin d → E) :
+    quadMat d (fun i j => if i.val == r.val && j.val == r.val then c else (0 : K)) z = c * nsq (z r) := by
+  unfold quadMat nsq
+  have h1 : ∀ i : Fin d,
+      kSum d (fun j => (if i.val == r.val && j.val == r.val then c else (0 : K)) * InnerSpace.ip (z i) (z j)) =
+      if i.val == r.val then c * InnerSpace.ip (z r) (z r) else 0 := by
+    intro i
+    by_cases hi : i.val == r.val
+    · have hir : i = r := Fin.ext (beq_iff_eq.mp hi)
+      subst hir
+      simp only [hi, Bool.true_and, ↓reduceIte]
+      have h2 : ∀ j : Fin d,
+          (if j.val == i.val then c else (0 : K)) * InnerSpace.ip (z i) (z j) =
+          if j.val == i.val then c * InnerSpace.ip (z i) (z i) else 0 := by
+        intro j
+        by_cases hj : j.val == i.val
+        · have hji : j = i := Fin.ext (beq_iff_eq.mp hj)
+          subst hji; simp
+        · simp [hj, zero_mul]
+      rw [kSum_congr h2]
+      exact kSum_single i (c * InnerSpace.ip (z i) (z i))
+    · simp only [hi, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+      rw [kSum_congr (fun j => zero_mul _)]
+      exact kSum_zero
+  rw [kSum_congr h1]
+  exact kSum_single r (c * InnerSpace.ip (z r) (z r))
+
+theorem ip_linComb_eq {d : Nat} (u v : Fin d → K) (z : Fin d → E) :
+    InnerSpace.ip (vecSum d (fun i => InnerSpace.smul (u i) (z i)))
+                  (vecSum d (fun j => InnerSpace.smul (v j) (z j))) =
+      quadMat d (fun i j => u i * v j) z := by
+  unfold quadMat
+  rw [ip_vecSum_left]
+  apply kSum_congr; intro i
+  rw [InnerSpace.ip_smul_left, ip_vecSum_right, kSum_mul_left]
+  apply kSum_congr; intro j
+  rw [ip_smul_right, OrderedField.mul_assoc]
 
 end InnerSpaceProps
 

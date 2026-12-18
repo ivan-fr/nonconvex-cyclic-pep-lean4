@@ -1,6 +1,6 @@
 #!/usr/bin/env julia
 #=
-Independent Zero-Float Exact-Rational Verifier (Chain 3) for NonconvexCyclicPEP v1.0.0.
+Independent Zero-Float Exact-Rational Verifier (Chain 3) for NonconvexCyclicPEP v1.1.0.
 
 Uses strictly Julia Base stdlib (`BigInt`, `Rational{BigInt}`), ZERO external packages,
 and ZERO floating-point arithmetic. Independently verifies:
@@ -438,6 +438,20 @@ function verify_discrete_hb(cert::Dict{String, Any})
         @assert N0 > 0
         c1_eff = c1 + (c0_lb - R1) // Rational{BigInt}(N0)
         verify_gd_sos(q, c1_eff, cert["crossover_gd_sos"], "$name.crossover_gd_sos")
+
+        N0_al = Int(cert["N0_aligned"])
+        @assert N0_al >= N0 && mod(N0_al, T) == 1 && N0_al >= T + 1 "$name: invalid N0_aligned"
+        c1_eff_al = c1 + (c0_lb - R1) // Rational{BigInt}(N0_al)
+        verify_gd_sos(q, c1_eff_al, cert["crossover_aligned_gd_sos"], "$name.crossover_aligned_gd_sos")
+
+        c0_all_no = parse_q(cert["c0_all_no_lb_exact"])
+        c0_all_lb = parse_q(cert["c0_all_with_lb_exact"])
+        @assert c0_all_no == c0_no - Rational{BigInt}(T - 1) * c1 "$name: c0_all_no mismatch"
+        @assert c0_all_lb == c0_lb - Rational{BigInt}(T - 1) * c1 "$name: c0_all_lb mismatch"
+        N0_all = Int(cert["N0_all_crossover"])
+        @assert N0_all >= T + 1 "$name: invalid N0_all_crossover"
+        c1_eff_all = c1 + (c0_all_lb - R1) // Rational{BigInt}(N0_all)
+        verify_gd_sos(q, c1_eff_all, cert["crossover_all_gd_sos"], "$name.crossover_all_gd_sos")
         return true
     end
     return false
@@ -575,12 +589,102 @@ function verify_continuum_poly(name::String, entry::Dict{String, Any}, dom_lo::R
     return leaf_count
 end
 
+function poly_det2(a00, a01, a11)
+    return poly_sub(poly_mul(a00, a11), poly_mul(a01, a01))
+end
+
+function poly_det3(p00, p01, p02, p11, p12, p22)
+    t0 = poly_mul(p00, poly_sub(poly_mul(p11, p22), poly_mul(p12, p12)))
+    t1 = poly_mul(p01, poly_sub(poly_mul(p01, p22), poly_mul(p12, p02)))
+    t2 = poly_mul(p02, poly_sub(poly_mul(p01, p12), poly_mul(p11, p02)))
+    return poly_add(poly_sub(t0, t1), t2)
+end
+
+function poly_det4(s00, s01, s02, s03, s11, s12, s13, s22, s23, s33)
+    c0 = poly_add(
+        poly_sub(poly_mul(s11, poly_sub(poly_mul(s22, s33), poly_mul(s23, s23))),
+                 poly_mul(s12, poly_sub(poly_mul(s12, s33), poly_mul(s23, s13)))),
+        poly_mul(s13, poly_sub(poly_mul(s12, s23), poly_mul(s22, s13))))
+    c1 = poly_add(
+        poly_sub(poly_mul(s01, poly_sub(poly_mul(s22, s33), poly_mul(s23, s23))),
+                 poly_mul(s12, poly_sub(poly_mul(s02, s33), poly_mul(s23, s03)))),
+        poly_mul(s13, poly_sub(poly_mul(s02, s23), poly_mul(s22, s03))))
+    c2 = poly_add(
+        poly_sub(poly_mul(s01, poly_sub(poly_mul(s12, s33), poly_mul(s23, s13))),
+                 poly_mul(s11, poly_sub(poly_mul(s02, s33), poly_mul(s23, s03)))),
+        poly_mul(s13, poly_sub(poly_mul(s02, s13), poly_mul(s12, s03))))
+    c3 = poly_add(
+        poly_sub(poly_mul(s01, poly_sub(poly_mul(s12, s23), poly_mul(s22, s13))),
+                 poly_mul(s11, poly_sub(poly_mul(s02, s23), poly_mul(s22, s03)))),
+        poly_mul(s12, poly_sub(poly_mul(s02, s13), poly_mul(s12, s03))))
+    return poly_sub(poly_add(poly_sub(poly_mul(s00, c0), poly_mul(s01, c1)), poly_mul(s02, c2)), poly_mul(s03, c3))
+end
+
 function verify_continuum_all(cont::Dict{String, Any})
     t2 = cont["t2_cyclic_gd_continuum"]
     B = parse_q(t2["domain_B"])
     @assert B == Rational{BigInt}(28, 125)
     t2_polys = t2["polynomials"]
     @assert length(t2_polys) == 13
+
+    # End-to-end exact Q[s] symbolic reconstruction of ALL 13 Period-2 GD polynomials from (h0_s, h1_s, t0_s)
+    h1_s = poly_trim([parse_q(c) for c in t2["h1_s"]])
+    h0_s = poly_trim([parse_q(c) for c in t2["h0_s"]])
+    t0_s = poly_trim([parse_q(c) for c in t2["t0_s"]])
+    s2 = [R0, R0, R1]
+    s4 = [R0, R0, R0, R0, R1]
+    q_s = [R0, R0, -R1]
+    one_p = [R1]
+    two_p = [R2]
+    opq = poly_add(one_p, q_s)
+    omq = poly_sub(one_p, q_s)
+    h0D = Rational{BigInt}(10)
+    h1D = Rational{BigInt}(16900)
+    h0h1 = poly_mul(h0_s, h1_s)
+    h0sq = poly_mul(h0_s, h0_s)
+    h1sq = poly_mul(h1_s, h1_s)
+
+    den_h1 = poly_scale(h1D, poly_sub(two_p, poly_mul(opq, h1_s)))
+    D_calc = poly_scale(h0D * h1D,
+        poly_add(poly_add(poly_sub(poly_mul(poly_mul(q_s, poly_sub(q_s, one_p)), h0h1),
+            poly_mul(opq, h0_s)), poly_mul(omq, h1_s)), two_p))
+    facC = poly_scale(h0D * h1D,
+        poly_add(poly_add(poly_add(poly_mul(s4, h0h1), poly_mul(s2, h0_s)), poly_mul(s2, h1_s)), two_p))
+    facB = poly_scale(h0D * h0D * h1D,
+        poly_add(poly_add(poly_sub(poly_sub(poly_mul(opq, poly_mul(h0sq, h1_s)), poly_scale(R2, h0sq)),
+            poly_scale(R2, poly_mul(opq, h0h1))), poly_scale(Rational{BigInt}(4), h0_s)), poly_scale(R2, h1_s)))
+    M_c1 = poly_scale(R2 * h0D * h0D, poly_mul(den_h1, D_calc))
+    N_c1 = poly_mul(facC, facB)
+    curve = poly_scale(h1D * h1D,
+        poly_add(poly_sub(poly_mul(poly_sub(q_s, one_p), h1sq), poly_scale(R2, poly_mul(q_s, h1_s))), two_p))
+    omqh0 = poly_scale(h0D, poly_add(one_p, poly_mul(s2, h0_s)))
+    lam21_fac = poly_scale(h0D * h1D, poly_sub(poly_add(h1_s, poly_mul(q_s, h0_s)), poly_mul(q_s, h0h1)))
+    S11_c = poly_mul(poly_mul(omq, poly_scale(h1D, h1_s)), poly_mul(curve, facC))
+    lam01_c = poly_mul(poly_mul(poly_scale(h1D, h1_s), omq), omqh0)
+    lam02_c = poly_scale(h1D, omqh0)
+    lam20_c = poly_sub(poly_add(lam01_c, lam02_c), D_calc)
+    lam21_c = poly_mul(poly_mul(poly_scale(h1D, h1_s), omq), lam21_fac)
+    lam12_c = poly_add(poly_mul(den_h1, lam01_c), lam21_c)
+    b1_c = poly_sub(N_c1, poly_scale(R2, M_c1))
+    om2 = poly_mul(opq, opq)
+    om3 = poly_mul(om2, opq)
+    t0sq = poly_mul(t0_s, t0_s)
+    gd_a0_c = poly_add(poly_scale(Rational{BigInt}(8), poly_mul(om2, M_c1)),
+                       poly_scale(Rational{BigInt}(16), poly_mul(s2, poly_mul(M_c1, t0_s))))
+    gd_v_c = poly_sub(poly_scale(R2, poly_mul(om3, N_c1)), poly_mul(gd_a0_c, t0sq))
+    gd_u_c = poly_add(
+        poly_sub(poly_sub(poly_sub(gd_v_c, poly_scale(Rational{BigInt}(8), poly_mul(om2, M_c1))),
+            poly_scale(R2, poly_mul(om3, N_c1))), poly_scale(Rational{BigInt}(8), poly_mul(s2, poly_mul(M_c1, t0sq)))),
+        poly_scale(R2, poly_mul(gd_a0_c, t0_s)))
+
+    for (pname, exp_p) in [("den_h1_pos", den_h1), ("D_pos", D_calc), ("M_c1_pos", M_c1),
+                           ("S11_num", S11_c), ("lam01_num", lam01_c), ("lam02_num", lam02_c),
+                           ("lam20_num", lam20_c), ("lam21_num", lam21_c), ("lam12_num", lam12_c),
+                           ("branch1_margin", b1_c), ("gd_a0", gd_a0_c),
+                           ("gd_u_vanishing_ord2", gd_u_c), ("gd_v", gd_v_c)]
+        @assert poly_trim([parse_q(c) for c in t2_polys[pname]["coeffs"]]) == exp_p "t2 reconstruction mismatch: $pname"
+    end
+
     total_polys = 0
     total_leaves = 0
     for (pname, pentry) in t2_polys
@@ -588,18 +692,7 @@ function verify_continuum_all(cont::Dict{String, Any})
         total_polys += 1
     end
 
-    h1_s = [parse_q(c) for c in t2["h1_s"]]
-    h0_s = [parse_q(c) for c in t2["h0_s"]]
-    q_s = [R0, R0, -R1]
-    den_h1_calc = poly_scale(Rational{BigInt}(16900), poly_sub([R2], poly_mul(poly_add([R1], q_s), h1_s)))
-    @assert den_h1_calc == poly_trim([parse_q(c) for c in t2_polys["den_h1_pos"]["coeffs"]])
-    D_calc = poly_scale(Rational{BigInt}(169000),
-        poly_add(poly_add(poly_sub(
-            poly_mul(poly_mul(q_s, poly_sub(q_s, [R1])), poly_mul(h0_s, h1_s)),
-            poly_mul(poly_add([R1], q_s), h0_s)),
-            poly_mul(poly_sub([R1], q_s), h1_s)), [R2]))
-    @assert D_calc == poly_trim([parse_q(c) for c in t2_polys["D_pos"]["coeffs"]])
-
+    # --- Part B: Zero-Gap Heavy-Ball on s in (0, 1] (ALL 84 polys reconstructed!) ---
     patches = cont["hb_all_q_continuum"]
     @assert length(patches) == 4
     expected = [(R0, Rational{BigInt}(1, 7)), (Rational{BigInt}(1, 7), Rational{BigInt}(1, 3)),
@@ -612,33 +705,110 @@ function verify_continuum_all(cont::Dict{String, Any})
         @assert (s_lo, s_hi) == expected[idx] && u_B == s_hi - s_lo
         ppolys = patch["polynomials"]
         @assert length(ppolys) == 21
-        for (pname, pentry) in ppolys
-            total_leaves += verify_continuum_poly("hb$(idx-1).$pname", pentry, R0, u_B, idx == 1 && pname == "gd_u_vanishing_ord2")
-            total_polys += 1
-        end
-        P_u = [[parse_q(c) for c in row] for row in patch["P_upper_u"]]
-        p00, p01, p02, p11, p12, p22 = P_u
-        d1 = poly_trim(p00)
-        d2 = poly_sub(poly_mul(p00, p11), poly_mul(p01, p01))
-        d3 = poly_add(
-            poly_sub(poly_mul(p00, poly_sub(poly_mul(p11, p22), poly_mul(p12, p12))),
-                     poly_mul(p01, poly_sub(poly_mul(p01, p22), poly_mul(p12, p02)))),
-            poly_mul(p02, poly_sub(poly_mul(p01, p12), poly_mul(p11, p02))))
-        @assert d1 == poly_trim([parse_q(c) for c in ppolys["P_d1"]["coeffs"]])
-        @assert d2 == poly_trim([parse_q(c) for c in ppolys["P_d2"]["coeffs"]])
-        @assert d3 == poly_trim([parse_q(c) for c in ppolys["P_d3"]["coeffs"]])
+
+        s_u = poly_trim([s_lo, R1])
+        s2_u = poly_mul(s_u, s_u)
+        q_u = poly_scale(-R1, s2_u)
+        omq_u = poly_sub(one_p, q_u)
+        opq_u = poly_add(one_p, q_u)
+        a_u = poly_trim([parse_q(c) for c in patch["alpha_u"]])
+        b_u = poly_trim([parse_q(c) for c in patch["beta_u"]])
+        piv_u = poly_trim([parse_q(c) for c in patch["gd_pivot_u"]])
+        P_u = [poly_trim([parse_q(c) for c in row]) for row in patch["P_upper_u"]]
+        @assert length(P_u) == 6
+        P0, P1, P2, P3, P4, P5 = P_u
 
         l0 = poly_trim([parse_q(c) for c in ppolys["lam0"]["coeffs"]])
         l1 = poly_trim([parse_q(c) for c in ppolys["lam1"]["coeffs"]])
         l2 = poly_trim([parse_q(c) for c in ppolys["lam2"]["coeffs"]])
         l3 = poly_trim([parse_q(c) for c in ppolys["lam3"]["coeffs"]])
         l5 = poly_trim([parse_q(c) for c in ppolys["lam5"]["coeffs"]])
+        v0 = poly_trim([parse_q(c) for c in ppolys["v0"]["coeffs"]])
+        v1 = poly_trim([parse_q(c) for c in ppolys["v1"]["coeffs"]])
+        v2 = poly_trim([parse_q(c) for c in ppolys["v2"]["coeffs"]])
         cf_p = poly_trim([parse_q(c) for c in ppolys["cf"]["coeffs"]])
         omcf_p = poly_trim([parse_q(c) for c in ppolys["one_minus_cf"]["coeffs"]])
-        @assert poly_add(cf_p, omcf_p) == [R1]
+
+        @assert poly_add(cf_p, omcf_p) == one_p
         @assert poly_sub(poly_sub(l0, l1), l5) == cf_p
         @assert poly_sub(poly_sub(poly_add(l1, l2), l0), l3) == poly_sub(omcf_p, cf_p)
         @assert poly_sub(poly_add(l3, l5), l2) == poly_scale(-R1, omcf_p)
+
+        @assert P0 == poly_trim([parse_q(c) for c in ppolys["P_d1"]["coeffs"]])
+        @assert poly_det2(P0, P1, P3) == poly_trim([parse_q(c) for c in ppolys["P_d2"]["coeffs"]])
+        @assert poly_det3(P0, P1, P2, P3, P4, P5) == poly_trim([parse_q(c) for c in ppolys["P_d3"]["coeffs"]])
+
+        aSq = poly_mul(a_u, a_u)
+        bSq = poly_mul(b_u, b_u)
+        bp1 = poly_add(b_u, one_p)
+        bp1Sq = poly_mul(bp1, bp1)
+        two_omq = poly_scale(R2, omq_u)
+        s00 = poly_scale(RHALF, poly_add(
+            poly_mul(two_omq, poly_mul(poly_sub(one_p, bSq), P0)),
+            poly_mul(q_u, poly_add(poly_add(poly_add(l0, l1), poly_mul(bSq, poly_add(l2, l3))), poly_mul(bp1Sq, l5)))))
+        s01 = poly_scale(RHALF, poly_add(
+            poly_add(poly_add(poly_mul(two_omq, P1), poly_mul(q_u, l0)), l1), poly_mul(bp1, l5)))
+        s02 = poly_scale(RHALF, poly_sub(poly_add(poly_add(poly_sub(poly_sub(
+            poly_mul(two_omq, poly_add(poly_sub(poly_mul(poly_mul(a_u, b_u), P0), poly_mul(b_u, P1)), P2)),
+            l0), poly_mul(q_u, l1)),
+            poly_mul(poly_mul(q_u, b_u), poly_mul(poly_sub(one_p, a_u), l2))),
+            poly_mul(b_u, poly_mul(poly_sub(one_p, poly_mul(q_u, a_u)), l3))),
+            poly_mul(poly_mul(q_u, a_u), poly_mul(bp1, l5))))
+        s03 = poly_scale(RHALF, poly_sub(poly_sub(poly_sub(
+            poly_scale(-R1, poly_mul(two_omq, poly_mul(b_u, P2))), poly_mul(b_u, l2)),
+            poly_mul(poly_mul(q_u, b_u), l3)), poly_mul(q_u, poly_mul(bp1, l5))))
+        s11 = poly_scale(RHALF, poly_add(poly_mul(two_omq, poly_sub(P3, v0)), poly_add(poly_add(l0, l1), l5)))
+        s12 = poly_scale(RHALF, poly_sub(poly_sub(poly_mul(two_omq, P4), poly_mul(a_u, l5)), poly_add(l0, l1)))
+        s13 = poly_scale(-RHALF, l5)
+        s22 = poly_scale(RHALF, poly_add(poly_add(poly_add(poly_add(
+            poly_mul(two_omq, poly_sub(poly_add(poly_sub(poly_add(poly_scale(-R1, poly_mul(aSq, P0)),
+                poly_scale(R2, poly_mul(a_u, P1))), P3), P5), v1)),
+            poly_add(l0, l1)),
+            poly_mul(poly_add(poly_sub(poly_mul(q_u, aSq), poly_scale(R2, poly_mul(q_u, a_u))), one_p), l2)),
+            poly_mul(poly_add(poly_sub(poly_mul(q_u, aSq), poly_scale(R2, a_u)), one_p), l3)),
+            poly_mul(poly_mul(q_u, aSq), l5)))
+        s23 = poly_scale(RHALF, poly_add(poly_add(poly_add(
+            poly_mul(two_omq, poly_sub(poly_mul(a_u, P2), P4)),
+            poly_mul(poly_sub(a_u, one_p), l2)),
+            poly_mul(poly_sub(poly_mul(q_u, a_u), one_p), l3)),
+            poly_mul(poly_mul(q_u, a_u), l5)))
+        s33 = poly_scale(RHALF, poly_add(poly_mul(two_omq, poly_sub(poly_scale(-R1, P5), v2)), poly_add(poly_add(l2, l3), l5)))
+
+        @assert s00 == poly_trim([parse_q(c) for c in ppolys["S_d1"]["coeffs"]]) "hb$(idx-1): S_d1 mismatch"
+        @assert poly_det2(s00, s01, s11) == poly_trim([parse_q(c) for c in ppolys["S_d2"]["coeffs"]]) "hb$(idx-1): S_d2 mismatch"
+        @assert poly_det3(s00, s01, s02, s11, s12, s22) == poly_trim([parse_q(c) for c in ppolys["S_d3"]["coeffs"]]) "hb$(idx-1): S_d3 mismatch"
+        @assert poly_det4(s00, s01, s02, s03, s11, s12, s13, s22, s23, s33) == poly_trim([parse_q(c) for c in ppolys["S_d4"]["coeffs"]]) "hb$(idx-1): S_d4 mismatch"
+
+        c1_u = poly_scale(R2, poly_add(poly_add(v0, v1), v2))
+        @assert poly_sub(poly_mul(omq_u, c1_u), poly_sub(two_p, q_u)) == poly_trim([parse_q(c) for c in ppolys["branch1_margin"]["coeffs"]])
+        piv2 = poly_mul(piv_u, piv_u)
+        if patch["gd_mode"] == "t_in_0_1_vanishing_ord2"
+            om2_u = poly_mul(opq_u, opq_u)
+            om3_u = poly_mul(om2_u, opq_u)
+            a0_h = poly_add(poly_scale(Rational{BigInt}(8), om2_u), poly_scale(Rational{BigInt}(16), poly_mul(s2_u, piv_u)))
+            v_h = poly_sub(poly_scale(R2, poly_mul(om3_u, c1_u)), poly_mul(a0_h, piv2))
+            u_h = poly_add(
+                poly_sub(poly_sub(poly_sub(v_h, poly_scale(Rational{BigInt}(8), om2_u)),
+                    poly_scale(R2, poly_mul(om3_u, c1_u))), poly_scale(Rational{BigInt}(8), poly_mul(s2_u, piv2))),
+                poly_scale(R2, poly_mul(a0_h, piv_u)))
+            @assert a0_h == poly_trim([parse_q(c) for c in ppolys["gd_a0"]["coeffs"]])
+            @assert u_h == poly_trim([parse_q(c) for c in ppolys["gd_u_vanishing_ord2"]["coeffs"]])
+            @assert v_h == poly_trim([parse_q(c) for c in ppolys["gd_v"]["coeffs"]])
+        else
+            r_h = poly_sub(poly_scale(R2, opq_u), poly_scale(R2, poly_mul(q_u, piv_u)))
+            sig_h = poly_add(
+                poly_add(poly_scale(-R1, poly_add([Rational{BigInt}(4)], poly_mul(c1_u, opq_u))), poly_mul(q_u, piv2)),
+                poly_scale(R2, poly_mul(r_h, piv_u)))
+            tau_h = poly_sub(poly_scale(R2, c1_u), poly_mul(r_h, piv2))
+            @assert r_h == poly_trim([parse_q(c) for c in ppolys["gd_r"]["coeffs"]])
+            @assert sig_h == poly_trim([parse_q(c) for c in ppolys["gd_sig"]["coeffs"]])
+            @assert tau_h == poly_trim([parse_q(c) for c in ppolys["gd_tau"]["coeffs"]])
+        end
+
+        for (pname, pentry) in ppolys
+            total_leaves += verify_continuum_poly("hb$(idx-1).$pname", pentry, R0, u_B, idx == 1 && pname == "gd_u_vanishing_ord2")
+            total_polys += 1
+        end
     end
     return total_polys, total_leaves
 end

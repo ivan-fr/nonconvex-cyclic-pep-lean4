@@ -1,6 +1,6 @@
 /*
  * Independent Strict ISO C99 Zero-Float Exact-Rational Verifier (Chain 2)
- * for NonconvexCyclicPEP v1.0.0.
+ * for NonconvexCyclicPEP v1.1.0.
  *
  * Zero external libraries, zero floating-point types or operations (no float,
  * no double, no <math.h>). Uses arbitrary-precision base-2^30 BigInt / BigRat
@@ -1325,6 +1325,39 @@ static int verify_discrete_hb(const JVal *cert) {
         bq_add(&c1_eff, &c1, &t1);
         verify_gd_sos(&q, &c1_eff, j_req(cert, "crossover_gd_sos"), name);
 
+        /* Verify aligned N0_aligned (N == 1 mod T) and unconditional all-integer N0_all_crossover */
+        int64_t N0_al = j_req(cert, "N0_aligned")->ival;
+        if (N0_al < N0 || (N0_al % (int64_t)T) != 1 || N0_al < (int64_t)T + 1) {
+            die("HB init: invalid N0_aligned");
+        }
+        bq_set_i64(&n0_q, N0_al, 1);
+        bq_sub(&t1, &c0_lb, &one);
+        bq_div(&t1, &t1, &n0_q);
+        bq_add(&c1_eff, &c1, &t1);
+        verify_gd_sos(&q, &c1_eff, j_req(cert, "crossover_aligned_gd_sos"), name);
+
+        BigRat c0_all_no, c0_all_lb, c0_all_no_calc, c0_all_lb_calc, tm1_q;
+        bq_init(&c0_all_no); bq_init(&c0_all_lb);
+        bq_init(&c0_all_no_calc); bq_init(&c0_all_lb_calc); bq_init(&tm1_q);
+        j_to_bq(&c0_all_no, j_req(cert, "c0_all_no_lb_exact"));
+        j_to_bq(&c0_all_lb, j_req(cert, "c0_all_with_lb_exact"));
+        bq_set_i64(&tm1_q, (int64_t)(T - 1), 1);
+        bq_mul(&t1, &tm1_q, &c1);
+        bq_sub(&c0_all_no_calc, &c0_no, &t1);
+        bq_sub(&c0_all_lb_calc, &c0_lb, &t1);
+        if (!bq_eq(&c0_all_no, &c0_all_no_calc) || !bq_eq(&c0_all_lb, &c0_all_lb_calc)) {
+            die("HB init: c0_all_exact mismatch");
+        }
+        int64_t N0_all = j_req(cert, "N0_all_crossover")->ival;
+        if (N0_all < (int64_t)T + 1) die("HB init: invalid N0_all_crossover");
+        bq_set_i64(&n0_q, N0_all, 1);
+        bq_sub(&t1, &c0_all_lb, &one);
+        bq_div(&t1, &t1, &n0_q);
+        bq_add(&c1_eff, &c1, &t1);
+        verify_gd_sos(&q, &c1_eff, j_req(cert, "crossover_all_gd_sos"), name);
+
+        bq_free(&c0_all_no); bq_free(&c0_all_lb);
+        bq_free(&c0_all_no_calc); bq_free(&c0_all_lb_calc); bq_free(&tm1_q);
         mat_free(S_init, 2);
         for (int i = 0; i < 2; i++) { bq_free(&x0[i]); bq_free(&x1[i]); bq_free(&g0[i]); bq_free(&g1[i]); }
         for (int i = 0; i < 6; i++) bq_free(&U1[i]);
@@ -1431,15 +1464,6 @@ static Poly poly_mul(const Poly *a, const Poly *b) {
         }
     }
     bq_free(&prod);
-    poly_trim(&r);
-    return r;
-}
-
-static Poly poly_scale_i64(const Poly *a, int64_t s) {
-    Poly r; poly_init(&r, a->len);
-    BigRat sc; bq_init(&sc); bq_set_i64(&sc, s, 1);
-    for (size_t i = 0; i < a->len; i++) bq_mul(&r.c[i], &sc, &a->c[i]);
-    bq_free(&sc);
     poly_trim(&r);
     return r;
 }
@@ -1592,59 +1616,188 @@ static int verify_continuum_poly(const JVal *entry, const BigRat *dom_lo, const 
     return leaf_count;
 }
 
+typedef struct {
+    Poly **items;
+    size_t len;
+    size_t cap;
+} PolyArena;
+
+static void pa_init(PolyArena *pa) {
+    pa->len = 0; pa->cap = 64;
+    pa->items = (Poly **)xmalloc(pa->cap * sizeof(Poly *));
+}
+
+static Poly *pa_push(PolyArena *pa, Poly p) {
+    if (pa->len == pa->cap) {
+        pa->cap *= 2;
+        pa->items = (Poly **)xrealloc(pa->items, pa->cap * sizeof(Poly *));
+    }
+    Poly *ptr = (Poly *)xmalloc(sizeof(Poly));
+    *ptr = p;
+    pa->items[pa->len++] = ptr;
+    return ptr;
+}
+
+static void pa_free(PolyArena *pa) {
+    for (size_t i = 0; i < pa->len; i++) {
+        poly_free(pa->items[i]);
+        free(pa->items[i]);
+    }
+    free(pa->items);
+    pa->items = NULL; pa->len = 0; pa->cap = 0;
+}
+
+static Poly *pa_from_jarr(PolyArena *pa, const JVal *arr) {
+    Poly p; poly_from_jarr(&p, arr); poly_trim(&p);
+    return pa_push(pa, p);
+}
+
+static Poly *pa_const(PolyArena *pa, int64_t num, int64_t den) {
+    Poly p; poly_init(&p, 1); bq_set_i64(&p.c[0], num, den);
+    return pa_push(pa, p);
+}
+
+static Poly *pa_add(PolyArena *pa, const Poly *a, const Poly *b) { return pa_push(pa, poly_add(a, b)); }
+static Poly *pa_sub(PolyArena *pa, const Poly *a, const Poly *b) { return pa_push(pa, poly_sub(a, b)); }
+static Poly *pa_mul(PolyArena *pa, const Poly *a, const Poly *b) { return pa_push(pa, poly_mul(a, b)); }
+
+static Poly *pa_scale_q(PolyArena *pa, const Poly *a, int64_t num, int64_t den) {
+    Poly r; poly_init(&r, a->len);
+    BigRat sc; bq_init(&sc); bq_set_i64(&sc, num, den);
+    for (size_t i = 0; i < a->len; i++) bq_mul(&r.c[i], &sc, &a->c[i]);
+    bq_free(&sc);
+    poly_trim(&r);
+    return pa_push(pa, r);
+}
+
+static Poly *pa_det2(PolyArena *pa, const Poly *a00, const Poly *a01, const Poly *a11) {
+    return pa_sub(pa, pa_mul(pa, a00, a11), pa_mul(pa, a01, a01));
+}
+
+static Poly *pa_det3(PolyArena *pa, const Poly *p00, const Poly *p01, const Poly *p02,
+                     const Poly *p11, const Poly *p12, const Poly *p22) {
+    Poly *t0 = pa_mul(pa, p00, pa_sub(pa, pa_mul(pa, p11, p22), pa_mul(pa, p12, p12)));
+    Poly *t1 = pa_mul(pa, p01, pa_sub(pa, pa_mul(pa, p01, p22), pa_mul(pa, p12, p02)));
+    Poly *t2 = pa_mul(pa, p02, pa_sub(pa, pa_mul(pa, p01, p12), pa_mul(pa, p11, p02)));
+    return pa_add(pa, pa_sub(pa, t0, t1), t2);
+}
+
+static Poly *pa_det4(PolyArena *pa,
+                     const Poly *s00, const Poly *s01, const Poly *s02, const Poly *s03,
+                     const Poly *s11, const Poly *s12, const Poly *s13,
+                     const Poly *s22, const Poly *s23, const Poly *s33) {
+    Poly *m22_33 = pa_sub(pa, pa_mul(pa, s22, s33), pa_mul(pa, s23, s23));
+    Poly *m12_33 = pa_sub(pa, pa_mul(pa, s12, s33), pa_mul(pa, s23, s13));
+    Poly *m12_23 = pa_sub(pa, pa_mul(pa, s12, s23), pa_mul(pa, s22, s13));
+    Poly *m02_33 = pa_sub(pa, pa_mul(pa, s02, s33), pa_mul(pa, s23, s03));
+    Poly *m02_23 = pa_sub(pa, pa_mul(pa, s02, s23), pa_mul(pa, s22, s03));
+    Poly *m02_13 = pa_sub(pa, pa_mul(pa, s02, s13), pa_mul(pa, s12, s03));
+    Poly *c0 = pa_add(pa, pa_sub(pa, pa_mul(pa, s11, m22_33), pa_mul(pa, s12, m12_33)), pa_mul(pa, s13, m12_23));
+    Poly *c1 = pa_add(pa, pa_sub(pa, pa_mul(pa, s01, m22_33), pa_mul(pa, s12, m02_33)), pa_mul(pa, s13, m02_23));
+    Poly *c2 = pa_add(pa, pa_sub(pa, pa_mul(pa, s01, m12_33), pa_mul(pa, s11, m02_33)), pa_mul(pa, s13, m02_13));
+    Poly *c3 = pa_add(pa, pa_sub(pa, pa_mul(pa, s01, m12_23), pa_mul(pa, s11, m02_23)), pa_mul(pa, s12, m02_13));
+    return pa_sub(pa, pa_add(pa, pa_sub(pa, pa_mul(pa, s00, c0), pa_mul(pa, s01, c1)), pa_mul(pa, s02, c2)), pa_mul(pa, s03, c3));
+}
+
+static void pa_check_key(PolyArena *pa, const Poly *calc, const JVal *pp, const char *key, const char *err) {
+    Poly *rec = pa_from_jarr(pa, j_req(j_req(pp, key), "coeffs"));
+    if (!poly_eq(calc, rec)) {
+        fprintf(stderr, "Symbolic reconstruction mismatch: %s (%s)\n", key, err);
+        die(err);
+    }
+}
+
 static void verify_continuum_all(const JVal *cont, int *out_polys, int *out_leaves) {
     int total_polys = 0, total_leaves = 0;
     BigRat zero, one, B, expB;
     bq_init(&zero); bq_init(&one); bq_init(&B); bq_init(&expB);
     bq_set_i64(&one, 1, 1);
 
-    /* Part A: Period-2 Cyclic GD */
+    /* Part A: Period-2 Cyclic GD — End-to-End Symbolic Reconstruction of ALL 13/13 Polynomials */
     JVal *t2 = j_req(cont, "t2_cyclic_gd_continuum");
     j_to_bq(&B, j_req(t2, "domain_B"));
     bq_set_i64(&expB, 28, 125);
     if (!bq_eq(&B, &expB)) die("t2 domain_B != 28/125");
     JVal *t2p = j_req(t2, "polynomials");
     if (t2p->len != 13) die("expected 13 Period-2 GD continuum polynomials");
+
+    {
+        PolyArena pa; pa_init(&pa);
+        Poly *h1 = pa_from_jarr(&pa, j_req(t2, "h1_s"));
+        Poly *h0 = pa_from_jarr(&pa, j_req(t2, "h0_s"));
+        Poly *t0 = pa_from_jarr(&pa, j_req(t2, "t0_s"));
+        Poly s2_raw; poly_init(&s2_raw, 3); bq_set_i64(&s2_raw.c[2], 1, 1);
+        Poly *s2 = pa_push(&pa, s2_raw);
+        Poly *s4 = pa_mul(&pa, s2, s2);
+        Poly *q_p = pa_scale_q(&pa, s2, -1, 1);
+        Poly *one_p = pa_const(&pa, 1, 1);
+        Poly *two_p = pa_const(&pa, 2, 1);
+        Poly *opq = pa_add(&pa, one_p, q_p);
+        Poly *omq = pa_sub(&pa, one_p, q_p);
+        Poly *h0h1 = pa_mul(&pa, h0, h1);
+        Poly *h0sq = pa_mul(&pa, h0, h0);
+        Poly *h1sq = pa_mul(&pa, h1, h1);
+
+        Poly *den_h1 = pa_scale_q(&pa, pa_sub(&pa, two_p, pa_mul(&pa, opq, h1)), 16900, 1);
+        Poly *D_c = pa_scale_q(&pa,
+            pa_add(&pa, pa_add(&pa, pa_sub(&pa, pa_mul(&pa, pa_mul(&pa, q_p, pa_sub(&pa, q_p, one_p)), h0h1),
+                pa_mul(&pa, opq, h0)), pa_mul(&pa, omq, h1)), two_p), 169000, 1);
+        Poly *facC = pa_scale_q(&pa,
+            pa_add(&pa, pa_add(&pa, pa_add(&pa, pa_mul(&pa, s4, h0h1), pa_mul(&pa, s2, h0)), pa_mul(&pa, s2, h1)), two_p),
+            169000, 1);
+        Poly *facB = pa_scale_q(&pa,
+            pa_add(&pa, pa_add(&pa, pa_sub(&pa, pa_sub(&pa, pa_mul(&pa, opq, pa_mul(&pa, h0sq, h1)), pa_scale_q(&pa, h0sq, 2, 1)),
+                pa_scale_q(&pa, pa_mul(&pa, opq, h0h1), 2, 1)), pa_scale_q(&pa, h0, 4, 1)), pa_scale_q(&pa, h1, 2, 1)),
+            1690000, 1);
+        Poly *M_c1 = pa_scale_q(&pa, pa_mul(&pa, den_h1, D_c), 200, 1);
+        Poly *N_c1 = pa_mul(&pa, facC, facB);
+        Poly *curve = pa_scale_q(&pa,
+            pa_add(&pa, pa_sub(&pa, pa_mul(&pa, pa_sub(&pa, q_p, one_p), h1sq), pa_scale_q(&pa, pa_mul(&pa, q_p, h1), 2, 1)), two_p),
+            285610000, 1);
+        Poly *omqh0 = pa_scale_q(&pa, pa_add(&pa, one_p, pa_mul(&pa, s2, h0)), 10, 1);
+        Poly *lam21_fac = pa_scale_q(&pa, pa_sub(&pa, pa_add(&pa, h1, pa_mul(&pa, q_p, h0)), pa_mul(&pa, q_p, h0h1)), 169000, 1);
+        Poly *h1_sc = pa_scale_q(&pa, h1, 16900, 1);
+        Poly *S11_c = pa_mul(&pa, pa_mul(&pa, omq, h1_sc), pa_mul(&pa, curve, facC));
+        Poly *lam01_c = pa_mul(&pa, pa_mul(&pa, h1_sc, omq), omqh0);
+        Poly *lam02_c = pa_scale_q(&pa, omqh0, 16900, 1);
+        Poly *lam20_c = pa_sub(&pa, pa_add(&pa, lam01_c, lam02_c), D_c);
+        Poly *lam21_c = pa_mul(&pa, pa_mul(&pa, h1_sc, omq), lam21_fac);
+        Poly *lam12_c = pa_add(&pa, pa_mul(&pa, den_h1, lam01_c), lam21_c);
+        Poly *b1_c = pa_sub(&pa, N_c1, pa_scale_q(&pa, M_c1, 2, 1));
+        Poly *om2 = pa_mul(&pa, opq, opq);
+        Poly *om3 = pa_mul(&pa, om2, opq);
+        Poly *t0sq = pa_mul(&pa, t0, t0);
+        Poly *gd_a0_c = pa_add(&pa, pa_scale_q(&pa, pa_mul(&pa, om2, M_c1), 8, 1),
+                                    pa_scale_q(&pa, pa_mul(&pa, s2, pa_mul(&pa, M_c1, t0)), 16, 1));
+        Poly *gd_v_c = pa_sub(&pa, pa_scale_q(&pa, pa_mul(&pa, om3, N_c1), 2, 1), pa_mul(&pa, gd_a0_c, t0sq));
+        Poly *gd_u_c = pa_add(&pa,
+            pa_sub(&pa, pa_sub(&pa, pa_sub(&pa, gd_v_c, pa_scale_q(&pa, pa_mul(&pa, om2, M_c1), 8, 1)),
+                pa_scale_q(&pa, pa_mul(&pa, om3, N_c1), 2, 1)), pa_scale_q(&pa, pa_mul(&pa, s2, pa_mul(&pa, M_c1, t0sq)), 8, 1)),
+            pa_scale_q(&pa, pa_mul(&pa, gd_a0_c, t0), 2, 1));
+
+        pa_check_key(&pa, den_h1, t2p, "den_h1_pos", "t2 den_h1_pos reconstruction mismatch");
+        pa_check_key(&pa, D_c, t2p, "D_pos", "t2 D_pos reconstruction mismatch");
+        pa_check_key(&pa, M_c1, t2p, "M_c1_pos", "t2 M_c1_pos reconstruction mismatch");
+        pa_check_key(&pa, S11_c, t2p, "S11_num", "t2 S11_num reconstruction mismatch");
+        pa_check_key(&pa, lam01_c, t2p, "lam01_num", "t2 lam01_num reconstruction mismatch");
+        pa_check_key(&pa, lam02_c, t2p, "lam02_num", "t2 lam02_num reconstruction mismatch");
+        pa_check_key(&pa, lam20_c, t2p, "lam20_num", "t2 lam20_num reconstruction mismatch");
+        pa_check_key(&pa, lam21_c, t2p, "lam21_num", "t2 lam21_num reconstruction mismatch");
+        pa_check_key(&pa, lam12_c, t2p, "lam12_num", "t2 lam12_num reconstruction mismatch");
+        pa_check_key(&pa, b1_c, t2p, "branch1_margin", "t2 branch1_margin reconstruction mismatch");
+        pa_check_key(&pa, gd_a0_c, t2p, "gd_a0", "t2 gd_a0 reconstruction mismatch");
+        pa_check_key(&pa, gd_u_c, t2p, "gd_u_vanishing_ord2", "t2 gd_u reconstruction mismatch");
+        pa_check_key(&pa, gd_v_c, t2p, "gd_v", "t2 gd_v reconstruction mismatch");
+        pa_free(&pa);
+    }
+
     for (size_t i = 0; i < t2p->len; i++) {
         int allow_van = (strcmp(t2p->kvs[i].key, "gd_u_vanishing_ord2") == 0);
         total_leaves += verify_continuum_poly(t2p->kvs[i].val, &zero, &B, allow_van);
         total_polys++;
     }
 
-    /* Algebraic cross-check of den_h1_pos and D_pos */
-    Poly h1, h0, q_p, one_p, two_p, onepq, onemq, den_rec, D_rec;
-    poly_from_jarr(&h1, j_req(t2, "h1_s"));
-    poly_from_jarr(&h0, j_req(t2, "h0_s"));
-    poly_init(&q_p, 3); bq_set_i64(&q_p.c[2], -1, 1);
-    poly_init(&one_p, 1); bq_set_i64(&one_p.c[0], 1, 1);
-    poly_init(&two_p, 1); bq_set_i64(&two_p.c[0], 2, 1);
-    onepq = poly_add(&one_p, &q_p);
-    onemq = poly_sub(&one_p, &q_p);
-    Poly tmp1 = poly_mul(&onepq, &h1);
-    Poly tmp2 = poly_sub(&two_p, &tmp1);
-    Poly den_calc = poly_scale_i64(&tmp2, 16900);
-    poly_from_jarr(&den_rec, j_req(j_req(t2p, "den_h1_pos"), "coeffs"));
-    if (!poly_eq(&den_calc, &den_rec)) die("t2 den_h1_pos algebraic mismatch");
-    poly_free(&tmp1); poly_free(&tmp2); poly_free(&den_calc); poly_free(&den_rec);
-
-    Poly qm1 = poly_sub(&q_p, &one_p);
-    Poly qqm1 = poly_mul(&q_p, &qm1);
-    Poly h0h1 = poly_mul(&h0, &h1);
-    Poly d_t1 = poly_mul(&qqm1, &h0h1);
-    Poly d_t2 = poly_mul(&onepq, &h0);
-    Poly d_t3 = poly_mul(&onemq, &h1);
-    Poly d_a = poly_sub(&d_t1, &d_t2);
-    Poly d_b = poly_add(&d_a, &d_t3);
-    Poly d_c = poly_add(&d_b, &two_p);
-    Poly D_calc = poly_scale_i64(&d_c, 169000);
-    poly_from_jarr(&D_rec, j_req(j_req(t2p, "D_pos"), "coeffs"));
-    if (!poly_eq(&D_calc, &D_rec)) die("t2 D_pos algebraic mismatch");
-    poly_free(&qm1); poly_free(&qqm1); poly_free(&h0h1);
-    poly_free(&d_t1); poly_free(&d_t2); poly_free(&d_t3);
-    poly_free(&d_a); poly_free(&d_b); poly_free(&d_c); poly_free(&D_calc); poly_free(&D_rec);
-    poly_free(&h1); poly_free(&h0); poly_free(&q_p); poly_free(&two_p); poly_free(&onepq); poly_free(&onemq);
-
-    /* Part B: 4 Abutting Heavy-Ball Patches covering (0, 1] with ZERO GAP */
+    /* Part B: 4 Abutting Heavy-Ball Patches — End-to-End Reconstruction of ALL 84/84 Polynomials */
     JVal *patches = j_req(cont, "hb_all_q_continuum");
     if (patches->len != 4) die("expected 4 Heavy-Ball continuum patches");
     static const int64_t b_num[5] = {0, 1, 1, 7, 1};
@@ -1666,67 +1819,149 @@ static void verify_continuum_all(const JVal *cont, int *out_polys, int *out_leav
         }
         JVal *pp = j_req(patch, "polynomials");
         if (pp->len != 21) die("expected 21 polynomials per HB patch");
+
+        /* End-to-end exact Q[u] symbolic reconstruction from (alpha_u, beta_u, q_u, P_upper_u, lam, v, gd_pivot_u) */
+        {
+            PolyArena pa; pa_init(&pa);
+            Poly *one_p = pa_const(&pa, 1, 1);
+            Poly *two_p = pa_const(&pa, 2, 1);
+            Poly *four_p = pa_const(&pa, 4, 1);
+            Poly s_raw; poly_init(&s_raw, 2); bq_copy(&s_raw.c[0], &s_lo); bq_set_i64(&s_raw.c[1], 1, 1);
+            Poly *s_u = pa_push(&pa, s_raw);
+            Poly *s2_u = pa_mul(&pa, s_u, s_u);
+            Poly *q_u = pa_scale_q(&pa, s2_u, -1, 1);
+            Poly *omq_u = pa_sub(&pa, one_p, q_u);
+            Poly *opq_u = pa_add(&pa, one_p, q_u);
+            Poly *two_omq = pa_scale_q(&pa, omq_u, 2, 1);
+
+            Poly *a_u = pa_from_jarr(&pa, j_req(patch, "alpha_u"));
+            Poly *b_u = pa_from_jarr(&pa, j_req(patch, "beta_u"));
+            Poly *piv_u = pa_from_jarr(&pa, j_req(patch, "gd_pivot_u"));
+            JVal *jPu = j_req(patch, "P_upper_u");
+            if (jPu->len != 6) die("HB patch P_upper_u must have 6 entries");
+            Poly *P0 = pa_from_jarr(&pa, jPu->items[0]);
+            Poly *P1 = pa_from_jarr(&pa, jPu->items[1]);
+            Poly *P2 = pa_from_jarr(&pa, jPu->items[2]);
+            Poly *P3 = pa_from_jarr(&pa, jPu->items[3]);
+            Poly *P4 = pa_from_jarr(&pa, jPu->items[4]);
+            Poly *P5 = pa_from_jarr(&pa, jPu->items[5]);
+
+            Poly *l0 = pa_from_jarr(&pa, j_req(j_req(pp, "lam0"), "coeffs"));
+            Poly *l1 = pa_from_jarr(&pa, j_req(j_req(pp, "lam1"), "coeffs"));
+            Poly *l2 = pa_from_jarr(&pa, j_req(j_req(pp, "lam2"), "coeffs"));
+            Poly *l3 = pa_from_jarr(&pa, j_req(j_req(pp, "lam3"), "coeffs"));
+            Poly *l5 = pa_from_jarr(&pa, j_req(j_req(pp, "lam5"), "coeffs"));
+            Poly *v0 = pa_from_jarr(&pa, j_req(j_req(pp, "v0"), "coeffs"));
+            Poly *v1 = pa_from_jarr(&pa, j_req(j_req(pp, "v1"), "coeffs"));
+            Poly *v2 = pa_from_jarr(&pa, j_req(j_req(pp, "v2"), "coeffs"));
+            Poly *cf_p = pa_from_jarr(&pa, j_req(j_req(pp, "cf"), "coeffs"));
+            Poly *omcf_p = pa_from_jarr(&pa, j_req(j_req(pp, "one_minus_cf"), "coeffs"));
+
+            /* 1. f-flow balance */
+            if (!poly_eq(pa_add(&pa, cf_p, omcf_p), one_p)) die("HB patch cf + one_minus_cf != 1");
+            if (!poly_eq(pa_sub(&pa, pa_sub(&pa, l0, l1), l5), cf_p)) die("HB patch node-0 f-balance mismatch");
+            if (!poly_eq(pa_sub(&pa, pa_sub(&pa, pa_add(&pa, l1, l2), l0), l3), pa_sub(&pa, omcf_p, cf_p))) {
+                die("HB patch node-1 f-balance mismatch");
+            }
+            if (!poly_eq(pa_sub(&pa, pa_add(&pa, l3, l5), l2), pa_scale_q(&pa, omcf_p, -1, 1))) {
+                die("HB patch node-2 f-balance mismatch");
+            }
+
+            /* 2. P leading minors */
+            pa_check_key(&pa, P0, pp, "P_d1", "HB patch P_d1 mismatch");
+            pa_check_key(&pa, pa_det2(&pa, P0, P1, P3), pp, "P_d2", "HB patch P_d2 mismatch");
+            pa_check_key(&pa, pa_det3(&pa, P0, P1, P2, P3, P4, P5), pp, "P_d3", "HB patch P_d3 mismatch");
+
+            /* 3. Exact 4x4 S_sc matrix & leading minors S_d1..S_d4 from (alpha_u, beta_u, q_u, P, lam, v) */
+            Poly *aSq = pa_mul(&pa, a_u, a_u);
+            Poly *bSq = pa_mul(&pa, b_u, b_u);
+            Poly *bp1 = pa_add(&pa, b_u, one_p);
+            Poly *bp1Sq = pa_mul(&pa, bp1, bp1);
+            Poly *s00 = pa_scale_q(&pa,
+                pa_add(&pa, pa_mul(&pa, two_omq, pa_mul(&pa, pa_sub(&pa, one_p, bSq), P0)),
+                    pa_mul(&pa, q_u, pa_add(&pa, pa_add(&pa, pa_add(&pa, l0, l1), pa_mul(&pa, bSq, pa_add(&pa, l2, l3))),
+                        pa_mul(&pa, bp1Sq, l5)))), 1, 2);
+            Poly *s01 = pa_scale_q(&pa,
+                pa_add(&pa, pa_add(&pa, pa_add(&pa, pa_mul(&pa, two_omq, P1), pa_mul(&pa, q_u, l0)), l1),
+                    pa_mul(&pa, bp1, l5)), 1, 2);
+            Poly *s02 = pa_scale_q(&pa,
+                pa_sub(&pa, pa_add(&pa, pa_add(&pa, pa_sub(&pa, pa_sub(&pa,
+                    pa_mul(&pa, two_omq, pa_add(&pa, pa_sub(&pa, pa_mul(&pa, pa_mul(&pa, a_u, b_u), P0), pa_mul(&pa, b_u, P1)), P2)),
+                    l0), pa_mul(&pa, q_u, l1)),
+                    pa_mul(&pa, pa_mul(&pa, q_u, b_u), pa_mul(&pa, pa_sub(&pa, one_p, a_u), l2))),
+                    pa_mul(&pa, b_u, pa_mul(&pa, pa_sub(&pa, one_p, pa_mul(&pa, q_u, a_u)), l3))),
+                    pa_mul(&pa, pa_mul(&pa, q_u, a_u), pa_mul(&pa, bp1, l5))), 1, 2);
+            Poly *s03 = pa_scale_q(&pa,
+                pa_sub(&pa, pa_sub(&pa, pa_sub(&pa, pa_scale_q(&pa, pa_mul(&pa, two_omq, pa_mul(&pa, b_u, P2)), -1, 1),
+                    pa_mul(&pa, b_u, l2)), pa_mul(&pa, pa_mul(&pa, q_u, b_u), l3)),
+                    pa_mul(&pa, q_u, pa_mul(&pa, bp1, l5))), 1, 2);
+            Poly *s11 = pa_scale_q(&pa,
+                pa_add(&pa, pa_mul(&pa, two_omq, pa_sub(&pa, P3, v0)), pa_add(&pa, pa_add(&pa, l0, l1), l5)), 1, 2);
+            Poly *s12 = pa_scale_q(&pa,
+                pa_sub(&pa, pa_sub(&pa, pa_mul(&pa, two_omq, P4), pa_mul(&pa, a_u, l5)), pa_add(&pa, l0, l1)), 1, 2);
+            Poly *s13 = pa_scale_q(&pa, l5, -1, 2);
+            Poly *s22 = pa_scale_q(&pa,
+                pa_add(&pa, pa_add(&pa, pa_add(&pa, pa_add(&pa,
+                    pa_mul(&pa, two_omq, pa_sub(&pa, pa_add(&pa, pa_sub(&pa, pa_add(&pa,
+                        pa_scale_q(&pa, pa_mul(&pa, aSq, P0), -1, 1), pa_scale_q(&pa, pa_mul(&pa, a_u, P1), 2, 1)), P3), P5), v1)),
+                    pa_add(&pa, l0, l1)),
+                    pa_mul(&pa, pa_add(&pa, pa_sub(&pa, pa_mul(&pa, q_u, aSq), pa_scale_q(&pa, pa_mul(&pa, q_u, a_u), 2, 1)), one_p), l2)),
+                    pa_mul(&pa, pa_add(&pa, pa_sub(&pa, pa_mul(&pa, q_u, aSq), pa_scale_q(&pa, a_u, 2, 1)), one_p), l3)),
+                    pa_mul(&pa, pa_mul(&pa, q_u, aSq), l5)), 1, 2);
+            Poly *s23 = pa_scale_q(&pa,
+                pa_add(&pa, pa_add(&pa, pa_add(&pa, pa_mul(&pa, two_omq, pa_sub(&pa, pa_mul(&pa, a_u, P2), P4)),
+                    pa_mul(&pa, pa_sub(&pa, a_u, one_p), l2)),
+                    pa_mul(&pa, pa_sub(&pa, pa_mul(&pa, q_u, a_u), one_p), l3)),
+                    pa_mul(&pa, pa_mul(&pa, q_u, a_u), l5)), 1, 2);
+            Poly *s33 = pa_scale_q(&pa,
+                pa_add(&pa, pa_mul(&pa, two_omq, pa_sub(&pa, pa_scale_q(&pa, P5, -1, 1), v2)), pa_add(&pa, pa_add(&pa, l2, l3), l5)), 1, 2);
+
+            pa_check_key(&pa, s00, pp, "S_d1", "HB patch S_d1 reconstruction mismatch");
+            pa_check_key(&pa, pa_det2(&pa, s00, s01, s11), pp, "S_d2", "HB patch S_d2 reconstruction mismatch");
+            pa_check_key(&pa, pa_det3(&pa, s00, s01, s02, s11, s12, s22), pp, "S_d3", "HB patch S_d3 reconstruction mismatch");
+            pa_check_key(&pa, pa_det4(&pa, s00, s01, s02, s03, s11, s12, s13, s22, s23, s33), pp, "S_d4", "HB patch S_d4 reconstruction mismatch");
+
+            /* 4. branch1_margin & GD dominance polynomials from c1 = 2*(v0+v1+v2) & gd_pivot_u */
+            Poly *c1_u = pa_scale_q(&pa, pa_add(&pa, pa_add(&pa, v0, v1), v2), 2, 1);
+            pa_check_key(&pa, pa_sub(&pa, pa_mul(&pa, omq_u, c1_u), pa_sub(&pa, two_p, q_u)), pp,
+                         "branch1_margin", "HB patch branch1_margin reconstruction mismatch");
+            Poly *piv2 = pa_mul(&pa, piv_u, piv_u);
+            const char *gdm = j_req(patch, "gd_mode")->sval;
+            if (strcmp(gdm, "t_in_0_1_vanishing_ord2") == 0) {
+                Poly *om2_u = pa_mul(&pa, opq_u, opq_u);
+                Poly *om3_u = pa_mul(&pa, om2_u, opq_u);
+                Poly *a0_h = pa_add(&pa, pa_scale_q(&pa, om2_u, 8, 1), pa_scale_q(&pa, pa_mul(&pa, s2_u, piv_u), 16, 1));
+                Poly *v_h = pa_sub(&pa, pa_scale_q(&pa, pa_mul(&pa, om3_u, c1_u), 2, 1), pa_mul(&pa, a0_h, piv2));
+                Poly *u_h = pa_add(&pa,
+                    pa_sub(&pa, pa_sub(&pa, pa_sub(&pa, v_h, pa_scale_q(&pa, om2_u, 8, 1)),
+                        pa_scale_q(&pa, pa_mul(&pa, om3_u, c1_u), 2, 1)), pa_scale_q(&pa, pa_mul(&pa, s2_u, piv2), 8, 1)),
+                    pa_scale_q(&pa, pa_mul(&pa, a0_h, piv_u), 2, 1));
+                pa_check_key(&pa, a0_h, pp, "gd_a0", "HB patch gd_a0 reconstruction mismatch");
+                pa_check_key(&pa, u_h, pp, "gd_u_vanishing_ord2", "HB patch gd_u reconstruction mismatch");
+                pa_check_key(&pa, v_h, pp, "gd_v", "HB patch gd_v reconstruction mismatch");
+            } else {
+                Poly *r_h = pa_sub(&pa, pa_scale_q(&pa, opq_u, 2, 1), pa_scale_q(&pa, pa_mul(&pa, q_u, piv_u), 2, 1));
+                Poly *sig_h = pa_add(&pa,
+                    pa_add(&pa, pa_scale_q(&pa, pa_add(&pa, four_p, pa_mul(&pa, c1_u, opq_u)), -1, 1), pa_mul(&pa, q_u, piv2)),
+                    pa_scale_q(&pa, pa_mul(&pa, r_h, piv_u), 2, 1));
+                Poly *tau_h = pa_sub(&pa, pa_scale_q(&pa, c1_u, 2, 1), pa_mul(&pa, r_h, piv2));
+                pa_check_key(&pa, r_h, pp, "gd_r", "HB patch gd_r reconstruction mismatch");
+                pa_check_key(&pa, sig_h, pp, "gd_sig", "HB patch gd_sig reconstruction mismatch");
+                pa_check_key(&pa, tau_h, pp, "gd_tau", "HB patch gd_tau reconstruction mismatch");
+            }
+            pa_free(&pa);
+        }
+
         for (size_t j = 0; j < pp->len; j++) {
             int allow_van = (idx == 0 && strcmp(pp->kvs[j].key, "gd_u_vanishing_ord2") == 0);
             total_leaves += verify_continuum_poly(pp->kvs[j].val, &zero, &u_B, allow_van);
             total_polys++;
         }
 
-        /* Algebraic check: P_d1..P_d3 & f-balance */
-        JVal *jPu = j_req(patch, "P_upper_u");
-        Poly Pu[6];
-        for (size_t k = 0; k < 6; k++) poly_from_jarr(&Pu[k], jPu->items[k]);
-        Poly pd1_r, pd2_r, pd3_r;
-        poly_from_jarr(&pd1_r, j_req(j_req(pp, "P_d1"), "coeffs"));
-        poly_from_jarr(&pd2_r, j_req(j_req(pp, "P_d2"), "coeffs"));
-        poly_from_jarr(&pd3_r, j_req(j_req(pp, "P_d3"), "coeffs"));
-        if (!poly_eq(&Pu[0], &pd1_r)) die("HB patch P_d1 mismatch");
-        Poly p00p11 = poly_mul(&Pu[0], &Pu[3]);
-        Poly p01sq = poly_mul(&Pu[1], &Pu[1]);
-        Poly pd2_c = poly_sub(&p00p11, &p01sq);
-        if (!poly_eq(&pd2_c, &pd2_r)) die("HB patch P_d2 mismatch");
-
-        Poly m1a = poly_mul(&Pu[3], &Pu[5]), m1b = poly_mul(&Pu[4], &Pu[4]), m1 = poly_sub(&m1a, &m1b);
-        Poly m2a = poly_mul(&Pu[1], &Pu[5]), m2b = poly_mul(&Pu[4], &Pu[2]), m2 = poly_sub(&m2a, &m2b);
-        Poly m3a = poly_mul(&Pu[1], &Pu[4]), m3b = poly_mul(&Pu[3], &Pu[2]), m3 = poly_sub(&m3a, &m3b);
-        Poly c1t = poly_mul(&Pu[0], &m1), c2t = poly_mul(&Pu[1], &m2), c3t = poly_mul(&Pu[2], &m3);
-        Poly c12 = poly_sub(&c1t, &c2t), pd3_c = poly_add(&c12, &c3t);
-        if (!poly_eq(&pd3_c, &pd3_r)) die("HB patch P_d3 mismatch");
-
-        Poly l0, l1, l2, l3, l5, cf_p, omcf_p;
-        poly_from_jarr(&l0, j_req(j_req(pp, "lam0"), "coeffs"));
-        poly_from_jarr(&l1, j_req(j_req(pp, "lam1"), "coeffs"));
-        poly_from_jarr(&l2, j_req(j_req(pp, "lam2"), "coeffs"));
-        poly_from_jarr(&l3, j_req(j_req(pp, "lam3"), "coeffs"));
-        poly_from_jarr(&l5, j_req(j_req(pp, "lam5"), "coeffs"));
-        poly_from_jarr(&cf_p, j_req(j_req(pp, "cf"), "coeffs"));
-        poly_from_jarr(&omcf_p, j_req(j_req(pp, "one_minus_cf"), "coeffs"));
-        Poly cf_sum = poly_add(&cf_p, &omcf_p);
-        if (!poly_eq(&cf_sum, &one_p)) die("HB patch cf + one_minus_cf != 1");
-        Poly b0a = poly_sub(&l0, &l1), b0 = poly_sub(&b0a, &l5);
-        if (!poly_eq(&b0, &cf_p)) die("HB patch node-0 f-balance mismatch");
-        Poly b1a = poly_add(&l1, &l2), b1b = poly_sub(&b1a, &l0), b1 = poly_sub(&b1b, &l3), b1r = poly_sub(&omcf_p, &cf_p);
-        if (!poly_eq(&b1, &b1r)) die("HB patch node-1 f-balance mismatch");
-        Poly b2a = poly_add(&l3, &l5), b2 = poly_sub(&b2a, &l2), b2r = poly_scale_i64(&omcf_p, -1);
-        if (!poly_eq(&b2, &b2r)) die("HB patch node-2 f-balance mismatch");
-
-        poly_free(&cf_sum); poly_free(&b0a); poly_free(&b0);
-        poly_free(&b1a); poly_free(&b1b); poly_free(&b1); poly_free(&b1r);
-        poly_free(&b2a); poly_free(&b2); poly_free(&b2r);
-        poly_free(&l0); poly_free(&l1); poly_free(&l2); poly_free(&l3); poly_free(&l5);
-        poly_free(&cf_p); poly_free(&omcf_p);
-        poly_free(&p00p11); poly_free(&p01sq); poly_free(&pd2_c);
-        poly_free(&m1a); poly_free(&m1b); poly_free(&m1);
-        poly_free(&m2a); poly_free(&m2b); poly_free(&m2);
-        poly_free(&m3a); poly_free(&m3b); poly_free(&m3);
-        poly_free(&c1t); poly_free(&c2t); poly_free(&c3t); poly_free(&c12); poly_free(&pd3_c);
-        poly_free(&pd1_r); poly_free(&pd2_r); poly_free(&pd3_r);
-        for (size_t k = 0; k < 6; k++) poly_free(&Pu[k]);
         bq_free(&s_lo); bq_free(&s_hi); bq_free(&u_B);
         bq_free(&e_lo); bq_free(&e_hi); bq_free(&diff);
     }
 
-    poly_free(&one_p);
     bq_free(&zero); bq_free(&one); bq_free(&B); bq_free(&expB);
     *out_polys = total_polys;
     *out_leaves = total_leaves;

@@ -58,15 +58,149 @@ section ConstantGD
 
 variable {K : Type u} [OrderedField K]
 
-/-- Exact Rotaru–Glineur–Patrinos (2026) piecewise constant-GD asymptotic slope on `F_{q,1}`:
-    - Branch 1 (`0 < h ≤ 1`): `2*h + q*h^2 / (1 - q)`
-    - Branch 2 (`1 < h < 2/(1 + q)`): `h*(4 - 2*(1 + q)*h + q*h^2) / (2 - (1 + q)*h)` -/
+/-- Exact Rotaru–Glineur–Patrinos (2026, Thm 2.4 & Prop 2.15) piecewise constant-GD asymptotic slope
+    on `F_{q,1}` (`0 < h < 2` is the effective convergent domain; `h ≥ 2` diverges/oscillates on
+    `f(x) = (1/2)‖x‖²` with denominator stuck at `1`):
+    - Branch 1 (`0 < h ≤ 1`): `2*h + q*h^2 / (1 - q)` (exact finite-horizon denominator `1 + N*c_GD(q,h)` ∀ `N ≥ 1`)
+    - Branch 2 (`1 < h < 2/(1 + q)`): `h*(4 - 2*(1 + q)*h + q*h^2) / (2 - (1 + q)*h)`.
+    For `1 < h < 2`, the exact finite-horizon worst-case denominator `D_N^{GD}(q, h)` under `WithLB`
+    equals `1 + N*c_GD(q, h)` when `A(q, h) ≥ 0` (`1 < h ≤ h_lin(q)`), and is STRICTLY SMALLER than
+    `1 + N*c_GD(q, h)` when `A(q, h) < 0` (`h_lin(q) < h < 2`). Thus `1 + N*c_GD(q, h)` is ALWAYS a
+    valid upper envelope on `D_N^{GD}(q, h)`, making superiority over `1 + N*gdOptSlope q h` strictly
+    stronger than beating the exact finite-horizon constant-GD rate! -/
 noncomputable def gdOptSlope (q h : K) : K :=
   let _ := Classical.propDecidable (h ≤ 1)
   if h ≤ 1 then
     twoK K * h + q * (h * h) / (1 - q)
   else
     h * (ofNat K 4 - twoK K * (1 + q) * h + q * (h * h)) / (twoK K - (1 + q) * h)
+
+/-- One-step Branch-2 gradient weight `A(q, h)` on `‖g_k‖²` from `(1+λ)Q_{k,k+1} + λQ_{k+1,k} ≥ 0`. -/
+def gdStepCoeffA (q h : K) : K :=
+  h * (ofNat K 3 - twoK K * (1 + q) * h + q * (h * h)) / (twoK K - (1 + q) * h)
+
+/-- One-step Branch-2 gradient weight `B(q, h)` on `‖g_{k+1}‖²` from `(1+λ)Q_{k,k+1} + λQ_{k+1,k} ≥ 0`. -/
+def gdStepCoeffB (q h : K) : K :=
+  h / (twoK K - (1 + q) * h)
+
+/-- Exact identity `A(q, h) + B(q, h) = c_GD^{(2)}(q, h)`: when `A(q, h) ≥ 0`, telescoping directly
+    yields `1 + N*c_GD(q, h)`; when `A(q, h) < 0` (e.g. `q = -1, h = 19/10`), the exact finite-horizon
+    constant-GD denominator is strictly smaller than `1 + N*c_GD(q, h)`. -/
+theorem gdStepCoeff_sum {q h : K} (hden : twoK K - (1 + q) * h ≠ 0) :
+    gdStepCoeffA q h + gdStepCoeffB q h =
+      h * (ofNat K 4 - twoK K * (1 + q) * h + q * (h * h)) / (twoK K - (1 + q) * h) := by
+  unfold gdStepCoeffA gdStepCoeffB
+  apply mul_right_cancel hden
+  rw [right_distrib, div_mul_cancel _ hden, div_mul_cancel _ hden, div_mul_cancel _ hden]
+  have h4 : ofNat K 4 = ofNat K 3 + 1 := rfl
+  rw [h4]
+  simp only [OrderedField.sub_eq_add_neg, OrderedField.left_distrib, mul_one, mul_neg]
+  ac_rfl
+
+/-- Concrete finite-horizon quadratic counterexample (`f(x) = (1/2)‖x‖² ∈ F_{-1,1}`, `h = 19/10`, `N = 1`):
+    `2(f_0 - f_star)/min_{k≤1}‖g_k‖² = 1/(1 - 19/10)² = 100/81 < 2741/2000 = 1 + c_GD(-1, 19/10)`. -/
+theorem gd_finite_horizon_counterexample_q_m1_h19 :
+    let q : K := -(1 : K)
+    let h : K := ofNat K 19 / ofNat K 10
+    1 / ((1 - h) * (1 - h)) < 1 + gdOptSlope q h := by
+  intro q h
+  have h10 : (0 : K) < ofNat K 10 := ofNat_pos (by omega)
+  have hnot1 : ¬ h ≤ 1 := by
+    intro hle
+    have hm := mul_le_mul_of_nonneg_right hle (le_of_lt h10)
+    rw [div_mul_cancel _ (ne_of_gt h10), OrderedField.one_mul] at hm
+    exact not_le_of_lt (ofInt_lt_of_lt (K := K) (by decide : (10 : Int) < 19)) hm
+  unfold gdOptSlope
+  simp only [hnot1, ↓reduceIte]
+  have h1mh : 1 - h = -(ofNat K 9 / ofNat K 10) := by
+    apply mul_right_cancel (ne_of_gt h10)
+    rw [right_distrib_sub, OrderedField.one_mul, div_mul_cancel _ (ne_of_gt h10),
+        neg_mul, div_mul_cancel _ (ne_of_gt h10)]
+    have h19 : ofNat K 19 = ofNat K 10 + ofNat K 9 := by rw [← ofNat_add]
+    rw [h19, OrderedField.sub_eq_add_neg, neg_add, ← OrderedField.add_assoc,
+        OrderedField.add_neg_cancel, OrderedField.zero_add]
+  have hsq : (1 - h) * (1 - h) = ofNat K 81 / ofNat K 100 := by
+    rw [h1mh, neg_mul_neg, div_mul_div (ne_of_gt h10) (ne_of_gt h10), ← ofNat_mul, ← ofNat_mul]
+  have h1pq : 1 + q = 0 := OrderedField.add_neg_cancel 1
+  have h2den : twoK K - (1 + q) * h = twoK K := by rw [h1pq, zero_mul, sub_zero]
+  rw [hsq, h2den, h1pq, mul_zero, zero_mul, sub_zero]
+  have h81 : (0 : K) < ofNat K 81 := ofNat_pos (by omega)
+  have h100 : (0 : K) < ofNat K 100 := ofNat_pos (by omega)
+  have h2000 : (0 : K) < ofNat K 2000 := ofNat_pos (by omega)
+  have hL : 1 / (ofNat K 81 / ofNat K 100) = ofNat K 100 / ofNat K 81 := by
+    have hpos : (0 : K) < ofNat K 81 / ofNat K 100 := div_pos h81 h100
+    apply mul_right_cancel (ne_of_gt hpos)
+    rw [div_mul_cancel 1 (ne_of_gt hpos), div_mul_div (ne_of_gt h81) (ne_of_gt h100),
+        OrderedField.mul_comm (ofNat K 100) (ofNat K 81)]
+    have hne := ne_of_gt (OrderedField.mul_pos h81 h100)
+    apply mul_right_cancel hne; rw [div_mul_cancel _ hne, OrderedField.one_mul]
+  have hR : 1 + h * (ofNat K 4 + q * (h * h)) / twoK K = ofNat K 2741 / ofNat K 2000 := by
+    apply mul_right_cancel (ne_of_gt h2000)
+    rw [div_mul_cancel _ (ne_of_gt h2000), right_distrib, OrderedField.one_mul]
+    have h2k : ofNat K 2000 = twoK K * (ofNat K 10 * (ofNat K 10 * ofNat K 10)) := by
+      have h2t : ofNat K 2 = twoK K := by show (0 + 1) + 1 = 1 + 1; rw [OrderedField.zero_add]
+      rw [← h2t]; simp only [← ofNat_mul]
+    have hterm : h * (ofNat K 4 + q * (h * h)) / twoK K * ofNat K 2000 =
+        ofNat K 19 * (ofNat K 4 * (ofNat K 10 * ofNat K 10) - ofNat K 19 * ofNat K 19) := by
+      rw [h2k, OrderedField.mul_comm (twoK K), ← OrderedField.mul_assoc,
+          OrderedField.mul_comm _ (ofNat K 10 * (ofNat K 10 * ofNat K 10)),
+          OrderedField.mul_assoc (ofNat K 10 * (ofNat K 10 * ofNat K 10)),
+          div_mul_cancel _ (ne_of_gt twoK_pos)]
+      simp only [h, q, neg_mul, OrderedField.one_mul, OrderedField.left_distrib, mul_neg,
+                 OrderedField.sub_eq_add_neg]
+      have ha : (ofNat K 10 * (ofNat K 10 * ofNat K 10)) * (ofNat K 19 / ofNat K 10 * ofNat K 4) =
+          ofNat K 19 * (ofNat K 4 * (ofNat K 10 * ofNat K 10)) := by
+        have r : (ofNat K 10 * (ofNat K 10 * ofNat K 10)) * (ofNat K 19 / ofNat K 10 * ofNat K 4) =
+            ((ofNat K 19 / ofNat K 10) * ofNat K 10) * (ofNat K 4 * (ofNat K 10 * ofNat K 10)) := by ac_rfl
+        rw [r, div_mul_cancel _ (ne_of_gt h10)]
+      have hb : (ofNat K 10 * (ofNat K 10 * ofNat K 10)) *
+            (ofNat K 19 / ofNat K 10 * (ofNat K 19 / ofNat K 10 * (ofNat K 19 / ofNat K 10))) =
+          ofNat K 19 * (ofNat K 19 * ofNat K 19) := by
+        have r : (ofNat K 10 * (ofNat K 10 * ofNat K 10)) *
+              (ofNat K 19 / ofNat K 10 * (ofNat K 19 / ofNat K 10 * (ofNat K 19 / ofNat K 10))) =
+            ((ofNat K 19 / ofNat K 10) * ofNat K 10) *
+            (((ofNat K 19 / ofNat K 10) * ofNat K 10) *
+             ((ofNat K 19 / ofNat K 10) * ofNat K 10)) := by ac_rfl
+        rw [r, div_mul_cancel _ (ne_of_gt h10)]
+      rw [ha, hb]
+    rw [hterm]
+    have h400 : ofNat K 4 * (ofNat K 10 * ofNat K 10) - ofNat K 19 * ofNat K 19 = ofNat K 39 := by
+      simp only [← ofNat_mul]
+      have : (4 * (10 * 10) : Nat) = 39 + 19 * 19 := rfl
+      rw [this, ofNat_add, add_sub_cancel]
+    rw [h400, ← ofNat_mul, ← ofNat_add]
+  rw [hL, hR, div_lt_div_iff h81 h2000, ← ofNat_mul, ← ofNat_mul]
+  exact ofInt_lt_of_lt (K := K) (by decide : (100 * 2000 : Int) < 2741 * 81)
+
+/-- For `h ≥ 2`, constant GD on the 1-smooth quadratic `f(x) = (1/2)‖x‖²` gives
+    `‖g_k‖² = (1 - h)^(2k) ‖g_0‖² ≥ ‖g_0‖²` for every `k`, so the denominator never exceeds `1`. -/
+theorem gd_quadratic_ge2_no_decrease {h g0_sq : K} (hh : twoK K ≤ h) (hg0 : 0 ≤ g0_sq) (k : Nat) :
+    g0_sq ≤ kpow ((1 - h) * (1 - h)) k * g0_sq := by
+  have h1le : (1 : K) ≤ (1 - h) * (1 - h) := by
+    have hhm1 : 1 ≤ h - 1 := by
+      have h1 := add_le_add_right hh (-1)
+      have hl : twoK K + -1 = 1 := by unfold twoK; rw [OrderedField.add_assoc, OrderedField.add_neg_cancel, add_zero]
+      rw [hl, ← OrderedField.sub_eq_add_neg] at h1; exact h1
+    have hsq : (1 - h) * (1 - h) = (h - 1) * (h - 1) := by
+      have heq : 1 - h = -(h - 1) := by
+        simp only [OrderedField.sub_eq_add_neg, neg_add, neg_neg, OrderedField.add_comm]
+      rw [heq, neg_mul_neg]
+    rw [hsq]
+    have h1 := OrderedField.le_trans
+      (mul_le_mul_of_nonneg_right hhm1 (le_of_lt OrderedField.zero_lt_one))
+      (mul_le_mul_of_nonneg_left hhm1 (OrderedField.le_trans (le_of_lt OrderedField.zero_lt_one) hhm1))
+    rw [OrderedField.one_mul] at h1; exact h1
+  have hpow : (1 : K) ≤ kpow ((1 - h) * (1 - h)) k := by
+    induction k with
+    | zero => exact OrderedField.le_refl 1
+    | succ m ih =>
+      rw [kpow_succ]
+      have hm := mul_le_mul_of_nonneg_right h1le (OrderedField.le_trans (le_of_lt OrderedField.zero_lt_one) ih)
+      rw [OrderedField.one_mul] at hm
+      exact OrderedField.le_trans ih hm
+  have hm := mul_le_mul_of_nonneg_right hpow hg0
+  rw [OrderedField.one_mul] at hm
+  exact hm
 
 theorem ofNat_two_eq_twoK : ofNat K 2 = twoK K := by
   show (0 + 1) + 1 = 1 + 1
@@ -660,6 +794,109 @@ theorem periodic_hb_direct_with_lb {T : Nat} (hT : 0 < T)
     ac_rfl
   rw [hlhs_eq, hrhs_eq] at hadd
   exact hadd
+
+/-- Unconditional ALL-INTEGER horizon periodic Heavy-Ball bound (`NoLB`, `∀ N ≥ T + 1`, ALL residue
+    classes mod `T`!): setting `M = (N - 1) / T ≥ 1` and `N' = M*T + 1 ≤ N`, monotonicity over the
+    prefix `{0, ..., N'} ⊆ {0, ..., N}` yields exact intercept `c0_all_no = c0_no - (T - 1)*c1`. -/
+theorem periodic_hb_direct_all_N_no_lb {T : Nat} (hT : 0 < T)
+    {V : Nat → K} {f0 f_star c_g0 c_g1 v0 v1 v_rest gmin : K} {g0 g1 : E}
+    (hV_nonneg : ∀ m, 0 ≤ V m)
+    (hinit : V 0 ≤ (f0 - f_star) + c_g0 * nsq g0 + c_g1 * nsq g1)
+    (hblock0 : v0 * nsq g0 + v1 * nsq g1 + v_rest * gmin ≤ V 0 - V 1)
+    (hblock_rest : ∀ m, 1 ≤ m → (v0 + v1 + v_rest) * gmin ≤ V m - V (m + 1))
+    (hw0 : 0 ≤ v0 - c_g0) (hw1 : 0 ≤ v1 - c_g1)
+    (hg0 : gmin ≤ nsq g0) (hg1 : gmin ≤ nsq g1)
+    (hvsum_nn : 0 ≤ v0 + v1 + v_rest) (hgmin_nn : 0 ≤ gmin)
+    {N : Nat} (hN : T + 1 ≤ N) :
+    let v_sum := v0 + v1 + v_rest
+    let c1 := twoK K * v_sum / ofNat K T
+    let c0_all_no := (-c1 - twoK K * (c_g0 + c_g1)) - ofNat K (T - 1) * c1
+    (c0_all_no + c1 * ofNat K N) * gmin ≤ twoK K * (f0 - f_star) := by
+  intro v_sum c1 c0_all_no
+  let M := (N - 1) / T
+  have hM : 1 ≤ M := by
+    have h1 : T ≤ N - 1 := by omega
+    exact Nat.div_pos h1 hT
+  have haligned := periodic_hb_direct_no_lb hT hV_nonneg hinit hblock0 hblock_rest hw0 hw1 hg0 hg1 hM
+  -- Show N ≤ (M * T + 1) + (T - 1), so ofNat K N - ofNat K (T - 1) ≤ ofNat K (M * T + 1)!
+  have hdiv_eq : (N - 1) = M * T + (N - 1) % T := by
+    have := (Nat.div_add_mod (N - 1) T).symm
+    rw [Nat.mul_comm] at this
+    exact this
+  have hmod_lt : (N - 1) % T < T := Nat.mod_lt (N - 1) hT
+  have hle_nat : N ≤ (M * T + 1) + (T - 1) := by omega
+  have hle_K : ofNat K N ≤ ofNat K (M * T + 1) + ofNat K (T - 1) := by
+    rw [← ofNat_add]
+    have hsub_nat : (M * T + 1) + (T - 1) = N + (((M * T + 1) + (T - 1)) - N) := by omega
+    rw [hsub_nat, ofNat_add]
+    have hnn := ofNat_nonneg (K := K) (((M * T + 1) + (T - 1)) - N)
+    have hadd := OrderedField.add_le_add_left hnn (ofNat K N)
+    rw [add_zero] at hadd; exact hadd
+  have hc1_nn : 0 ≤ c1 := div_nonneg (OrderedField.mul_nonneg (le_of_lt twoK_pos) hvsum_nn) (ofNat_pos hT)
+  have hcoeff_le : c0_all_no + c1 * ofNat K N ≤ (-c1 - twoK K * (c_g0 + c_g1)) + c1 * ofNat K (M * T + 1) := by
+    have hm := mul_le_mul_of_nonneg_left hle_K hc1_nn
+    rw [OrderedField.left_distrib] at hm
+    have hsub := add_le_add_right hm (-(c1 * ofNat K (T - 1)))
+    have hrhs_s : c1 * ofNat K (M * T + 1) + c1 * ofNat K (T - 1) + -(c1 * ofNat K (T - 1)) =
+        c1 * ofNat K (M * T + 1) := by
+      rw [OrderedField.add_assoc, OrderedField.add_neg_cancel, add_zero]
+    rw [hrhs_s] at hsub
+    have hadd := OrderedField.add_le_add_left hsub (-c1 - twoK K * (c_g0 + c_g1))
+    have hlhs_s : (-c1 - twoK K * (c_g0 + c_g1)) + (c1 * ofNat K N + -(c1 * ofNat K (T - 1))) =
+        c0_all_no + c1 * ofNat K N := by
+      simp only [c0_all_no, OrderedField.sub_eq_add_neg]
+      have hcm : ofNat K (T - 1) * c1 = c1 * ofNat K (T - 1) := OrderedField.mul_comm _ _
+      rw [hcm]; ac_rfl
+    rw [hlhs_s] at hadd; exact hadd
+  exact OrderedField.le_trans (mul_le_mul_of_nonneg_right hcoeff_le hgmin_nn) haligned
+
+/-- Unconditional ALL-INTEGER horizon periodic Heavy-Ball bound (`WithLB`, `∀ N ≥ T + 1`, ALL residue
+    classes mod `T`!): exact intercept `c0_all_lb = c0_lb - (T - 1)*c1`. -/
+theorem periodic_hb_direct_all_N_with_lb {T : Nat} (hT : 0 < T)
+    {V : Nat → K} {f0 f_star c_g0 c_g1 v0 v1 v_rest gmin : K} {g0 g1 : E}
+    (hV_lb : ∀ m, (1 / twoK K) * gmin ≤ V m)
+    (hinit : V 0 ≤ (f0 - f_star) + c_g0 * nsq g0 + c_g1 * nsq g1)
+    (hblock0 : v0 * nsq g0 + v1 * nsq g1 + v_rest * gmin ≤ V 0 - V 1)
+    (hblock_rest : ∀ m, 1 ≤ m → (v0 + v1 + v_rest) * gmin ≤ V m - V (m + 1))
+    (hw0 : 0 ≤ v0 - c_g0) (hw1 : 0 ≤ v1 - c_g1)
+    (hg0 : gmin ≤ nsq g0) (hg1 : gmin ≤ nsq g1)
+    (hvsum_nn : 0 ≤ v0 + v1 + v_rest) (hgmin_nn : 0 ≤ gmin)
+    {N : Nat} (hN : T + 1 ≤ N) :
+    let v_sum := v0 + v1 + v_rest
+    let c1 := twoK K * v_sum / ofNat K T
+    let c0_all_lb := (-c1 - twoK K * (c_g0 + c_g1) + 1) - ofNat K (T - 1) * c1
+    (c0_all_lb + c1 * ofNat K N) * gmin ≤ twoK K * (f0 - f_star) := by
+  intro v_sum c1 c0_all_lb
+  let M := (N - 1) / T
+  have hM : 1 ≤ M := Nat.div_pos (by omega : T ≤ N - 1) hT
+  have haligned := periodic_hb_direct_with_lb hT hV_lb hinit hblock0 hblock_rest hw0 hw1 hg0 hg1 hM
+  have hdiv_eq : (N - 1) = M * T + (N - 1) % T := by
+    have := (Nat.div_add_mod (N - 1) T).symm; rw [Nat.mul_comm] at this; exact this
+  have hmod_lt : (N - 1) % T < T := Nat.mod_lt (N - 1) hT
+  have hle_nat : N ≤ (M * T + 1) + (T - 1) := by omega
+  have hle_K : ofNat K N ≤ ofNat K (M * T + 1) + ofNat K (T - 1) := by
+    rw [← ofNat_add]
+    have hsub_nat : (M * T + 1) + (T - 1) = N + (((M * T + 1) + (T - 1)) - N) := by omega
+    rw [hsub_nat, ofNat_add]
+    have hadd := OrderedField.add_le_add_left (ofNat_nonneg (K := K) (((M * T + 1) + (T - 1)) - N)) (ofNat K N)
+    rw [add_zero] at hadd; exact hadd
+  have hc1_nn : 0 ≤ c1 := div_nonneg (OrderedField.mul_nonneg (le_of_lt twoK_pos) hvsum_nn) (ofNat_pos hT)
+  have hcoeff_le : c0_all_lb + c1 * ofNat K N ≤ (-c1 - twoK K * (c_g0 + c_g1) + 1) + c1 * ofNat K (M * T + 1) := by
+    have hm := mul_le_mul_of_nonneg_left hle_K hc1_nn
+    rw [OrderedField.left_distrib] at hm
+    have hsub := add_le_add_right hm (-(c1 * ofNat K (T - 1)))
+    have hrhs_s : c1 * ofNat K (M * T + 1) + c1 * ofNat K (T - 1) + -(c1 * ofNat K (T - 1)) =
+        c1 * ofNat K (M * T + 1) := by
+      rw [OrderedField.add_assoc, OrderedField.add_neg_cancel, add_zero]
+    rw [hrhs_s] at hsub
+    have hadd := OrderedField.add_le_add_left hsub (-c1 - twoK K * (c_g0 + c_g1) + 1)
+    have hlhs_s : (-c1 - twoK K * (c_g0 + c_g1) + 1) + (c1 * ofNat K N + -(c1 * ofNat K (T - 1))) =
+        c0_all_lb + c1 * ofNat K N := by
+      simp only [c0_all_lb, OrderedField.sub_eq_add_neg]
+      have hcm : ofNat K (T - 1) * c1 = c1 * ofNat K (T - 1) := OrderedField.mul_comm _ _
+      rw [hcm]; ac_rfl
+    rw [hlhs_s] at hadd; exact hadd
+  exact OrderedField.le_trans (mul_le_mul_of_nonneg_right hcoeff_le hgmin_nn) haligned
 
 /-- Exact integer crossover monotonicity: if `c_gd < c1` and `1 + c_gd * N0 < c0_lb + c1 * N0`,
     then `1 + c_gd * N < c0_lb + c1 * N` for EVERY `N ≥ N0`. -/
