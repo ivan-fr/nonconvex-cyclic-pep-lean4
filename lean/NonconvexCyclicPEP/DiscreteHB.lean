@@ -89,32 +89,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 321
 def crossAlignedH0 : QRat := ⟨10084, 8733⟩
 def crossAlignedR : QRat := ⟨20168, 8733⟩
@@ -142,66 +143,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨11503, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨11503, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨11503, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨11503, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end const_hb_2block_q_m1
 
 namespace const_hb_2block_q_m1_10
@@ -278,32 +280,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 21
 def crossAlignedH0 : QRat := ⟨146, 95⟩
 def crossAlignedR : QRat := ⟨1001, 475⟩
@@ -331,66 +334,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨15139, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨15139, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨15139, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨15139, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end const_hb_2block_q_m1_10
 
 namespace const_hb_2block_q_m1_2
@@ -467,32 +471,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 97
 def crossAlignedH0 : QRat := ⟨637, 506⟩
 def crossAlignedR : QRat := ⟨1143, 506⟩
@@ -520,66 +525,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨1559, 1250⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨1559, 1250⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨1559, 1250⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨1559, 1250⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end const_hb_2block_q_m1_2
 
 namespace const_hb_2block_q_m1_4
@@ -656,32 +662,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 43
 def crossAlignedH0 : QRat := ⟨703, 510⟩
 def crossAlignedR : QRat := ⟨2233, 1020⟩
@@ -709,66 +716,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨6789, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨6789, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨6789, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨6789, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end const_hb_2block_q_m1_4
 
 namespace const_hb_3block_q_m1
@@ -845,32 +853,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 310
 def crossAlignedH0 : QRat := ⟨1142, 989⟩
 def crossAlignedR : QRat := ⟨2284, 989⟩
@@ -898,66 +907,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨11503, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨11503, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨11503, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨11503, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end const_hb_3block_q_m1
 
 namespace periodic_hb_T2_q_m1_10
@@ -1034,32 +1044,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 27
 def crossAlignedH0 : QRat := ⟨106, 69⟩
 def crossAlignedR : QRat := ⟨727, 345⟩
@@ -1087,66 +1098,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨14747, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨14747, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨14747, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨14747, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end periodic_hb_T2_q_m1_10
 
 namespace periodic_hb_T2_q_m1_100
@@ -1200,32 +1212,33 @@ theorem slope_beats_all_gd {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 end periodic_hb_T2_q_m1_100
 
 namespace periodic_hb_T2_q_m1_2
@@ -1302,32 +1315,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 97
 def crossAlignedH0 : QRat := ⟨885, 703⟩
 def crossAlignedR : QRat := ⟨1588, 703⟩
@@ -1355,66 +1369,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨6233, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨6233, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨6233, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨6233, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end periodic_hb_T2_q_m1_2
 
 namespace periodic_hb_T2_q_m1_20
@@ -1491,32 +1506,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 15
 def crossAlignedH0 : QRat := ⟨130, 79⟩
 def crossAlignedR : QRat := ⟨1631, 790⟩
@@ -1544,66 +1560,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨218, 125⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨218, 125⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨218, 125⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨218, 125⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end periodic_hb_T2_q_m1_20
 
 namespace periodic_hb_T2_q_m1_4
@@ -1680,32 +1697,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 41
 def crossAlignedH0 : QRat := ⟨317, 230⟩
 def crossAlignedR : QRat := ⟨1007, 460⟩
@@ -1733,66 +1751,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨677, 500⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨677, 500⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨677, 500⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨677, 500⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end periodic_hb_T2_q_m1_4
 
 namespace periodic_hb_T3_q_m1
@@ -1869,32 +1888,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 307
 def crossAlignedH0 : QRat := ⟨10084, 8733⟩
 def crossAlignedR : QRat := ⟨20168, 8733⟩
@@ -1922,66 +1942,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨5753, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨5753, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨5753, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨5753, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end periodic_hb_T3_q_m1
 
 namespace periodic_hb_T3_q_m1_10
@@ -2058,32 +2079,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 19
 def crossAlignedH0 : QRat := ⟨123, 80⟩
 def crossAlignedR : QRat := ⟨843, 400⟩
@@ -2111,66 +2133,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨7761, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨7761, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨7761, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨7761, 5000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end periodic_hb_T3_q_m1_10
 
 namespace periodic_hb_T3_q_m1_100
@@ -2224,32 +2247,33 @@ theorem slope_beats_all_gd {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 end periodic_hb_T3_q_m1_100
 
 namespace periodic_hb_T3_q_m1_2
@@ -2326,32 +2350,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 94
 def crossAlignedH0 : QRat := ⟨919, 730⟩
 def crossAlignedR : QRat := ⟨1649, 730⟩
@@ -2379,66 +2404,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨12487, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨12487, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨12487, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨12487, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end periodic_hb_T3_q_m1_2
 
 namespace periodic_hb_T3_q_m1_20
@@ -2515,32 +2541,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 13
 def crossAlignedH0 : QRat := ⟨74, 45⟩
 def crossAlignedR : QRat := ⟨929, 450⟩
@@ -2568,66 +2595,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨18923, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨18923, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨18923, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨18923, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end periodic_hb_T3_q_m1_20
 
 namespace periodic_hb_T3_q_m1_4
@@ -2704,32 +2732,33 @@ theorem beats_gd_from_N0 {K : Type u} [OrderedField K] :
 
 theorem steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk hgmin
+  periodicHB_steady_trajectory_with_lb check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb hgmin
 
 theorem steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_finMin check_step_assembly check_P_psd check_S_psd M_blk hlb hinterp hhb
 def N0Aligned : Nat := 40
 def crossAlignedH0 : QRat := ⟨1213, 880⟩
 def crossAlignedR : QRat := ⟨3853, 1760⟩
@@ -2757,66 +2786,67 @@ theorem beats_gd_all_N_from_N0_all {K : Type u} [OrderedField K] :
 
 theorem direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨13621, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM hgmin
+  periodicHB_direct_aligned_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb hgmin
 
 theorem direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨13621, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0Lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hM hlb hinterp hx1 hhb
 
 theorem direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨13621, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k))) (hgmin_nn : 0 ≤ gmin) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN hgmin hgmin_nn
+  periodicHB_direct_all_N_trajectory check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb hgmin hgmin_nn
 
 theorem direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul ((⟨13621, 10000⟩ : QRat).toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0Lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory_finMin check_step_assembly check_P_psd check_S_psd check_init_assembly check_Sinit_psd hN hlb hinterp hx1 hhb
 end periodic_hb_T3_q_m1_4
 
 end NonconvexCyclicPEP.DiscreteHB

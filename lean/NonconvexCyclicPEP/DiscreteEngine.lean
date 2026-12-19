@@ -1634,13 +1634,13 @@ theorem periodicGD_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K]
     (hasm : periodicGDAssemblyOk q steps c1 pVal v pairs lam sM M = true)
     (hpsd : matFactorOk (steps.length + 1) r sM M sD D sW W = true)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hgd : ∀ (m : Nat) (k : Fin steps.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * steps.length))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * steps.length))
+    (hgd : ∀ (m : Nat), m < M_blk → ∀ (k : Fin steps.length),
       x (m * steps.length + k.val + 1) =
         x (m * steps.length + k.val) -
           InnerSpace.smul (QRat.toField K (qVecGet steps k.val)) (g (x (m * steps.length + k.val))))
-    (M_blk : Nat)
     (hgmin : ∀ k : Nat, k ≤ M_blk * steps.length → gmin ≤ nsq (g (x k))) :
     (1 + twoK K * pVal.toField K + c1.toField K * ofNat K (M_blk * steps.length)) * gmin ≤
       twoK K * ((f (x 0) - f_star) + pVal.toField K * nsq (g (x 0))) := by
@@ -1680,7 +1680,7 @@ theorem periodicGD_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K]
     let z : Fin d → E := fun i => g (xm i.val)
     have hgd_m : ∀ k : Fin steps.length, xm (k.val + 1) =
         xm k.val - InnerSpace.smul (QRat.toField K (qVecGet steps k.val)) (g (xm k.val)) := by
-      intro k; exact hgd m k
+      intro k; exact hgd m hmM k
     have hX := qBuildGDX_props steps hsteps_d xm g hgd_m
     let X := qBuildGDX steps
     let G := (List.range d).map (fun r => qBasis d r)
@@ -1712,25 +1712,31 @@ theorem periodicGD_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K]
           acc + l.toField K * (f (xm i) - f (xm j))) 0 +
           (List.zip pairs lam).foldl (fun acc ((i, j), l) =>
             acc + l.toField K * interpQuad (q.toField K) (xm i - xm 0) (xm j - xm 0) (g (xm i)) (g (xm j))) 0 := by
-      suffices ∀ (pl : List ((Nat × Nat) × QRat)), pl.all (fun p => QRat.ble QRat.zero p.2) = true →
+      have hmT_le : (m + 1) * T ≤ M_blk * T := Nat.mul_le_mul_right T (Nat.succ_le_of_lt hmM)
+      rw [Nat.add_mul, Nat.one_mul] at hmT_le
+      suffices ∀ (pl : List ((Nat × Nat) × QRat)),
+          pl.all (fun p => (p.1.1 < d && p.1.2 < d) && p.2.den > 0) = true →
+          pl.all (fun p => QRat.ble QRat.zero p.2) = true →
           ∀ (a1 a2 : K), 0 ≤ a1 + a2 →
           0 ≤ pl.foldl (fun acc ((i, j), l) => acc + l.toField K * (f (xm i) - f (xm j))) a1 +
               pl.foldl (fun acc ((i, j), l) =>
                 acc + l.toField K * interpQuad (q.toField K) (xm i - xm 0) (xm j - xm 0) (g (xm i)) (g (xm j))) a2 from
-        this (List.zip pairs lam) hzip_nn 0 0 (by rw [add_zero]; exact OrderedField.le_refl 0)
+        this (List.zip pairs lam) hzip_ok hzip_nn 0 0 (by rw [add_zero]; exact OrderedField.le_refl 0)
       intro pl; induction pl with
-      | nil => intro _ a1 a2 h; exact h
+      | nil => intro _ _ a1 a2 h; exact h
       | cons hd tl ih =>
-        intro hnn a1 a2 ha
+        intro hok hnn a1 a2 ha
         obtain ⟨⟨i, j⟩, l⟩ := hd
-        simp only [List.all_cons, Bool.and_eq_true] at hnn
+        simp only [List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at hok hnn
         simp only [List.foldl_cons]
-        apply ih hnn.2
+        apply ih hok.2 hnn.2
         have hl_nn : (0 : K) ≤ l.toField K := by
           have h := QRat.toField_le_of_ble (K := K) hnn.1
           rw [qrat_zero_toField] at h; exact h
+        have hi_le : m * T + i ≤ M_blk * T := by omega
+        have hj_le : m * T + j ≤ M_blk * T := by omega
         have hqi : 0 ≤ f (xm i) - f (xm j) + interpQuad (q.toField K) (xm i - xm 0) (xm j - xm 0) (g (xm i)) (g (xm j)) := by
-          rw [interpQuad_shift]; exact hinterp (m * T + i) (m * T + j)
+          rw [interpQuad_shift]; exact hinterp (m * T + i) (m * T + j) hi_le hj_le
         have hterm := OrderedField.mul_nonneg hl_nn hqi
         rw [OrderedField.left_distrib] at hterm
         have hcomb := add_nonneg ha hterm
@@ -1943,24 +1949,25 @@ theorem periodicGD_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K]
   rw [hlhs] at hscaled
   exact hscaled
 
-/-- Explicit `finMin` corollary for discrete Periodic GD directly bounding `min_{0 ≤ k ≤ M_blk*T} ‖g(x_k)‖²`. -/
+/-- Explicit `finMin` corollary for discrete Periodic GD directly bounding `min_{0 ≤ k ≤ M_blk*T} ‖g(x_k)‖²`
+    with strictly finite-horizon hypotheses on `0..M_blk*T`. -/
 theorem periodicGD_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {q c1 pVal : QRat} {steps v lam : List QRat} {pairs : List (Nat × Nat)}
     {r : Nat} {sM sD sW : Int} {M W : List (List Int)} {D : List Int}
     (hasm : periodicGDAssemblyOk q steps c1 pVal v pairs lam sM M = true)
     (hpsd : matFactorOk (steps.length + 1) r sM M sD D sW W = true)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hgd : ∀ (m : Nat) (k : Fin steps.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * steps.length))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * steps.length))
+    (hgd : ∀ (m : Nat), m < M_blk → ∀ (k : Fin steps.length),
       x (m * steps.length + k.val + 1) =
         x (m * steps.length + k.val) -
-          InnerSpace.smul (QRat.toField K (qVecGet steps k.val)) (g (x (m * steps.length + k.val))))
-    (M_blk : Nat) :
+          InnerSpace.smul (QRat.toField K (qVecGet steps k.val)) (g (x (m * steps.length + k.val)))) :
     (1 + twoK K * pVal.toField K + c1.toField K * ofNat K (M_blk * steps.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * steps.length) ≤
       twoK K * ((f (x 0) - f_star) + pVal.toField K * nsq (g (x 0))) :=
-  periodicGD_trajectory_with_lb hasm hpsd hlb hinterp hgd M_blk
+  periodicGD_trajectory_with_lb hasm hpsd M_blk hlb hinterp hgd
     (finMin_le (fun k => nsq (g (x k))) (M_blk * steps.length))
 
 /-- Helper: `qBuildHBX` rows satisfy length `T + 3`, positive denominators, and `IsLinComb` for `x k - x 1` and `x(T+1) - x T`! -/
@@ -2151,14 +2158,14 @@ private theorem periodicHB_block_core {K : Type u} {E : Type v} [OrderedField K]
     (hP : matFactorOk 3 rP sP MP sDP DP sWP WP = true)
     (hS : matFactorOk (alphas.length + 3) rS sS MS sDS DS sWS WS = true)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat)
     (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     let T := alphas.length
     let V := hbBlockPot T cf P_up f g x f_star
@@ -2228,13 +2235,13 @@ private theorem periodicHB_block_core {K : Type u} {E : Type v} [OrderedField K]
       mul_le_mul_of_nonneg_left
         (OrderedField.le_trans
           (mul_le_mul_of_nonneg_left (hgmin (M_blk * T) (Nat.le_succ (M_blk * T))) (div_nonneg (le_of_lt OrderedField.zero_lt_one) twoK_pos))
-          (hlb (x (M_blk * T))))
+          (hlb (M_blk * T) (Nat.le_succ (M_blk * T))))
         hcf_nn
     have h2 : (1 - cf.toField K) * ((1 / twoK K) * gmin) ≤ (1 - cf.toField K) * (f (x (M_blk * T + 1)) - f_star) :=
       mul_le_mul_of_nonneg_left
         (OrderedField.le_trans
           (mul_le_mul_of_nonneg_left (hgmin (M_blk * T + 1) (Nat.le_refl _)) (div_nonneg (le_of_lt OrderedField.zero_lt_one) twoK_pos))
-          (hlb (x (M_blk * T + 1))))
+          (hlb (M_blk * T + 1) (Nat.le_refl _)))
         h1mcf_nn
     have h12 := add_le_add h1 h2
     have hlhs : cf.toField K * ((1 / twoK K) * gmin) + (1 - cf.toField K) * ((1 / twoK K) * gmin) =
@@ -2250,17 +2257,17 @@ private theorem periodicHB_block_core {K : Type u} {E : Type v} [OrderedField K]
       | 1 => g (x (M_blk * T))
       | _ => g (x (M_blk * T + 1))))
     rw [add_zero] at h3; exact h3
-  -- 2. Exact per-block inequality: ∑_{r=0}^{T+1} v_r * ‖g(x(m*T+r))‖² ≤ V m - V (m+1)!
-  have hblock_exact : ∀ m : Nat,
+  -- 2. Exact per-block inequality: ∑_{r=0}^{T+1} v_r * ‖g(x(m*T+r))‖² ≤ V m - V (m+1) for m < M_blk!
+  have hblock_exact : ∀ m : Nat, m < M_blk →
       kSum (T + 2) (fun r => (qVecGet v r.val).toField K * nsq (g (x (m * T + r.val)))) ≤ V m - V (m + 1) := by
-    intro m
+    intro m hmM
     let xm : Nat → E := fun k => x (m * T + k)
     let z : Fin d → E := fun i => if i.val = 0 then xm 1 - xm 0 else g (xm (i.val - 1))
     have hhb_m : ∀ k : Fin alphas.length,
         xm (k.val + 2) - xm (k.val + 1) =
           InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (xm (k.val + 1))) +
           InnerSpace.smul (QRat.toField K (qVecGet betas k.val)) (xm (k.val + 1) - xm k.val) := by
-      intro k; exact hhb m k
+      intro k; exact hhb m hmM k
     have hX := qBuildHBX_props alphas betas hab_len ha_d hb_d xm g hhb_m
     rcases hpair : qBuildHBX alphas betas with ⟨X, dT⟩
     rw [hpair] at hX
@@ -2329,24 +2336,30 @@ private theorem periodicHB_block_core {K : Type u} {E : Type v} [OrderedField K]
           acc + l.toField K * (f (xm i) - f (xm j))) 0 +
           (List.zip pairs lam).foldl (fun acc ((i, j), l) =>
             acc + l.toField K * interpQuad (q.toField K) (xm i - xm 1) (xm j - xm 1) (g (xm i)) (g (xm j))) 0 := by
-      suffices ∀ (pl : List ((Nat × Nat) × QRat)), pl.all (fun p => QRat.ble QRat.zero p.2) = true →
+      have hmT_le : (m + 1) * T ≤ M_blk * T := Nat.mul_le_mul_right T (Nat.succ_le_of_lt hmM)
+      rw [Nat.add_mul, Nat.one_mul] at hmT_le
+      suffices ∀ (pl : List ((Nat × Nat) × QRat)),
+          pl.all (fun p => (p.1.1 < T + 2 && p.1.2 < T + 2) && p.2.den > 0) = true →
+          pl.all (fun p => QRat.ble QRat.zero p.2) = true →
           ∀ (a1 a2 : K), 0 ≤ a1 + a2 →
           0 ≤ pl.foldl (fun acc ((i, j), l) => acc + l.toField K * (f (xm i) - f (xm j))) a1 +
               pl.foldl (fun acc ((i, j), l) =>
                 acc + l.toField K * interpQuad (q.toField K) (xm i - xm 1) (xm j - xm 1) (g (xm i)) (g (xm j))) a2 from
-        this (List.zip pairs lam) hzip_nn 0 0 (by rw [add_zero]; exact OrderedField.le_refl 0)
+        this (List.zip pairs lam) hzip_ok hzip_nn 0 0 (by rw [add_zero]; exact OrderedField.le_refl 0)
       intro pl; induction pl with
-      | nil => intro _ a1 a2 h; exact h
+      | nil => intro _ _ a1 a2 h; exact h
       | cons hd tl ih =>
-        intro hnn a1 a2 ha
+        intro hok hnn a1 a2 ha
         obtain ⟨⟨i, j⟩, l⟩ := hd
-        simp only [List.all_cons, Bool.and_eq_true] at hnn
+        simp only [List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at hok hnn
         simp only [List.foldl_cons]
-        apply ih hnn.2
+        apply ih hok.2 hnn.2
         have hl_nn : (0 : K) ≤ l.toField K := by
           have h := QRat.toField_le_of_ble (K := K) hnn.1; rw [qrat_zero_toField] at h; exact h
+        have hi_le : m * T + i ≤ M_blk * T + 1 := by omega
+        have hj_le : m * T + j ≤ M_blk * T + 1 := by omega
         have hqi : 0 ≤ f (xm i) - f (xm j) + interpQuad (q.toField K) (xm i - xm 1) (xm j - xm 1) (g (xm i)) (g (xm j)) := by
-          rw [interpQuad_shift]; exact hinterp (m * T + i) (m * T + j)
+          rw [interpQuad_shift]; exact hinterp (m * T + i) (m * T + j) hi_le hj_le
         have hterm := OrderedField.mul_nonneg hl_nn hqi
         rw [OrderedField.left_distrib] at hterm
         have hcomb := add_nonneg ha hterm
@@ -2592,7 +2605,7 @@ private theorem periodicHB_block_core {K : Type u} {E : Type v} [OrderedField K]
   -- 3. Derive hblock_rest and hblock0 from hblock_exact (strictly within finite horizon M_blk * T + 1):
   have hblock_all : ∀ m : Nat, m < M_blk → (qSumList v).toField K * gmin ≤ V m - V (m + 1) := by
     intro m hmM
-    apply OrderedField.le_trans _ (hblock_exact m)
+    apply OrderedField.le_trans _ (hblock_exact m hmM)
     rw [qSumList_toField hv_d, OrderedField.mul_comm, kSum_mul_left,
         kSum_eq_of_eq hv_len (fun r => gmin * (qVecGet v r).toField K)]
     suffices ∀ (k : Nat) (hk : k ≤ T + 2),
@@ -2614,7 +2627,7 @@ private theorem periodicHB_block_core {K : Type u} {E : Type v} [OrderedField K]
       (qVecGet v 0).toField K * nsq (g (x 0)) + (qVecGet v 1).toField K * nsq (g (x 1)) +
       ((qSumList v).toField K - (qVecGet v 0).toField K - (qVecGet v 1).toField K) * gmin ≤ V 0 - V 1 := by
     intro hM1
-    apply OrderedField.le_trans _ (hblock_exact 0)
+    apply OrderedField.le_trans _ (hblock_exact 0 (by omega))
     -- Split kSum (T+2) into r=0, r=1, and r≥2:
     have hsplit : ∀ (k : Nat) (hk : 2 ≤ k) (hkd : k ≤ T + 2),
         (qVecGet v 0).toField K * nsq (g (x 0)) + (qVecGet v 1).toField K * nsq (g (x 1)) +
@@ -2675,19 +2688,19 @@ theorem periodicHB_steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedF
     (hP : matFactorOk 3 rP sP MP sDP DP sWP WP = true)
     (hS : matFactorOk (alphas.length + 3) rS sS MS sDS DS sWS WS = true)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat)
     (hgmin : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) * gmin ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 := by
   obtain ⟨hT, _, hc1_val, hV_M, _, hblock_all⟩ :=
-    periodicHB_block_core hasm hP hS hlb hinterp hhb M_blk hgmin
+    periodicHB_block_core hasm hP hS M_blk hlb hinterp hhb hgmin
   have htele := potential_telescope M_blk hblock_all
   have hcomb := add_le_add hV_M htele
   have hrhs : hbBlockPot alphas.length cf P_up f g x f_star M_blk +
@@ -2711,7 +2724,8 @@ theorem periodicHB_steady_trajectory_with_lb {K : Type u} {E : Type v} [OrderedF
   rw [hlhs] at hscaled
   exact hscaled
 
-/-- Explicit `finMin` corollary for discrete Periodic Heavy-Ball steady-state trajectories. -/
+/-- Explicit `finMin` corollary for discrete Periodic Heavy-Ball steady-state trajectories
+    with strictly finite-horizon hypotheses on `0..M_blk*T+1`. -/
 theorem periodicHB_steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {q c1 cf : QRat} {alphas betas v P_up lam : List QRat} {pairs : List (Nat × Nat)}
     {rP rS : Nat} {sP sDP sWP sS sDS sWS : Int}
@@ -2720,18 +2734,18 @@ theorem periodicHB_steady_trajectory_finMin {K : Type u} {E : Type v} [OrderedFi
     (hP : matFactorOk 3 rP sP MP sDP DP sWP WP = true)
     (hS : matFactorOk (alphas.length + 3) rS sS MS sDS DS sWS WS = true)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (M_blk : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1))
+    (hhb : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    (M_blk : Nat) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (1 + c1.toField K * ofNat K (M_blk * alphas.length)) *
         finMin (fun k => nsq (g (x k))) (M_blk * alphas.length + 1) ≤
       twoK K * hbBlockPot alphas.length cf P_up f g x f_star 0 :=
-  periodicHB_steady_trajectory_with_lb hasm hP hS hlb hinterp hhb M_blk
+  periodicHB_steady_trajectory_with_lb hasm hP hS M_blk hlb hinterp hhb
     (finMin_le (fun k => nsq (g (x k))) (M_blk * alphas.length + 1))
 
 /-- Helper: lifts `periodicHBInitAssemblyOk` + `S_init_psd` to the direct initialization inequality
@@ -2958,15 +2972,15 @@ theorem periodicHB_direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedF
     (hinit : periodicHBInitAssemblyOk q alpha0 c1 cf c_g0 c_g1 c0_no c0_lb v P_up sI MI = true)
     (hI : matFactorOk 2 rI sI MI sDI DI sWI WI = true)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul (alpha0.toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M)
     (hgmin : ∀ k : Nat, k ≤ M * alphas.length + 1 → gmin ≤ nsq (g (x k))) :
     (c0_lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) * gmin ≤
       twoK K * (f (x 0) - f_star) := by
@@ -2975,9 +2989,9 @@ theorem periodicHB_direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedF
     simp only [Bool.and_eq_true] at hasm
     exact hasm.1.1.1.1.1.1.2
   obtain ⟨hT, _, hc1_val, hV_M, hblock0, hblock_all⟩ :=
-    periodicHB_block_core hasm hP hS hlb hinterp hhb M hgmin
+    periodicHB_block_core hasm hP hS M hlb hinterp hhb hgmin
   obtain ⟨hw0, hw1, hc0lK, hV0_ub⟩ :=
-    periodicHB_init_core (T := alphas.length) hinit hI hcf1 hx1 (hinterp 0 1)
+    periodicHB_init_core (T := alphas.length) hinit hI hcf1 hx1 (hinterp 0 1 (by omega) (by omega))
   have hsum_id : (qVecGet v 0).toField K + (qVecGet v 1).toField K +
       ((qSumList v).toField K - (qVecGet v 0).toField K - (qVecGet v 1).toField K) =
       (qSumList v).toField K := by
@@ -2996,7 +3010,8 @@ theorem periodicHB_direct_aligned_trajectory {K : Type u} {E : Type v} [OrderedF
   rw [hsum_id, ← hc1_val, ← hc0lK] at hres
   exact hres
 
-/-- Explicit `finMin` corollary for Direct-Init Periodic Heavy-Ball (`Aligned N = M*T + 1`). -/
+/-- Explicit `finMin` corollary for Direct-Init Periodic Heavy-Ball (`Aligned N = M*T + 1`)
+    with strictly finite-horizon hypotheses on `0..M*T+1`. -/
 theorem periodicHB_direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {q alpha0 c1 cf c_g0 c_g1 c0_no c0_lb : QRat} {alphas betas v P_up lam : List QRat}
     {pairs : List (Nat × Nat)} {rP rS rI : Nat}
@@ -3008,19 +3023,19 @@ theorem periodicHB_direct_aligned_trajectory_finMin {K : Type u} {E : Type v} [O
     (hinit : periodicHBInitAssemblyOk q alpha0 c1 cf c_g0 c_g1 c0_no c0_lb v P_up sI MI = true)
     (hI : matFactorOk 2 rI sI MI sDI DI sWI WI = true)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {M : Nat} (hM : 1 ≤ M)
+    (hlb : DescentLBUpTo f g x f_star (M * alphas.length + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M * alphas.length + 1))
     (hx1 : x 1 = x 0 - InnerSpace.smul (alpha0.toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat), m < M → ∀ (k : Fin alphas.length),
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {M : Nat} (hM : 1 ≤ M) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     (c0_lb.toField K + c1.toField K * ofNat K (M * alphas.length + 1)) *
         finMin (fun k => nsq (g (x k))) (M * alphas.length + 1) ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_aligned_trajectory hasm hP hS hinit hI hlb hinterp hx1 hhb hM
+  periodicHB_direct_aligned_trajectory hasm hP hS hinit hI hM hlb hinterp hx1 hhb
     (finMin_le (fun k => nsq (g (x k))) (M * alphas.length + 1))
 
 /-- **End-to-End Pure-Kernel Periodic Heavy-Ball Direct-Init Finite-Horizon Trajectory Theorem (`ALL-INTEGER ∀ N ≥ T + 1`)!** -/
@@ -3035,15 +3050,15 @@ theorem periodicHB_direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedFie
     (hinit : periodicHBInitAssemblyOk q alpha0 c1 cf c_g0 c_g1 c0_no c0_lb v P_up sI MI = true)
     (hI : matFactorOk 2 rI sI MI sDI DI sWI WI = true)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul (alpha0.toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
           (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N)
     (hgmin : ∀ k : Nat, k ≤ N → gmin ≤ nsq (g (x k)))
     (hgmin_nn : 0 ≤ gmin) :
     ((c0_lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) * gmin ≤
@@ -3065,10 +3080,25 @@ theorem periodicHB_direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedFie
     omega
   have hgmin_M : ∀ k : Nat, k ≤ M_blk * alphas.length + 1 → gmin ≤ nsq (g (x k)) :=
     fun k hk => hgmin k (Nat.le_trans hk hMT_le)
+  have hlb_M : DescentLBUpTo f g x f_star (M_blk * alphas.length + 1) :=
+    descentLBUpTo_mono hMT_le hlb
+  have hinterp_M : SmoothHypoconvexInterpUpTo (q.toField K) f g x (M_blk * alphas.length + 1) :=
+    smoothHypoconvexInterpUpTo_mono hMT_le hinterp
+  have hhb_M : ∀ (m : Nat), m < M_blk → ∀ (k : Fin alphas.length),
+      x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
+        InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
+        InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)) := by
+    intro m hm k
+    have hm1 : (m + 1) * alphas.length ≤ M_blk * alphas.length :=
+      Nat.mul_le_mul_right alphas.length (Nat.succ_le_of_lt hm)
+    rw [Nat.add_mul, Nat.one_mul] at hm1
+    have hlt := k.isLt
+    exact hhb m k (by omega)
   obtain ⟨hT, hv_sum_nn, hc1_val, hV_M, hblock0, hblock_all⟩ :=
-    periodicHB_block_core hasm hP hS hlb hinterp hhb M_blk hgmin_M
+    periodicHB_block_core hasm hP hS M_blk hlb_M hinterp_M hhb_M hgmin_M
   obtain ⟨hw0, hw1, hc0lK, hV0_ub⟩ :=
-    periodicHB_init_core (T := alphas.length) hinit hI hcf1 hx1 (hinterp 0 1)
+    periodicHB_init_core (T := alphas.length) hinit hI hcf1 hx1 (hinterp 0 1 (by omega) (by omega))
   have hsum_id : (qVecGet v 0).toField K + (qVecGet v 1).toField K +
       ((qSumList v).toField K - (qVecGet v 0).toField K - (qVecGet v 1).toField K) =
       (qSumList v).toField K := by
@@ -3089,7 +3119,7 @@ theorem periodicHB_direct_all_N_trajectory {K : Type u} {E : Type v} [OrderedFie
   exact hres
 
 /-- Explicit `finMin` corollary for Direct-Init Periodic Heavy-Ball (`ALL-INTEGER ∀ N ≥ T + 1`,
-    automatically discharging `0 ≤ finMin` via `nsq_nonneg`). -/
+    strictly finite-horizon hypotheses on `0..N`, automatically discharging `0 ≤ finMin` via `nsq_nonneg`). -/
 theorem periodicHB_direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {q alpha0 c1 cf c_g0 c_g1 c0_no c0_lb : QRat} {alphas betas v P_up lam : List QRat}
     {pairs : List (Nat × Nat)} {rP rS rI : Nat}
@@ -3101,19 +3131,19 @@ theorem periodicHB_direct_all_N_trajectory_finMin {K : Type u} {E : Type v} [Ord
     (hinit : periodicHBInitAssemblyOk q alpha0 c1 cf c_g0 c_g1 c0_no c0_lb v P_up sI MI = true)
     (hI : matFactorOk 2 rI sI MI sDI DI sWI WI = true)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ a b : Nat, SmoothHypoconvexInterp (q.toField K) f g (x a) (x b))
+    {N : Nat} (hN : alphas.length + 1 ≤ N)
+    (hlb : DescentLBUpTo f g x f_star N)
+    (hinterp : SmoothHypoconvexInterpUpTo (q.toField K) f g x N)
     (hx1 : x 1 = x 0 - InnerSpace.smul (alpha0.toField K) (g (x 0)))
-    (hhb : ∀ (m : Nat) (k : Fin alphas.length),
+    (hhb : ∀ (m : Nat) (k : Fin alphas.length), m * alphas.length + k.val + 2 ≤ N →
       x (m * alphas.length + k.val + 2) - x (m * alphas.length + k.val + 1) =
         InnerSpace.smul (-(QRat.toField K (qVecGet alphas k.val))) (g (x (m * alphas.length + k.val + 1))) +
         InnerSpace.smul (QRat.toField K (qVecGet betas k.val))
-          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val)))
-    {N : Nat} (hN : alphas.length + 1 ≤ N) :
+          (x (m * alphas.length + k.val + 1) - x (m * alphas.length + k.val))) :
     ((c0_lb.toField K - ofNat K (alphas.length - 1) * c1.toField K) + c1.toField K * ofNat K N) *
         finMin (fun k => nsq (g (x k))) N ≤
       twoK K * (f (x 0) - f_star) :=
-  periodicHB_direct_all_N_trajectory hasm hP hS hinit hI hlb hinterp hx1 hhb hN
+  periodicHB_direct_all_N_trajectory hasm hP hS hinit hI hN hlb hinterp hx1 hhb
     (finMin_le (fun k => nsq (g (x k))) N)
     (finMin_nonneg (fun k _ => nsq_nonneg (g (x k))))
 

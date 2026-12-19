@@ -32,13 +32,25 @@ def interpQuad (q : K) (x y gx gy : E) : K :=
 def SmoothHypoconvexInterp (q : K) (f : E → K) (g : E → E) (x y : E) : Prop :=
   0 ≤ f x - f y + interpQuad q x y (g x) (g y)
 
+/-- Finite-horizon `(q, 1)`-smooth interpolation on iterates `0 ≤ i, j ≤ N`. -/
+def SmoothHypoconvexInterpUpTo (q : K) (f : E → K) (g : E → E) (x : Nat → E) (N : Nat) : Prop :=
+  ∀ i j : Nat, i ≤ N → j ≤ N → SmoothHypoconvexInterp q f g (x i) (x j)
+
 /-- Global lower bound convention (`NoLB`): `f_star ≤ f x` for all `x`. -/
 def GlobalLB (f : E → K) (f_star : K) : Prop :=
   ∀ x : E, f_star ≤ f x
 
+/-- Finite-horizon global lower bound (`NoLB`) on iterates `0 ≤ k ≤ N`. -/
+def GlobalLBUpTo (f : E → K) (x : Nat → E) (f_star : K) (N : Nat) : Prop :=
+  ∀ k : Nat, k ≤ N → f_star ≤ f (x k)
+
 /-- Global descent lower bound convention (`WithLB`, `L = 1`): `(1/2)‖g(x)‖² ≤ f(x) - f_star`. -/
 def DescentLB (f : E → K) (g : E → E) (f_star : K) : Prop :=
   ∀ x : E, (1 / twoK K) * nsq (g x) ≤ f x - f_star
+
+/-- Finite-horizon descent lower bound (`WithLB`, `L = 1`) on iterates `0 ≤ k ≤ N`. -/
+def DescentLBUpTo (f : E → K) (g : E → E) (x : Nat → E) (f_star : K) (N : Nat) : Prop :=
+  ∀ k : Nat, k ≤ N → (1 / twoK K) * nsq (g (x k)) ≤ f (x k) - f_star
 
 theorem twoK_pos : (0 : K) < twoK K :=
   add_pos OrderedField.zero_lt_one OrderedField.zero_lt_one
@@ -49,6 +61,23 @@ theorem globalLB_of_descentLB {f : E → K} {g : E → E} {f_star : K}
   have h1 : 0 ≤ (1 / twoK K) * nsq (g x) :=
     OrderedField.mul_nonneg (div_nonneg (le_of_lt OrderedField.zero_lt_one) twoK_pos) (nsq_nonneg (g x))
   exact sub_nonneg.mp (OrderedField.le_trans h1 (h x))
+
+theorem globalLBUpTo_of_descentLBUpTo {f : E → K} {g : E → E} {x : Nat → E} {f_star : K} {N : Nat}
+    (h : DescentLBUpTo f g x f_star N) : GlobalLBUpTo f x f_star N := by
+  intro k hk
+  have h1 : 0 ≤ (1 / twoK K) * nsq (g (x k)) :=
+    OrderedField.mul_nonneg (div_nonneg (le_of_lt OrderedField.zero_lt_one) twoK_pos) (nsq_nonneg (g (x k)))
+  exact sub_nonneg.mp (OrderedField.le_trans h1 (h k hk))
+
+theorem smoothHypoconvexInterpUpTo_mono {q : K} {f : E → K} {g : E → E} {x : Nat → E} {N1 N2 : Nat}
+    (hle : N1 ≤ N2) (h : SmoothHypoconvexInterpUpTo q f g x N2) :
+    SmoothHypoconvexInterpUpTo q f g x N1 :=
+  fun i j hi hj => h i j (Nat.le_trans hi hle) (Nat.le_trans hj hle)
+
+theorem descentLBUpTo_mono {f : E → K} {g : E → E} {x : Nat → E} {f_star : K} {N1 N2 : Nat}
+    (hle : N1 ≤ N2) (h : DescentLBUpTo f g x f_star N2) :
+    DescentLBUpTo f g x f_star N1 :=
+  fun k hk => h k (Nat.le_trans hk hle)
 
 end SmoothInterp
 
@@ -601,7 +630,7 @@ theorem periodic_lyapunov_steady {V : Nat → K} {w gmin : K} (M : Nat)
     - `WithLB`: `(1/2 + p + M * v_sum) * gmin ≤ (f (x 0) - f_star) + p * ‖g (x 0)‖²` -/
 theorem periodic_gd_telescope_no_lb {T : Nat} {f : E → K} {g : E → E} {x : Nat → E}
     {f_star p v_sum gmin : K} (M : Nat)
-    (hlb : GlobalLB f f_star) (hp : 0 ≤ p)
+    (hlb : GlobalLBUpTo f x f_star (M * T)) (hp : 0 ≤ p)
     (hgmin_end : gmin ≤ nsq (g (x (M * T))))
     (hblock : ∀ m : Nat, m < M → v_sum * gmin ≤
       (f (x (m * T)) - f (x ((m + 1) * T))) + p * (nsq (g (x (m * T))) - nsq (g (x ((m + 1) * T))))) :
@@ -623,7 +652,7 @@ theorem periodic_gd_telescope_no_lb {T : Nat} {f : E → K} {g : E → E} {x : N
     exact hblock m hm
   have htele := potential_telescope M hstep
   have hVM : p * gmin ≤ V M := by
-    have hfM : 0 ≤ f (x (M * T)) - f_star := sub_nonneg.mpr (hlb (x (M * T)))
+    have hfM : 0 ≤ f (x (M * T)) - f_star := sub_nonneg.mpr (hlb (M * T) (Nat.le_refl _))
     have hpM : p * gmin ≤ p * nsq (g (x (M * T))) := mul_le_mul_of_nonneg_left hgmin_end hp
     have hsum := add_le_add hfM hpM
     rw [OrderedField.zero_add] at hsum
@@ -641,7 +670,7 @@ theorem periodic_gd_telescope_no_lb {T : Nat} {f : E → K} {g : E → E} {x : N
 
 theorem periodic_gd_telescope_with_lb {T : Nat} {f : E → K} {g : E → E} {x : Nat → E}
     {f_star p v_sum gmin : K} (M : Nat)
-    (hlb : DescentLB f g f_star) (hp : 0 ≤ p)
+    (hlb : DescentLBUpTo f g x f_star (M * T)) (hp : 0 ≤ p)
     (hgmin_end : gmin ≤ nsq (g (x (M * T))))
     (hblock : ∀ m : Nat, m < M → v_sum * gmin ≤
       (f (x (m * T)) - f (x ((m + 1) * T))) + p * (nsq (g (x (m * T))) - nsq (g (x ((m + 1) * T))))) :
@@ -666,7 +695,7 @@ theorem periodic_gd_telescope_with_lb {T : Nat} {f : E → K} {g : E → E} {x :
     have hfM : (1 / twoK K) * gmin ≤ f (x (M * T)) - f_star :=
       OrderedField.le_trans
         (mul_le_mul_of_nonneg_left hgmin_end (div_nonneg (le_of_lt OrderedField.zero_lt_one) twoK_pos))
-        (hlb (x (M * T)))
+        (hlb (M * T) (Nat.le_refl _))
     have hpM : p * gmin ≤ p * nsq (g (x (M * T))) := mul_le_mul_of_nonneg_left hgmin_end hp
     rw [right_distrib]
     exact add_le_add hfM hpM

@@ -1,4 +1,4 @@
-name: Four-Chain Zero-Float Verification & LaTeX Build (v1.2.0)
+name: Four-Chain Zero-Float Verification & LaTeX Build (v1.2.1)
 
 on:
   push:
@@ -10,7 +10,7 @@ on:
 
 jobs:
   lean:
-    name: Pure-Kernel Lean 4.37.0 (Zero Mathlib) & 347-Theorem Axiom Audit
+    name: Pure-Kernel Lean 4.37.0 (Zero Mathlib) & 359-Theorem Axiom Audit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,7 +35,7 @@ jobs:
               out,
               flags=re.S,
           )
-          assert len(entries) == 347, f"Expected 347 audited theorems, got {len(entries)}"
+          assert len(entries) == 359, f"Expected 359 audited theorems, got {len(entries)}"
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           for name, raw in entries:
               axioms = {a.strip() for a in raw.split(",") if a.strip()}
@@ -72,11 +72,18 @@ jobs:
               for tok in forbidden:
                   assert tok not in code, f"Forbidden Lean token {tok!r} in {p}"
               assert not re.search(r"∀\s+\w+\s*:\s*Nat\s*,\s*gmin\s*≤\s*nsq", code), f"Unbounded hgmin in {p}"
-          print(f"PASS [Lean 4.37.0 Audit]: {len(entries)}/347 theorems strictly in {sorted(allowed)}, 0 forbidden tokens, 0 unbounded hgmin.")
+              if p.name != "SmoothClass.lean":
+                  assert not re.search(r"\bDescentLB\s+f\s+g\b", code), f"Unbounded DescentLB in {p}"
+                  assert not re.search(r"\bGlobalLB\s+f\b", code), f"Unbounded GlobalLB in {p}"
+                  assert not re.search(r"∀\s+\w+\s+\w+\s*:\s*Nat\s*,\s*SmoothHypoconvexInterp\b", code), f"Unbounded interp in {p}"
+                  assert not re.search(r"∀\s+\(?\w+\s*:\s*Nat\)?\s*,\s*x\s*\(\s*\w+\s*\*", code), f"Unbounded GD step in {p}"
+                  assert not re.search(r"∀\s+\(?\w+\s*:\s*Nat\)?\s*\(\s*\w+\s*:\s*Fin\b[^,]*,\s*x\s*\(", code), f"Unbounded block step in {p}"
+                  assert not re.search(r"∀\s+\w+\s*:\s*Nat\s*,\s*x\s*\(\s*\w+\s*\+\s*2\s*\)", code), f"Unbounded HB step in {p}"
+          print(f"PASS [Lean 4.37.0 Audit]: {len(entries)}/359 theorems strictly in {sorted(allowed)}, 0 forbidden tokens, 0 unbounded trajectory quantifiers.")
           PY
 
   c99:
-    name: Strict ISO C99 Zero-Float Verifier & 17+1 Negative Suite
+    name: Strict ISO C99 Zero-Float Verifier & 19+1 Negative Suite
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -85,13 +92,13 @@ jobs:
           python-version: "3.12"
       - name: Compile with strict ISO C99 flags (zero warnings, zero floats, UBSan)
         run: gcc -std=c99 -O2 -Wall -Wextra -Werror -fsanitize=undefined c99/verify_cyclic_pep.c -o /tmp/verify_cyclic_pep
-      - name: Verify all 22 discrete certs, 97 reconstructed continuum polys, phase-transition cert, and cubic separation
+      - name: Verify all 22 discrete certs, 97 reconstructed continuum polys, bidirectional phase-transition cert, and cubic separation
         run: /tmp/verify_cyclic_pep data
-      - name: Run C99 negative tamper regression tests (17/17 single + SHA256 alpha=-100)
+      - name: Run C99 negative tamper regression tests (19/19 single + SHA256 alpha=-100)
         run: python3 python/test_negative_verifiers.py --chains c99 --c99-bin /tmp/verify_cyclic_pep
 
   julia:
-    name: Pure-Stdlib Julia Rational{BigInt} Verifier & 17+1 Negative Suite
+    name: Pure-Stdlib Julia Rational{BigInt} Verifier & 19+1 Negative Suite
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -101,22 +108,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Verify all 22 discrete certs, 97 reconstructed continuum polys, phase-transition cert, cubic sep, and Lean sync
+      - name: Verify all 22 discrete certs, 97 reconstructed continuum polys, bidirectional phase-transition cert, cubic sep, and Lean sync
         run: julia --startup-file=no julia/verify_cyclic_pep.jl data
-      - name: Run Julia negative tamper regression tests (17/17 single + SHA256 alpha=-100)
+      - name: Run Julia negative tamper regression tests (19/19 single + SHA256 alpha=-100)
         run: python3 python/test_negative_verifiers.py --chains julia
 
   python:
-    name: AST-Audited Zero-Float Python Verifier, Sync & 17+2 Negative Suite
+    name: AST-Audited Zero-Float Python Verifier, Sync & 19+2 Negative Suite
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Verify AST zero-float, SHA256SUMS, 22 discrete, 97 reconstructed continuum, phase-transition cert, Lean & Paper sync
+      - name: Verify AST zero-float, SHA256SUMS, 22 discrete, 97 reconstructed continuum, bidirectional phase-transition cert, Lean & Paper sync
         run: python3 python/verify_cyclic_pep.py --check-lean --check-paper
-      - name: Run Python negative tamper regression tests (17/17 single + SHA256 alpha=-100 + Lean coeff)
+      - name: Run Python negative tamper regression tests (19/19 single + SHA256 alpha=-100 + Lean coeff)
         run: python3 python/test_negative_verifiers.py --chains python
 
   latex:

@@ -1113,6 +1113,70 @@ def verify_phase_transition_certificate(phase):
     if not (Q_shift[1] > tail):
         raise AssertionError("Q_shift strict monotonicity condition Q_1 > sum_{k>=2} k|Q_k| failed")
 
+    # 6. Verify converse common-root rational formula c*(h1) = N_c(h1)/D_c(h1), D_c > 0, and c* enclosure
+    Nc = poly_trim([Q(c) for c in phase["converse_Nc_coeffs"]])
+    Dc = poly_trim([Q(c) for c in phase["converse_Dc_coeffs"]])
+    Qp2 = poly_trim([Q(c) for c in phase["converse_Q_p2_coeffs"]])
+    Qgd = poly_trim([Q(c) for c in phase["converse_Q_gd_coeffs"]])
+    if len(Nc) != 30 or len(Dc) != 32 or len(Qp2) != 60 or len(Qgd) != 59:
+        raise AssertionError("Phase transition converse polynomial degree mismatch")
+    Nc2 = poly_mul(Nc, Nc)
+    Nc3 = poly_mul(Nc2, Nc)
+    Dc2 = poly_mul(Dc, Dc)
+    Dc3 = poly_mul(Dc2, Dc)
+    fp2_hom = poly_add(
+        poly_add(poly_mul(fp2[0], Nc3), poly_mul(fp2[1], poly_mul(Nc2, Dc))),
+        poly_add(poly_mul(fp2[2], poly_mul(Nc, Dc2)), poly_mul(fp2[3], Dc3)),
+    )
+    if fp2_hom != poly_mul(Qp2, P_cross):
+        raise AssertionError("Converse F_p2 homogeneous division identity failed")
+    fgd_hom = poly_add(
+        poly_add(poly_mul(fgd[0], Nc3), poly_mul(fgd[1], poly_mul(Nc2, Dc))),
+        poly_add(poly_mul(fgd[2], poly_mul(Nc, Dc2)), poly_mul(fgd[3], Dc3)),
+    )
+    if fgd_hom != poly_mul(Qgd, P_cross):
+        raise AssertionError("Converse F_gd homogeneous division identity failed")
+
+    lf_dc = phase["converse_Dc_bernstein_leaf"]
+    if (int(lf_dc["A"]), int(lf_dc["B"]), int(lf_dc["L"])) != (A, B, L):
+        raise AssertionError("converse_Dc_bernstein_leaf interval mismatch")
+    S_dc = Q(lf_dc["S"])
+    if S_dc <= ZERO:
+        raise AssertionError("converse_Dc_bernstein_leaf S must be positive")
+    bs_dc = [Q(x) for x in lf_dc["bs"]]
+    bern_dc = bernstein_coeffs_on_interval(Dc, lo_mono, hi_mono)
+    if len(bs_dc) != len(bern_dc):
+        raise AssertionError("converse_Dc_bernstein_leaf length mismatch")
+    for j, (bj, rj) in enumerate(zip(bern_dc, bs_dc)):
+        if rj != S_dc * bj or rj <= ZERO:
+            raise AssertionError(f"converse_Dc_bernstein_leaf coefficient {j} invalid")
+
+    cb = phase["converse_cstar_bracket"]
+    cA, cB, cL = int(cb["A"]), int(cb["B"]), int(cb["L"])
+    if (cA, cB, cL) != (1428768, 1428769, 1000000):
+        raise AssertionError("converse_cstar_bracket interval mismatch")
+    if Q(cb["c_lo"]) != Fraction(27753, 10000) or Q(cb["c_hi"]) != Fraction(27754, 10000):
+        raise AssertionError("converse_cstar_bracket c_lo/c_hi mismatch")
+    t_lo = Fraction(cA, cL)
+    t_hi = Fraction(cB, cL)
+    for key, poly_b in (
+        ("c_lo_bernstein_leaf", poly_sub(poly_scale(Fraction(10000), Nc), poly_scale(Fraction(27753), Dc))),
+        ("c_hi_bernstein_leaf", poly_sub(poly_scale(Fraction(27754), Dc), poly_scale(Fraction(10000), Nc))),
+    ):
+        lf_b = cb[key]
+        if (int(lf_b["A"]), int(lf_b["B"]), int(lf_b["L"])) != (cA, cB, cL):
+            raise AssertionError(f"{key} interval mismatch")
+        S_v = Q(lf_b["S"])
+        if S_v <= ZERO:
+            raise AssertionError(f"{key} S must be positive")
+        bs_v = [Q(x) for x in lf_b["bs"]]
+        bern_v = bernstein_coeffs_on_interval(poly_b, t_lo, t_hi)
+        if len(bs_v) != len(bern_v):
+            raise AssertionError(f"{key} length mismatch")
+        for j, (bj, rj) in enumerate(zip(bern_v, bs_v)):
+            if rj != S_v * bj or rj <= ZERO:
+                raise AssertionError(f"{key} coefficient {j} invalid")
+
     return len(P_cross) - 1, len(bs_rec)
 
 
@@ -1188,9 +1252,22 @@ def verify_lean_sync(root_dir, discrete_certs, cont, phase):
         for tok in forbidden:
             if tok in code:
                 raise AssertionError(f"Forbidden Lean token {tok!r} in {p}")
-        # Enforce ZERO unbounded finite-horizon hgmin quantifiers across all Lean modules
+        # Enforce ZERO unbounded finite-horizon trajectory quantifiers across all Lean modules
         if re.search(r"∀\s+\w+\s*:\s*Nat\s*,\s*gmin\s*≤\s*nsq", code):
             raise AssertionError(f"Forbidden unbounded hgmin quantifier in {p}")
+        if p.name != "SmoothClass.lean":
+            if re.search(r"\bDescentLB\s+f\s+g\b", code):
+                raise AssertionError(f"Forbidden unbounded DescentLB hypothesis in {p}")
+            if re.search(r"\bGlobalLB\s+f\b", code):
+                raise AssertionError(f"Forbidden unbounded GlobalLB hypothesis in {p}")
+            if re.search(r"∀\s+\w+\s+\w+\s*:\s*Nat\s*,\s*SmoothHypoconvexInterp\b", code):
+                raise AssertionError(f"Forbidden unbounded SmoothHypoconvexInterp quantifier in {p}")
+            if re.search(r"∀\s+\(?\w+\s*:\s*Nat\)?\s*,\s*x\s*\(\s*\w+\s*\*", code):
+                raise AssertionError(f"Forbidden unbounded periodic GD recurrence quantifier in {p}")
+            if re.search(r"∀\s+\(?\w+\s*:\s*Nat\)?\s*\(\s*\w+\s*:\s*Fin\b[^,]*,\s*x\s*\(", code):
+                raise AssertionError(f"Forbidden unbounded block recurrence quantifier in {p}")
+            if re.search(r"∀\s+\w+\s*:\s*Nat\s*,\s*x\s*\(\s*\w+\s*\+\s*2\s*\)", code):
+                raise AssertionError(f"Forbidden unbounded HB recurrence quantifier in {p}")
 
     # Sync DiscreteGD.lean & DiscreteHB.lean exact q, c1, N0
     gd_src = strip_lean_comments(pjoin(lean_dir, "NonconvexCyclicPEP", "DiscreteGD.lean").read_text(encoding="utf-8"))
@@ -1304,6 +1381,27 @@ def verify_lean_sync(root_dir, discrete_certs, cont, phase):
     if lean_bs != [int(x) for x in lf["bs"]]:
         raise AssertionError("Lean <-> JSON mismatch for phase_dP_leaves.bs")
 
+    for jkey, ldef in (
+        ("converse_Nc_coeffs", "poly_phase_Nc"),
+        ("converse_Dc_coeffs", "poly_phase_Dc"),
+        ("converse_Q_p2_coeffs", "poly_phase_Q_p2"),
+        ("converse_Q_gd_coeffs", "poly_phase_Q_gd"),
+    ):
+        if parse_lean_ipoly(g0_src, ldef, "Genus0Period2") != [int(c) for c in phase[jkey]]:
+            raise AssertionError(f"Lean <-> JSON mismatch for {ldef}")
+    for ldef, lf_obj in (
+        ("phase_Dc_leaves", phase["converse_Dc_bernstein_leaf"]),
+        ("phase_clo_leaves", phase["converse_cstar_bracket"]["c_lo_bernstein_leaf"]),
+        ("phase_chi_leaves", phase["converse_cstar_bracket"]["c_hi_bernstein_leaf"]),
+    ):
+        m_l = re.search(rf"def {ldef}\s*:\s*List BernLeaf\s*:=\s*\[\s*\{{.*?S\s*:=\s*(\d+),\s*bs\s*:=\s*\[([^\]]*)\]", g0_src, re.S)
+        if not m_l:
+            raise AssertionError(f"Missing {ldef} in Genus0Period2.lean")
+        if int(m_l.group(1)) != int(lf_obj["S"]):
+            raise AssertionError(f"Lean <-> JSON mismatch for {ldef}.S")
+        if [int(x.strip()) for x in m_l.group(2).split(",")] != [int(x) for x in lf_obj["bs"]]:
+            raise AssertionError(f"Lean <-> JSON mismatch for {ldef}.bs")
+
     return len(lean_files)
 
 
@@ -1342,18 +1440,41 @@ def verify_paper_sync(root_dir, discrete_certs):
         "13",
         "4,972",
         "2,757",
-        "347",
-        "965",
+        "4{,}974",
+        "7{,}660.38",
+        "7{,}658.98",
+        "54{,}546",
+        "359",
+        "1,011",
         "97",
         "22",
-        "55/55",
+        "61/61",
         "finMin",
         "IVTProperty",
         "P_{\\mathrm{cross}}",
+        "SmoothHypoconvexInterpUpTo",
+        "DescentLBUpTo",
+        "converse\\_\\allowbreak maxima\\_\\allowbreak eq",
+        "all\\_\\allowbreak integer\\_\\allowbreak comparison",
     ]
     for s in required_strings:
         if s not in tex:
             raise AssertionError(f"Paper sync failed: missing {s!r} in {tex_path.name}")
+
+    # Independently verify the exact q = -1 Periodic HB (T=3) vs Constant HB (2-block) crossover
+    by_name = {c["name"]: c for c in discrete_certs}
+    c2 = by_name["const_hb_2block_q_m1"]
+    p3 = by_name["periodic_hb_T3_q_m1"]
+    c2_all = Q(c2["c0_all_with_lb_exact"])
+    c2_c1 = Q(c2["c1_exact"])
+    p3_all = Q(p3["c0_all_with_lb_exact"])
+    p3_c1 = Q(p3["c1_exact"])
+    if not (p3_all + p3_c1 * Fraction(4974) < c2_all + c2_c1 * Fraction(4974)):
+        raise AssertionError("q = -1 all-integer comparison at N = 4974 failed")
+    if not (p3_all + p3_c1 * Fraction(54545) < c2_all + c2_c1 * Fraction(54545)):
+        raise AssertionError("q = -1 all-integer comparison at N = 54545 failed")
+    if not (c2_all + c2_c1 * Fraction(54546) < p3_all + p3_c1 * Fraction(54546)):
+        raise AssertionError("q = -1 all-integer overtaking at N = 54546 failed")
 
     # Verify every direct-init aligned N0_aligned AND all-integer N0_all_crossover appears in paper
     for cert in discrete_certs:
@@ -1373,7 +1494,7 @@ def verify_paper_sync(root_dir, discrete_certs):
 # ---------------------------------------------------------------------------
 
 def main():
-    ap = argparse.ArgumentParser(description="Zero-float exact rational verifier for NonconvexCyclicPEP v1.2.0")
+    ap = argparse.ArgumentParser(description="Zero-float exact rational verifier for NonconvexCyclicPEP v1.2.1")
     ap.add_argument("--data-dir", default=None, help="Path to data directory (default: <repo>/data)")
     ap.add_argument("--check-lean", action="store_true", help="Also verify Lean 4 <-> JSON sync & forbidden tokens")
     ap.add_argument("--check-paper", action="store_true", help="Also verify LaTeX paper synchronization")
@@ -1455,7 +1576,7 @@ def main():
         f"Manifest ({n_manifest} SHA-256) | "
         f"Discrete ({n_gd} GD + {n_hb} HB = 22/22, {n_direct}/14 direct-init) | "
         f"Continuum ({n_polys}/97 polys, {n_leaves}/100 Bernstein leaves, 0-gap) | "
-        f"Phase-transition (deg {deg_p}, {n_bs} Bernstein > 0) | "
+        f"Phase-transition (deg {deg_p}, {n_bs} dP + converse Dc/c* Bernstein > 0) | "
         f"Cubic field sep OK{lean_msg}{paper_msg}"
     )
 

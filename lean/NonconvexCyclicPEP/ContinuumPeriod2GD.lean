@@ -609,11 +609,11 @@ theorem continuum_period2_cyclic_gd_trajectory_with_lb
     {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {s : K} (hs0 : 0 < s) (hsB : s ≤ ofInt K 28 / ofInt K 125)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hstep0 : ∀ m : Nat, x (m * 2 + 1) = x (m * 2) - InnerSpace.smul (h0Eval s) (g (x (m * 2))))
-    (hstep1 : ∀ m : Nat, x ((m + 1) * 2) = x (m * 2 + 1) - InnerSpace.smul (h1Eval s) (g (x (m * 2 + 1))))
-    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
     (M : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M * 2))
+    (hstep0 : ∀ m : Nat, m < M → x (m * 2 + 1) = x (m * 2) - InnerSpace.smul (h0Eval s) (g (x (m * 2))))
+    (hstep1 : ∀ m : Nat, m < M → x ((m + 1) * 2) = x (m * 2 + 1) - InnerSpace.smul (h1Eval s) (g (x (m * 2 + 1))))
+    (hinterp : SmoothHypoconvexInterpUpTo (-(s * s)) f g x (M * 2))
     (hgmin : ∀ k : Nat, k ≤ M * 2 → gmin ≤ nsq (g (x k))) :
     let q := -(s * s)
     let p := period2P q (h0Eval s) (h1Eval s)
@@ -1113,27 +1113,28 @@ theorem continuum_period2_cyclic_gd_trajectory_with_lb
     exact le_of_lt (div_pos hN_pos hMp)
   have htele := period2_trajectory_telescope_with_lb h1mq_pos hden_h1_pos hD_pos
     hl01_nn hl02_nn hl12_nn hl20_nn hl21_nn (le_of_lt hS11_pos) (le_of_lt hp_pos) hc1_nn
-    hlb hstep0 hstep1 hinterp M hgmin
+    M hlb hstep0 hstep1 hinterp hgmin
   rw [hc1_eq] at htele
   exact ⟨hp_pos, htele, hdom⟩
 
-/-- Explicit `finMin` corollary of Continuum Theorem I directly bounding `min_{0 ≤ k ≤ 2*M} ‖g(x_k)‖²`. -/
+/-- Explicit `finMin` corollary of Continuum Theorem I directly bounding `min_{0 ≤ k ≤ 2*M} ‖g(x_k)‖²`
+    with strictly finite-horizon hypotheses on `0..2*M`. -/
 theorem continuum_period2_cyclic_gd_trajectory_finMin
     {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {s : K} (hs0 : 0 < s) (hsB : s ≤ ofInt K 28 / ofInt K 125)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star : K}
-    (hlb : DescentLB f g f_star)
-    (hstep0 : ∀ m : Nat, x (m * 2 + 1) = x (m * 2) - InnerSpace.smul (h0Eval s) (g (x (m * 2))))
-    (hstep1 : ∀ m : Nat, x ((m + 1) * 2) = x (m * 2 + 1) - InnerSpace.smul (h1Eval s) (g (x (m * 2 + 1))))
-    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
-    (M : Nat) :
+    (M : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M * 2))
+    (hstep0 : ∀ m : Nat, m < M → x (m * 2 + 1) = x (m * 2) - InnerSpace.smul (h0Eval s) (g (x (m * 2))))
+    (hstep1 : ∀ m : Nat, m < M → x ((m + 1) * 2) = x (m * 2 + 1) - InnerSpace.smul (h1Eval s) (g (x (m * 2 + 1))))
+    (hinterp : SmoothHypoconvexInterpUpTo (-(s * s)) f g x (M * 2)) :
     let q := -(s * s)
     let p := period2P q (h0Eval s) (h1Eval s)
     (0 < p) ∧
     (1 + twoK K * p + ofNat K (M * 2) * c1Eval s) * finMin (fun k => nsq (g (x k))) (M * 2) ≤
       twoK K * (f (x 0) - f_star) + twoK K * p * nsq (g (x 0)) ∧
     (∀ h : K, 0 < h → (1 + q) * h < twoK K → gdOptSlope q h < c1Eval s) :=
-  continuum_period2_cyclic_gd_trajectory_with_lb hs0 hsB hlb hstep0 hstep1 hinterp M
+  continuum_period2_cyclic_gd_trajectory_with_lb hs0 hsB M hlb hstep0 hstep1 hinterp
     (finMin_le (fun k => nsq (g (x k))) (M * 2))
 
 end NonconvexCyclicPEP.ContinuumPeriod2GD

@@ -2230,6 +2230,93 @@ static void verify_phase_transition(const JVal *phase, int *out_deg, int *out_nb
     if (bq_cmp(&Q_shift->c[1], &tail) <= 0) die("phase Q_shift strict monotonicity failed");
     bq_free(&tail); bq_free(&ak); bq_free(&kq); bq_free(&term);
 
+    /* 6. Converse common-root identity c*(h1) = N_c(h1)/D_c(h1) + D_c > 0 + c* enclosure */
+    Poly *Nc = pa_from_jarr(&pa, j_req(phase, "converse_Nc_coeffs"));
+    Poly *Dc = pa_from_jarr(&pa, j_req(phase, "converse_Dc_coeffs"));
+    Poly *Qp2 = pa_from_jarr(&pa, j_req(phase, "converse_Q_p2_coeffs"));
+    Poly *Qgd = pa_from_jarr(&pa, j_req(phase, "converse_Q_gd_coeffs"));
+    if (Nc->len != 30 || Dc->len != 32 || Qp2->len != 60 || Qgd->len != 59) {
+        die("phase converse polynomial degree mismatch");
+    }
+    Poly *Nc2 = pa_mul(&pa, Nc, Nc);
+    Poly *Nc3 = pa_mul(&pa, Nc2, Nc);
+    Poly *Dc2 = pa_mul(&pa, Dc, Dc);
+    Poly *Dc3 = pa_mul(&pa, Dc2, Dc);
+    Poly *fp2_hom = pa_add(&pa,
+        pa_add(&pa, pa_mul(&pa, a3, Nc3), pa_mul(&pa, a2, pa_mul(&pa, Nc2, Dc))),
+        pa_add(&pa, pa_mul(&pa, a1, pa_mul(&pa, Nc, Dc2)), pa_mul(&pa, a0, Dc3)));
+    if (!poly_eq(fp2_hom, pa_mul(&pa, Qp2, P_cross))) {
+        die("phase converse F_p2 homogeneous division identity failed");
+    }
+    Poly *fgd_hom = pa_add(&pa,
+        pa_add(&pa, pa_mul(&pa, b3, Nc3), pa_mul(&pa, b2, pa_mul(&pa, Nc2, Dc))),
+        pa_add(&pa, pa_mul(&pa, b1, pa_mul(&pa, Nc, Dc2)), pa_mul(&pa, b0, Dc3)));
+    if (!poly_eq(fgd_hom, pa_mul(&pa, Qgd, P_cross))) {
+        die("phase converse F_gd homogeneous division identity failed");
+    }
+
+    /* 6a. 1-leaf Bernstein positivity of D_c on [1000/700, 1001/700] */
+    JVal *lf_dc = j_req(phase, "converse_Dc_bernstein_leaf");
+    if (j_req(lf_dc, "A")->ival != A || j_req(lf_dc, "B")->ival != B || j_req(lf_dc, "L")->ival != L) {
+        die("phase converse_Dc_bernstein_leaf interval mismatch");
+    }
+    BigRat S_dc; bq_init(&S_dc);
+    j_to_bq(&S_dc, j_req(lf_dc, "S"));
+    if (S_dc.num.sign <= 0) die("phase converse_Dc_bernstein_leaf S <= 0");
+    Poly scaled_Dc; poly_init(&scaled_Dc, Dc->len);
+    for (size_t i = 0; i < Dc->len; i++) bq_mul(&scaled_Dc.c[i], &S_dc, &Dc->c[i]);
+    verify_bernstein_leaf(&scaled_Dc, &lo_m, &hi_m, j_req(lf_dc, "bs"));
+    poly_free(&scaled_Dc);
+    bq_free(&S_dc);
+
+    /* 6b. 1-leaf Bernstein enclosure c* in (27753/10000, 27754/10000) on [1428768/1000000, 1428769/1000000] */
+    JVal *cb = j_req(phase, "converse_cstar_bracket");
+    int64_t cA = j_req(cb, "A")->ival;
+    int64_t cB = j_req(cb, "B")->ival;
+    int64_t cL = j_req(cb, "L")->ival;
+    if (cA != 1428768 || cB != 1428769 || cL != 1000000) die("phase converse_cstar_bracket interval mismatch");
+    BigRat clo_q, chi_q, exp_clo, exp_chi, t_lo, t_hi;
+    bq_init(&clo_q); bq_init(&chi_q); bq_init(&exp_clo); bq_init(&exp_chi);
+    bq_init(&t_lo); bq_init(&t_hi);
+    j_to_bq(&clo_q, j_req(cb, "c_lo"));
+    j_to_bq(&chi_q, j_req(cb, "c_hi"));
+    bq_set_i64(&exp_clo, 27753, 10000);
+    bq_set_i64(&exp_chi, 27754, 10000);
+    if (!bq_eq(&clo_q, &exp_clo) || !bq_eq(&chi_q, &exp_chi)) die("phase converse_cstar_bracket bounds mismatch");
+    bq_set_i64(&t_lo, cA, cL);
+    bq_set_i64(&t_hi, cB, cL);
+
+    Poly *p_clo = pa_sub(&pa, pa_mul(&pa, pa_const(&pa, 10000, 1), Nc), pa_mul(&pa, pa_const(&pa, 27753, 1), Dc));
+    JVal *lf_clo = j_req(cb, "c_lo_bernstein_leaf");
+    if (j_req(lf_clo, "A")->ival != cA || j_req(lf_clo, "B")->ival != cB || j_req(lf_clo, "L")->ival != cL) {
+        die("phase c_lo_bernstein_leaf interval mismatch");
+    }
+    BigRat S_clo; bq_init(&S_clo);
+    j_to_bq(&S_clo, j_req(lf_clo, "S"));
+    if (S_clo.num.sign <= 0) die("phase c_lo_bernstein_leaf S <= 0");
+    Poly scaled_clo; poly_init(&scaled_clo, p_clo->len);
+    for (size_t i = 0; i < p_clo->len; i++) bq_mul(&scaled_clo.c[i], &S_clo, &p_clo->c[i]);
+    verify_bernstein_leaf(&scaled_clo, &t_lo, &t_hi, j_req(lf_clo, "bs"));
+    poly_free(&scaled_clo);
+    bq_free(&S_clo);
+
+    Poly *p_chi = pa_sub(&pa, pa_mul(&pa, pa_const(&pa, 27754, 1), Dc), pa_mul(&pa, pa_const(&pa, 10000, 1), Nc));
+    JVal *lf_chi = j_req(cb, "c_hi_bernstein_leaf");
+    if (j_req(lf_chi, "A")->ival != cA || j_req(lf_chi, "B")->ival != cB || j_req(lf_chi, "L")->ival != cL) {
+        die("phase c_hi_bernstein_leaf interval mismatch");
+    }
+    BigRat S_chi; bq_init(&S_chi);
+    j_to_bq(&S_chi, j_req(lf_chi, "S"));
+    if (S_chi.num.sign <= 0) die("phase c_hi_bernstein_leaf S <= 0");
+    Poly scaled_chi; poly_init(&scaled_chi, p_chi->len);
+    for (size_t i = 0; i < p_chi->len; i++) bq_mul(&scaled_chi.c[i], &S_chi, &p_chi->c[i]);
+    verify_bernstein_leaf(&scaled_chi, &t_lo, &t_hi, j_req(lf_chi, "bs"));
+    poly_free(&scaled_chi);
+    bq_free(&S_chi);
+
+    bq_free(&clo_q); bq_free(&chi_q); bq_free(&exp_clo); bq_free(&exp_chi);
+    bq_free(&t_lo); bq_free(&t_hi);
+
     *out_deg = (int)(P_cross->len - 1);
     *out_nbs = n_bs;
     pa_free(&pa);
@@ -2329,7 +2416,7 @@ int main(int argc, char **argv) {
 
     printf("PASS [Strict C99 Zero-Float Chain 2]: Discrete (%d GD + %d HB = 22/22, %d/14 direct-init) | "
            "Continuum (%d/97 polys, %d/100 Bernstein leaves, 0-gap) | "
-           "Phase-transition (deg %d, %d Bernstein > 0) | Cubic sep OK\n",
+           "Phase-transition (deg %d, %d dP + converse Dc/c* Bernstein > 0) | Cubic sep OK\n",
            n_gd, n_hb, n_direct, n_polys, n_leaves, deg_p, n_bs);
     return 0;
 }

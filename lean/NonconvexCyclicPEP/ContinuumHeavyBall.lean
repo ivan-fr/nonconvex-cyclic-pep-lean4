@@ -85,11 +85,11 @@ theorem hb1_continuum_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField
                     (hb1S2_22 q a P0 P1 P3 P5 v1 l0 l1 l2 l3 l5) (hb1S2_23 q a P2 P4 l2 l3 l5)
                     (hb1S2_33 q P5 v2 l2 l3 l5))
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp q f g (x i) (x j))
-    (hhb : ∀ k : Nat, x (k + 2) - x (k + 1) =
-      InnerSpace.smul (-a) (g (x (k + 1))) + InnerSpace.smul b (x (k + 1) - x k))
     (M : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo q f g x (M + 1))
+    (hhb : ∀ k : Nat, k < M → x (k + 2) - x (k + 1) =
+      InnerSpace.smul (-a) (g (x (k + 1))) + InnerSpace.smul b (x (k + 1) - x k))
     (hgmin : ∀ k : Nat, k ≤ M + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1 * ofNat K M) * gmin ≤
       twoK K * hb1ContPot cf P0 P1 P2 P3 P4 P5 f g x f_star 0 := by
@@ -102,9 +102,9 @@ theorem hb1_continuum_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField
     unfold V hb1ContPot
     have hPnn := sylvester3_nonneg hP1 hP2 (le_of_lt hP3) (x (M + 1) - x M) (g (x M)) (g (x (M + 1)))
     have h1 := mul_le_mul_of_nonneg_left
-      (OrderedField.le_trans (mul_le_mul_of_nonneg_left (hgmin M (by omega)) (div_nonneg (le_of_lt OrderedField.zero_lt_one) twoK_pos)) (hlb (x M))) hcf0
+      (OrderedField.le_trans (mul_le_mul_of_nonneg_left (hgmin M (by omega)) (div_nonneg (le_of_lt OrderedField.zero_lt_one) twoK_pos)) (hlb M (by omega))) hcf0
     have h2 := mul_le_mul_of_nonneg_left
-      (OrderedField.le_trans (mul_le_mul_of_nonneg_left (hgmin (M + 1) (Nat.le_refl _)) (div_nonneg (le_of_lt OrderedField.zero_lt_one) twoK_pos)) (hlb (x (M + 1)))) (sub_nonneg.mpr hcf1)
+      (OrderedField.le_trans (mul_le_mul_of_nonneg_left (hgmin (M + 1) (Nat.le_refl _)) (div_nonneg (le_of_lt OrderedField.zero_lt_one) twoK_pos)) (hlb (M + 1) (Nat.le_refl _))) (sub_nonneg.mpr hcf1)
     have h12 := add_le_add h1 h2
     have hlhs : cf * ((1 / twoK K) * gmin) + (1 - cf) * ((1 / twoK K) * gmin) = (1 / twoK K) * gmin := by
       rw [← right_distrib, OrderedField.sub_eq_add_neg]
@@ -123,7 +123,7 @@ theorem hb1_continuum_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField
     let g1 : E := g (x (k + 1))
     let g2 : E := g (x (k + 2))
     let d1 : E := x (k + 2) - x (k + 1)
-    have hd1_eq : d1 = InnerSpace.smul (-a) g1 + InnerSpace.smul b d0 := hhb k
+    have hd1_eq : d1 = InnerSpace.smul (-a) g1 + InnerSpace.smul b d0 := hhb k hkM
     -- 2*(1-q)*interpQuad helper for any pair (u_dx, u_dg, u_gj):
     have h2q_iq : ∀ (xi xj gi gj : E),
         twoK K * (1 - q) * interpQuad q xi xj gi gj =
@@ -278,11 +278,11 @@ theorem hb1_continuum_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField
         l3 * (twoK K * (1 - q) * (f (x (k + 2)) - f (x (k + 1)) + interpQuad q (x (k + 2)) (x (k + 1)) g2 g1)) +
         l5 * (twoK K * (1 - q) * (f (x (k + 2)) - f (x k) + interpQuad q (x (k + 2)) (x k) g2 g0)) :=
       add_nonneg (add_nonneg (add_nonneg (add_nonneg
-        (OrderedField.mul_nonneg hl0 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp k (k + 1))))
-        (OrderedField.mul_nonneg hl1 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp (k + 1) k))))
-        (OrderedField.mul_nonneg hl2 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp (k + 1) (k + 2)))))
-        (OrderedField.mul_nonneg hl3 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp (k + 2) (k + 1)))))
-        (OrderedField.mul_nonneg hl5 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp (k + 2) k)))
+        (OrderedField.mul_nonneg hl0 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp k (k + 1) (by omega) (by omega))))
+        (OrderedField.mul_nonneg hl1 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp (k + 1) k (by omega) (by omega)))))
+        (OrderedField.mul_nonneg hl2 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp (k + 1) (k + 2) (by omega) (by omega)))))
+        (OrderedField.mul_nonneg hl3 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp (k + 2) (k + 1) (by omega) (by omega)))))
+        (OrderedField.mul_nonneg hl5 (OrderedField.mul_nonneg (le_of_lt h2q) (hinterp (k + 2) k (by omega) (by omega))))
     have htot := add_nonneg hQ_nn hS4_nn
     -- Exact f-balance identity:
     have hf_bal :
@@ -861,12 +861,12 @@ theorem hb1Patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [
     (hSd1p : 0 < evalIPoly K d.poly_S_d1 u) (hSd2p : 0 < evalIPoly K d.poly_S_d2 u)
     (hSd3p : 0 < evalIPoly K d.poly_S_d3 u) (hSd4p : 0 < evalIPoly K d.poly_S_d4 u)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
-    (hhb : ∀ k : Nat, x (k + 2) - x (k + 1) =
+    (M : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (-(s * s)) f g x (M + 1))
+    (hhb : ∀ k : Nat, k < M → x (k + 2) - x (k + 1) =
       InnerSpace.smul (-(evalIPoly K d.alphaPoly u / ofInt K d.alphaDen)) (g (x (k + 1))) +
       InnerSpace.smul (evalIPoly K d.betaPoly u / ofInt K d.betaDen) (x (k + 1) - x k))
-    (M : Nat)
     (hgmin : ∀ k : Nat, k ≤ M + 1 → gmin ≤ nsq (g (x k))) :
     (1 + (evalIPoly K d.c1Poly u / ofInt K d.c1Den) * ofNat K M) * gmin ≤
       twoK K * hb1ContPot
@@ -1147,7 +1147,7 @@ theorem hb1Patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [
         (div_pos hSd4p (ofInt_pos hSd4_p)))
   exact hb1_continuum_trajectory_with_lb h1mq_pos hcf_nn hcf_le1
     hl0_nn hl1_nn hl2_nn hl3_nn hl5_nn hv0_nn hv1_nn hv2_nn
-    hc1_eq hcf_eq.symm hl2_eq hP1 hP2 hP3 hS1 hS2 hS3 hS4 hlb hinterp hhb M hgmin
+    hc1_eq hcf_eq.symm hl2_eq hP1 hP2 hP3 hS1 hS2 hS3 hS4 M hlb hinterp hhb hgmin
 
 namespace Patch0
 
@@ -1713,11 +1713,12 @@ theorem check_reconstruct : hb1PatchReconstructOk patchData = true := by decide
 theorem patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {s : K} (hs0 : 0 < s) (hsHi : s ≤ ofInt K 1 / ofInt K 7)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
-    (hhb : ∀ k : Nat, x (k + 2) - x (k + 1) =
+    (M : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (-(s * s)) f g x (M + 1))
+    (hhb : ∀ k : Nat, k < M → x (k + 2) - x (k + 1) =
       InnerSpace.smul (-(alphaEval s)) (g (x (k + 1))) + InnerSpace.smul (betaEval s) (x (k + 1) - x k))
-    (M : Nat) (hgmin : ∀ k : Nat, k ≤ M + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1Eval s * ofNat K M) * gmin ≤
       twoK K * hb1ContPot
         (evalIPoly K poly_cf s / ofInt K den_cf)
@@ -1735,7 +1736,7 @@ theorem patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [Inn
     (pos_v0 hu0 hsHi) (pos_v1 hu0 hsHi) (pos_v2 hu0 hsHi)
     (pos_P_d1 hu0 hsHi) (pos_P_d2 hu0 hsHi) (pos_P_d3 hu0 hsHi)
     (pos_S_d1 hu0 hsHi) (pos_S_d2 hu0 hsHi) (pos_S_d3 hu0 hsHi) (pos_S_d4 hu0 hsHi)
-    hlb hinterp hhb M hgmin
+    M hlb hinterp hhb hgmin
 
 end Patch0
 
@@ -2290,12 +2291,13 @@ theorem check_reconstruct : hb1PatchReconstructOk patchData = true := by decide
 theorem patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {s : K} (hsLo : ofInt K 1 / ofInt K 7 ≤ s) (hsHi : s ≤ ofInt K 1 / ofInt K 3)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
-    (hhb : ∀ k : Nat, x (k + 2) - x (k + 1) =
+    (M : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (-(s * s)) f g x (M + 1))
+    (hhb : ∀ k : Nat, k < M → x (k + 2) - x (k + 1) =
       InnerSpace.smul (-(alphaEval (s - ofInt K 1 / ofInt K 7))) (g (x (k + 1))) +
       InnerSpace.smul (betaEval (s - ofInt K 1 / ofInt K 7)) (x (k + 1) - x k))
-    (M : Nat) (hgmin : ∀ k : Nat, k ≤ M + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1Eval (s - ofInt K 1 / ofInt K 7) * ofNat K M) * gmin ≤
       twoK K * hb1ContPot
         (evalIPoly K poly_cf (s - ofInt K 1 / ofInt K 7) / ofInt K den_cf)
@@ -2332,7 +2334,7 @@ theorem patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [Inn
     (pos_v0 hu0 huB) (pos_v1 hu0 huB) (pos_v2 hu0 huB)
     (pos_P_d1 hu0 huB) (pos_P_d2 hu0 huB) (pos_P_d3 hu0 huB)
     (pos_S_d1 hu0 huB) (pos_S_d2 hu0 huB) (pos_S_d3 hu0 huB) (pos_S_d4 hu0 huB)
-    hlb hinterp hhb M hgmin
+    M hlb hinterp hhb hgmin
 
 end Patch1
 
@@ -2887,12 +2889,13 @@ theorem check_reconstruct : hb1PatchReconstructOk patchData = true := by decide
 theorem patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {s : K} (hsLo : ofInt K 1 / ofInt K 3 ≤ s) (hsHi : s ≤ ofInt K 7 / ofInt K 10)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
-    (hhb : ∀ k : Nat, x (k + 2) - x (k + 1) =
+    (M : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (-(s * s)) f g x (M + 1))
+    (hhb : ∀ k : Nat, k < M → x (k + 2) - x (k + 1) =
       InnerSpace.smul (-(alphaEval (s - ofInt K 1 / ofInt K 3))) (g (x (k + 1))) +
       InnerSpace.smul (betaEval (s - ofInt K 1 / ofInt K 3)) (x (k + 1) - x k))
-    (M : Nat) (hgmin : ∀ k : Nat, k ≤ M + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1Eval (s - ofInt K 1 / ofInt K 3) * ofNat K M) * gmin ≤
       twoK K * hb1ContPot
         (evalIPoly K poly_cf (s - ofInt K 1 / ofInt K 3) / ofInt K den_cf)
@@ -2929,7 +2932,7 @@ theorem patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [Inn
     (pos_v0 hu0 huB) (pos_v1 hu0 huB) (pos_v2 hu0 huB)
     (pos_P_d1 hu0 huB) (pos_P_d2 hu0 huB) (pos_P_d3 hu0 huB)
     (pos_S_d1 hu0 huB) (pos_S_d2 hu0 huB) (pos_S_d3 hu0 huB) (pos_S_d4 hu0 huB)
-    hlb hinterp hhb M hgmin
+    M hlb hinterp hhb hgmin
 
 end Patch2
 
@@ -3482,12 +3485,13 @@ theorem check_reconstruct : hb1PatchReconstructOk patchData = true := by decide
 theorem patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [InnerSpace K E]
     {s : K} (hsLo : ofInt K 7 / ofInt K 10 ≤ s) (hsHi : s ≤ 1)
     {f : E → K} {g : E → E} {x : Nat → E} {f_star gmin : K}
-    (hlb : DescentLB f g f_star)
-    (hinterp : ∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j))
-    (hhb : ∀ k : Nat, x (k + 2) - x (k + 1) =
+    (M : Nat)
+    (hlb : DescentLBUpTo f g x f_star (M + 1))
+    (hinterp : SmoothHypoconvexInterpUpTo (-(s * s)) f g x (M + 1))
+    (hhb : ∀ k : Nat, k < M → x (k + 2) - x (k + 1) =
       InnerSpace.smul (-(alphaEval (s - ofInt K 7 / ofInt K 10))) (g (x (k + 1))) +
       InnerSpace.smul (betaEval (s - ofInt K 7 / ofInt K 10)) (x (k + 1) - x k))
-    (M : Nat) (hgmin : ∀ k : Nat, k ≤ M + 1 → gmin ≤ nsq (g (x k))) :
+    (hgmin : ∀ k : Nat, k ≤ M + 1 → gmin ≤ nsq (g (x k))) :
     (1 + c1Eval (s - ofInt K 7 / ofInt K 10) * ofNat K M) * gmin ≤
       twoK K * hb1ContPot
         (evalIPoly K poly_cf (s - ofInt K 7 / ofInt K 10) / ofInt K den_cf)
@@ -3517,7 +3521,7 @@ theorem patch_trajectory_with_lb {K : Type u} {E : Type v} [OrderedField K] [Inn
     (pos_v0 hu0 huB) (pos_v1 hu0 huB) (pos_v2 hu0 huB)
     (pos_P_d1 hu0 huB) (pos_P_d2 hu0 huB) (pos_P_d3 hu0 huB)
     (pos_S_d1 hu0 huB) (pos_S_d2 hu0 huB) (pos_S_d3 hu0 huB) (pos_S_d4 hu0 huB)
-    hlb hinterp hhb M hgmin
+    M hlb hinterp hhb hgmin
 
 end Patch3
 
@@ -3569,9 +3573,9 @@ theorem continuum_all_q_heavy_ball_trajectory {K : Type u} {E : Type v}
     ∃ (α β c1 cf P0 P1 P2 P3 P4 P5 : K),
       (∀ h : K, 0 < h → (1 + -(s * s)) * h < twoK K → gdOptSlope (-(s * s)) h < c1) ∧
       (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star gmin : K) (M : Nat),
-        DescentLB f g f_star →
-        (∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j)) →
-        (∀ k : Nat, x (k + 2) - x (k + 1) =
+        DescentLBUpTo f g x f_star (M + 1) →
+        SmoothHypoconvexInterpUpTo (-(s * s)) f g x (M + 1) →
+        (∀ k : Nat, k < M → x (k + 2) - x (k + 1) =
           InnerSpace.smul (-α) (g (x (k + 1))) + InnerSpace.smul β (x (k + 1) - x k)) →
         (∀ k : Nat, k ≤ M + 1 → gmin ≤ nsq (g (x k))) →
         (1 + c1 * ofNat K M) * gmin ≤
@@ -3588,7 +3592,7 @@ theorem continuum_all_q_heavy_ball_trajectory {K : Type u} {E : Type v}
       evalIPoly K Patch0.P5Poly s / ofInt K Patch0.P5Den,
       hp.2.2.2.2.2.2.2, ?_⟩
     intro f g x f_star gmin M hlb hinterp hhb hgmin
-    exact Patch0.patch_trajectory_with_lb hs0 h0 hlb hinterp hhb M hgmin
+    exact Patch0.patch_trajectory_with_lb hs0 h0 M hlb hinterp hhb hgmin
   · rcases OrderedField.le_total s (ofInt K 1 / ofInt K 3) with h1 | h1g
     · have hp := Patch1.patch_beats_gd h0g h1
       let u := s - ofInt K 1 / ofInt K 7
@@ -3602,7 +3606,7 @@ theorem continuum_all_q_heavy_ball_trajectory {K : Type u} {E : Type v}
         evalIPoly K Patch1.P5Poly u / ofInt K Patch1.P5Den,
         hp.2.2.2.2.2.2.2, ?_⟩
       intro f g x f_star gmin M hlb hinterp hhb hgmin
-      exact Patch1.patch_trajectory_with_lb h0g h1 hlb hinterp hhb M hgmin
+      exact Patch1.patch_trajectory_with_lb h0g h1 M hlb hinterp hhb hgmin
     · rcases OrderedField.le_total s (ofInt K 7 / ofInt K 10) with h2 | h2g
       · have hp := Patch2.patch_beats_gd h1g h2
         let u := s - ofInt K 1 / ofInt K 3
@@ -3616,7 +3620,7 @@ theorem continuum_all_q_heavy_ball_trajectory {K : Type u} {E : Type v}
           evalIPoly K Patch2.P5Poly u / ofInt K Patch2.P5Den,
           hp.2.2.2.2.2.2.2, ?_⟩
         intro f g x f_star gmin M hlb hinterp hhb hgmin
-        exact Patch2.patch_trajectory_with_lb h1g h2 hlb hinterp hhb M hgmin
+        exact Patch2.patch_trajectory_with_lb h1g h2 M hlb hinterp hhb hgmin
       · have h1eq : (1 : K) = ofInt K 1 / ofInt K 1 := by
           have hne := ne_of_gt (ofInt_pos (K := K) (by decide : (0 : Int) < 1))
           apply mul_right_cancel hne; rw [div_mul_cancel _ hne, ofInt_one, OrderedField.one_mul]
@@ -3633,18 +3637,18 @@ theorem continuum_all_q_heavy_ball_trajectory {K : Type u} {E : Type v}
           evalIPoly K Patch3.P5Poly u / ofInt K Patch3.P5Den,
           hp.2.2.2.2.2.2.2, ?_⟩
         intro f g x f_star gmin M hlb hinterp hhb hgmin
-        exact Patch3.patch_trajectory_with_lb h2g hs1 hlb hinterp hhb M hgmin
+        exact Patch3.patch_trajectory_with_lb h2g hs1 M hlb hinterp hhb hgmin
 
 /-- Explicit `finMin` corollary of Continuum Theorem II directly bounding `min_{0 ≤ k ≤ M+1} ‖g(x_k)‖²`
-    for EVERY `q = -s² ∈ [-1, 0)` with zero gap! -/
+    for EVERY `q = -s² ∈ [-1, 0)` with zero gap and strictly finite-horizon hypotheses on `0..M+1`! -/
 theorem continuum_all_q_heavy_ball_trajectory_finMin {K : Type u} {E : Type v}
     [OrderedField K] [InnerSpace K E] {s : K} (hs0 : 0 < s) (hs1 : s ≤ 1) :
     ∃ (α β c1 cf P0 P1 P2 P3 P4 P5 : K),
       (∀ h : K, 0 < h → (1 + -(s * s)) * h < twoK K → gdOptSlope (-(s * s)) h < c1) ∧
       (∀ (f : E → K) (g : E → E) (x : Nat → E) (f_star : K) (M : Nat),
-        DescentLB f g f_star →
-        (∀ i j : Nat, SmoothHypoconvexInterp (-(s * s)) f g (x i) (x j)) →
-        (∀ k : Nat, x (k + 2) - x (k + 1) =
+        DescentLBUpTo f g x f_star (M + 1) →
+        SmoothHypoconvexInterpUpTo (-(s * s)) f g x (M + 1) →
+        (∀ k : Nat, k < M → x (k + 2) - x (k + 1) =
           InnerSpace.smul (-α) (g (x (k + 1))) + InnerSpace.smul β (x (k + 1) - x k)) →
         (1 + c1 * ofNat K M) * finMin (fun k => nsq (g (x k))) (M + 1) ≤
           twoK K * hb1ContPot cf P0 P1 P2 P3 P4 P5 f g x f_star 0) := by

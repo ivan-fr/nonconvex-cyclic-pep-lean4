@@ -178,6 +178,20 @@ def build_tampered_cases(data_dir, tmp_dir):
     save_json(p17, ph17)
     cases.append(("neg_17_tampered_phase_bernstein", "phase", p17))
 
+    # 18. Tamper converse common-root numerator N_c[0] (must fail converse homogeneous division identity!)
+    ph18 = copy.deepcopy(phase)
+    ph18["converse_Nc_coeffs"][0] = str(int(ph18["converse_Nc_coeffs"][0]) + 1)
+    p18 = pjoin(tmp_dir, "neg_18_tampered_converse_Nc.json")
+    save_json(p18, ph18)
+    cases.append(("neg_18_tampered_converse_Nc", "phase", p18))
+
+    # 19. Tamper converse denominator D_c Bernstein leaf bs[0] (must fail 1-leaf Bernstein positivity!)
+    ph19 = copy.deepcopy(phase)
+    ph19["converse_Dc_bernstein_leaf"]["bs"][0] = str(int(ph19["converse_Dc_bernstein_leaf"]["bs"][0]) - 1)
+    p19 = pjoin(tmp_dir, "neg_19_tampered_converse_Dc_bern.json")
+    save_json(p19, ph19)
+    cases.append(("neg_19_tampered_converse_Dc_bern", "phase", p19))
+
     return cases
 
 
@@ -264,7 +278,7 @@ def run_chain_negative(chain, cases, repo_root, c99_bin):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Negative tamper regression suite for NonconvexCyclicPEP v1.2.0")
+    ap = argparse.ArgumentParser(description="Negative tamper regression suite for NonconvexCyclicPEP v1.2.1")
     ap.add_argument("--chains", default="python", help="Comma-separated chains: python,c99,julia")
     ap.add_argument("--c99-bin", default="/tmp/verify_cyclic_pep", help="Path to compiled C99 verifier binary")
     args = ap.parse_args()

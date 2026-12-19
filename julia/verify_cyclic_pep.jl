@@ -958,6 +958,60 @@ function verify_phase_transition(phase::Dict{String, Any})
     end
     @assert Q_shift[2] > tail "Q_shift strict monotonicity failed"
 
+    # 6. Converse common-root identity c*(h1) = N_c(h1)/D_c(h1) + D_c > 0 + c* enclosure
+    Nc = poly_trim([parse_q(c) for c in phase["converse_Nc_coeffs"]])
+    Dc = poly_trim([parse_q(c) for c in phase["converse_Dc_coeffs"]])
+    Qp2 = poly_trim([parse_q(c) for c in phase["converse_Q_p2_coeffs"]])
+    Qgd = poly_trim([parse_q(c) for c in phase["converse_Q_gd_coeffs"]])
+    @assert length(Nc) == 30 && length(Dc) == 32 && length(Qp2) == 60 && length(Qgd) == 59
+    Nc2 = poly_mul(Nc, Nc)
+    Nc3 = poly_mul(Nc2, Nc)
+    Dc2 = poly_mul(Dc, Dc)
+    Dc3 = poly_mul(Dc2, Dc)
+    fp2_hom = poly_add(
+        poly_add(poly_mul(fp2[1], Nc3), poly_mul(fp2[2], poly_mul(Nc2, Dc))),
+        poly_add(poly_mul(fp2[3], poly_mul(Nc, Dc2)), poly_mul(fp2[4], Dc3)),
+    )
+    @assert fp2_hom == poly_mul(Qp2, P_cross) "converse F_p2 homogeneous division failed"
+    fgd_hom = poly_add(
+        poly_add(poly_mul(fgd[1], Nc3), poly_mul(fgd[2], poly_mul(Nc2, Dc))),
+        poly_add(poly_mul(fgd[3], poly_mul(Nc, Dc2)), poly_mul(fgd[4], Dc3)),
+    )
+    @assert fgd_hom == poly_mul(Qgd, P_cross) "converse F_gd homogeneous division failed"
+
+    lf_dc = phase["converse_Dc_bernstein_leaf"]
+    @assert BigInt(lf_dc["A"]) == A && BigInt(lf_dc["B"]) == B && BigInt(lf_dc["L"]) == L
+    S_dc = parse_q(lf_dc["S"])
+    @assert S_dc > R0
+    bs_dc = [parse_q(x) for x in lf_dc["bs"]]
+    bern_dc = bernstein_on_interval(Dc, lo_m, hi_m)
+    @assert length(bs_dc) == length(bern_dc)
+    for j in 1:length(bern_dc)
+        @assert bs_dc[j] == S_dc * bern_dc[j] && bs_dc[j] > R0 "converse D_c Bernstein coeff $j failed"
+    end
+
+    cb = phase["converse_cstar_bracket"]
+    cA, cB, cL = BigInt(cb["A"]), BigInt(cb["B"]), BigInt(cb["L"])
+    @assert cA == 1428768 && cB == 1428769 && cL == 1000000
+    @assert parse_q(cb["c_lo"]) == Rational{BigInt}(27753, 10000) && parse_q(cb["c_hi"]) == Rational{BigInt}(27754, 10000)
+    t_lo = Rational{BigInt}(cA, cL)
+    t_hi = Rational{BigInt}(cB, cL)
+    for (key, poly_b) in (
+        ("c_lo_bernstein_leaf", poly_sub(poly_scale(Rational{BigInt}(10000), Nc), poly_scale(Rational{BigInt}(27753), Dc))),
+        ("c_hi_bernstein_leaf", poly_sub(poly_scale(Rational{BigInt}(27754), Dc), poly_scale(Rational{BigInt}(10000), Nc))),
+    )
+        lf_b = cb[key]
+        @assert BigInt(lf_b["A"]) == cA && BigInt(lf_b["B"]) == cB && BigInt(lf_b["L"]) == cL
+        S_v = parse_q(lf_b["S"])
+        @assert S_v > R0
+        bs_v = [parse_q(x) for x in lf_b["bs"]]
+        bern_v = bernstein_on_interval(poly_b, t_lo, t_hi)
+        @assert length(bs_v) == length(bern_v)
+        for j in 1:length(bern_v)
+            @assert bs_v[j] == S_v * bern_v[j] && bs_v[j] > R0 "$key Bernstein coeff $j failed"
+        end
+    end
+
     return length(P_cross) - 1, length(bs_rec)
 end
 
@@ -980,6 +1034,15 @@ function verify_lean_sync(repo_root::String, certs::Vector{Dict{String, Any}}, p
     @assert occursin("def poly_P_cross : List Int := [$p_str]", g0_src) "Lean poly_P_cross mismatch"
     dp_str = join(phase["dP_cross_coeffs"], ", ")
     @assert occursin("def poly_dP_cross : List Int := [$dp_str]", g0_src) "Lean poly_dP_cross mismatch"
+    for (jkey, ldef) in (
+        ("converse_Nc_coeffs", "poly_phase_Nc"),
+        ("converse_Dc_coeffs", "poly_phase_Dc"),
+        ("converse_Q_p2_coeffs", "poly_phase_Q_p2"),
+        ("converse_Q_gd_coeffs", "poly_phase_Q_gd"),
+    )
+        s = join(phase[jkey], ", ")
+        @assert occursin("def $ldef : List Int := [$s]", g0_src) "Lean $ldef mismatch"
+    end
 end
 
 function main()
@@ -1038,7 +1101,7 @@ function main()
     deg_p, n_bs = verify_phase_transition(phase)
     verify_lean_sync(repo_root, certs, phase)
 
-    println("PASS [Julia Rational{BigInt} Chain 3]: Discrete ($n_gd GD + $n_hb HB = 22/22, $n_direct/14 direct-init) | Continuum ($n_polys/97 polys, $n_leaves/100 Bernstein leaves, 0-gap) | Phase-transition (deg $deg_p, $n_bs Bernstein > 0) | Cubic sep OK | Lean sync OK")
+    println("PASS [Julia Rational{BigInt} Chain 3]: Discrete ($n_gd GD + $n_hb HB = 22/22, $n_direct/14 direct-init) | Continuum ($n_polys/97 polys, $n_leaves/100 Bernstein leaves, 0-gap) | Phase-transition (deg $deg_p, $n_bs dP + converse Dc/c* Bernstein > 0) | Cubic sep OK | Lean sync OK")
     flush(stdout)
 end
 

@@ -359,7 +359,19 @@ All theorems must depend strictly on a subset of `{propext, Classical.choice, Qu
 #print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_4.direct_aligned_trajectory_finMin
 #print axioms NonconvexCyclicPEP.DiscreteHB.periodic_hb_T3_q_m1_4.direct_all_N_trajectory_finMin
 
--- 11. Master Synthesis Theorems (16)
+-- 11. v1.2.1 Finite-Horizon Helpers & Converse Phase-Transition Theorems (10)
+#print axioms NonconvexCyclicPEP.globalLBUpTo_of_descentLBUpTo
+#print axioms NonconvexCyclicPEP.smoothHypoconvexInterpUpTo_mono
+#print axioms NonconvexCyclicPEP.descentLBUpTo_mono
+#print axioms NonconvexCyclicPEP.phase_Dc_pos
+#print axioms NonconvexCyclicPEP.phase_crossing_converse_common_root
+#print axioms NonconvexCyclicPEP.phase_root_in_tight_bracket
+#print axioms NonconvexCyclicPEP.phase_cStar_enclosure
+#print axioms NonconvexCyclicPEP.period2_multipliers_pos
+#print axioms NonconvexCyclicPEP.phase_transition_converse_global_maxima_eq
+#print axioms NonconvexCyclicPEP.phase_transition_crossing_exists_unique_with_maxima
+
+-- 12. Master Synthesis Theorems (18)
 #print axioms NonconvexCyclicPEP.Main.main_genus0_period2_and_cubic_separation
 #print axioms NonconvexCyclicPEP.Main.main_continuum_period2_gd
 #print axioms NonconvexCyclicPEP.Main.main_continuum_heavy_ball_zero_gap
@@ -376,3 +388,5 @@ All theorems must depend strictly on a subset of `{propext, Classical.choice, Qu
 #print axioms NonconvexCyclicPEP.Main.main_all_14_aligned_and_all_N_crossovers_certified
 #print axioms NonconvexCyclicPEP.Main.main_all_6_periodic_gd_finMin
 #print axioms NonconvexCyclicPEP.Main.main_flagship_heavy_ball_finMin
+#print axioms NonconvexCyclicPEP.Main.main_period2_phase_transition_converse_maxima_eq
+#print axioms NonconvexCyclicPEP.Main.main_hb_q_m1_all_integer_comparison
